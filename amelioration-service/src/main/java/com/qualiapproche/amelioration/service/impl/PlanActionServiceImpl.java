@@ -65,6 +65,7 @@ public class PlanActionServiceImpl implements PlanActionService {
     private final PieceJointeStockageService fichierService;
     private final PlansActionDeLaNonConformiteService plansActionService;
     private final WorkflowClient workflowClient;
+    private final com.qualiapproche.amelioration.messagerie.MessagesAuMoteur messagesAuMoteur;
     private final PermissionChecker permissionChecker;
 
     /**
@@ -591,15 +592,16 @@ public class PlanActionServiceImpl implements PlanActionService {
      * marquer lu doit faire taire l'alerte, sans quoi elle reviendrait chaque matin et le geste
      * n'aurait aucun sens.</p>
      *
-     * <p>Un moteur injoignable n'interrompt pas la relance : les courriels de la journée sont déjà
-     * partis, et les priver du reste pour une notification manquée serait un mauvais échange.</p>
+     * <p>Elle part par le courtier, qui la remet même si le moteur est injoignable à cette heure-là.
+     * Un échec du dépôt lui-même n'interrompt pas la relance : les courriels de la journée sont
+     * déjà partis.</p>
      */
     private void deposerLAlerte(PlanAction action, long joursRestants, String lien) {
         if (action.getResponsableId() == null) {
             return;
         }
         try {
-            workflowClient.deposerNotification(DepotNotificationDto.builder()
+            messagesAuMoteur.deposerNotification(DepotNotificationDto.builder()
                     .destinataireId(action.getResponsableId().toString())
                     .cleUnicite(CODE_ECHEANCE + ":" + action.getId())
                     .code(CODE_ECHEANCE)

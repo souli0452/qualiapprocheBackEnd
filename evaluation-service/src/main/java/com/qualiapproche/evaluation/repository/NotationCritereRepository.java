@@ -25,4 +25,7 @@ public interface NotationCritereRepository extends JpaRepository<NotationCritere
             + "AND n.statut = com.qualiapproche.evaluation.enumeration.StatutNotation.PUBLIE "
             + "ORDER BY n.evaluation.dateEvaluation DESC")
     List<NotationCritere> publieesDeLaDirection(@Param("directionId") UUID directionId);
+
+    /** Les écarts transmis dont le numéro de fiche manque — transmis avant la migration V15 — par lots. */
+    List<NotationCritere> findTop500ByNonConformiteIdIsNotNullAndNumeroNonConformiteIsNull();
 }

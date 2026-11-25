@@ -87,10 +87,15 @@ eureka:
     prefer-ip-address: true
 
 qualisira:
+  # Le jeton du service, pour les appels faits sans utilisateur (ronde de nuit → annuaire).
+  jeton-de-service:
+    client-id: ${KC_CLIENT_ID:quali-sira}
+    client-secret: ${KC_CLIENT_SECRET:}
+    token-uri: ${KC_TOKEN_URI:http://localhost:8080/realms/quali/protocol/openid-connect/token}
   audit:
     # Lien « Consulter l'audit » des courriels ; {id} y devient l'identifiant de l'audit. Vide,
     # le courriel part sans lien.
-    lien-audit: ${FRONTEND_URL:http://localhost:4200}/audit/{id}
+    lien-audit: ${FRONTEND_URL:http://localhost:4200}/gestion-audit/programme/{id}
 
 ---
 # Appels entre services (Feign) : des délais bornés. Il n'y en avait aucun — un service lent ou

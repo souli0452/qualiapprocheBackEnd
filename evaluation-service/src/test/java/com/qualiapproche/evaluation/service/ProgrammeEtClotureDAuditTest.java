@@ -87,6 +87,7 @@ class ProgrammeEtClotureDAuditTest {
     @Mock private FichiersAudit fichiers;
     @Mock private org.springframework.context.ApplicationEventPublisher evenements;
     @Mock private Annuaire annuaire;
+    @Mock private TransmissionVersM05 transmission;
 
     @InjectMocks private AuditService service;
 
@@ -112,6 +113,7 @@ class ProgrammeEtClotureDAuditTest {
                 .subject("responsable-programme").claim("direction_id", DIRECTION.toString()).build();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
         when(depot.save(any(Audit.class))).thenAnswer(i -> i.getArgument(0));
+        when(transmission.enAttente(any())).thenReturn(new EcartsPublies(List.of(), List.of()));
         audit = audit(StatutAudit.EN_COURS);
     }
 
@@ -142,6 +144,19 @@ class ProgrammeEtClotureDAuditTest {
         assertThatThrownBy(() -> service.cloturer(audit.getId()))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("2 constat(s)");
         assertThat(audit.getStatut()).isEqualTo(StatutAudit.EN_COURS);
+        verify(depot, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Des écarts publiés sans dossier NC empêchent la clôture")
+    void des_ecarts_en_attente_de_transmission_empechent_la_cloture() {
+        when(transmission.enAttente(audit.getId())).thenReturn(new EcartsPublies(
+                List.of(UUID.randomUUID()), List.of(UUID.randomUUID(), UUID.randomUUID())));
+        when(signatures.findAllByAuditIdOrderByOrdreAsc(audit.getId()))
+                .thenReturn(List.of(signature(StatutSignature.SIGNEE, 1)));
+
+        assertThatThrownBy(() -> service.cloturer(audit.getId()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("3 écart(s)");
         verify(depot, never()).save(any());
     }
 
@@ -188,6 +203,28 @@ class ProgrammeEtClotureDAuditTest {
                 .satisfies(r -> assertThat(r.get(0)).contains("seul un audit en cours"))
                 .satisfies(r -> assertThat(r.get(1)).contains("constat(s)"))
                 .satisfies(r -> assertThat(r.get(2)).contains("circuit de signature"));
+    }
+
+    // ------------------------------------------------------------------ Maturité
+
+    private com.qualiapproche.evaluation.entities.EvaluationRQAPBF evaluation(Audit de,
+            com.qualiapproche.evaluation.enumeration.StatutEvaluation statut, LocalDate le, Double score) {
+        return com.qualiapproche.evaluation.entities.EvaluationRQAPBF.builder()
+                .audit(de).statut(statut).dateEvaluation(le).scoreGlobal(score).build();
+    }
+
+    @Test
+    @DisplayName("Score et radar retiennent la même évaluation : la validée, à défaut la plus récente")
+    void score_et_radar_retiennent_la_meme_evaluation() {
+        var validee = evaluation(audit, com.qualiapproche.evaluation.enumeration.StatutEvaluation.VALIDEE, DEBUT, 40.0);
+        var plusRecente = evaluation(audit, com.qualiapproche.evaluation.enumeration.StatutEvaluation.BROUILLON, FIN, 60.0);
+        Audit autre = audit(StatutAudit.EN_COURS);
+        var seulBrouillon = evaluation(autre, com.qualiapproche.evaluation.enumeration.StatutEvaluation.BROUILLON, DEBUT, 54.0);
+
+        var retenues = AuditService.evaluationsRetenues(List.of(plusRecente, validee, seulBrouillon,
+                evaluation(autre, com.qualiapproche.evaluation.enumeration.StatutEvaluation.BROUILLON, FIN, null)));
+
+        assertThat(retenues).containsEntry(audit.getId(), validee).containsEntry(autre.getId(), seulBrouillon);
     }
 
     // ------------------------------------------------------------------ Programme

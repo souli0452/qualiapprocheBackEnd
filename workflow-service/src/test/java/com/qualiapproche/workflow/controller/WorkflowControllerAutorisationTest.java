@@ -101,10 +101,11 @@ class WorkflowControllerAutorisationTest {
         }
 
         @Bean
-        WorkflowController workflowController(WorkflowService pService) {
+        WorkflowController workflowController(WorkflowService pService,
+                                              com.qualiapproche.common.config.PermissionChecker pPerm) {
             return new WorkflowController(pService,
                     org.mockito.Mockito.mock(
-                            com.qualiapproche.workflow.service.NotificationsUtilisateurService.class));
+                            com.qualiapproche.workflow.service.NotificationsUtilisateurService.class), pPerm);
         }
     }
 
@@ -233,9 +234,29 @@ class WorkflowControllerAutorisationTest {
         assertNonBloqueParLaSecurite(() -> controller.getAllWorkflows());
         assertNonBloqueParLaSecurite(() -> controller.getWorkflowState(UUID.randomUUID()));
         assertNonBloqueParLaSecurite(() -> controller.getLastValidationInstance(UUID.randomUUID()));
-        assertNonBloqueParLaSecurite(() -> controller.initiateWorkflow(UUID.randomUUID(), "DOCUMENT", workflowId, null, null, null));
+        assertNonBloqueParLaSecurite(() -> controller.initiateWorkflow(UUID.randomUUID(), "DOCUMENT", workflowId, null, null, null, null));
         assertNonBloqueParLaSecurite(() -> controller.validateStep(UUID.randomUUID(), null));
         assertNonBloqueParLaSecurite(() -> controller.rejectStep(UUID.randomUUID(), null));
+    }
+
+    @Test
+    @DisplayName("Un utilisateur n'ouvre pas de circuit au nom d'un autre")
+    void ouverture_auNomDUnAutre_refuseeAUnUtilisateur() {
+        authentifierAvec("workflow-write", "audit-conduct");
+
+        assertThatThrownBy(() -> controller.initiateWorkflow(UUID.randomUUID(), "DOCUMENT", workflowId, null, null,
+                null, "un-autre"))
+                .isInstanceOf(com.qualiapproche.common.exception.BusinessException.class)
+                .hasMessageContaining("Seul un service");
+    }
+
+    @Test
+    @DisplayName("Un utilisateur ne soumet pas un dossier au nom de son créateur")
+    void soumission_pourLeCreateur_refuseeAUnUtilisateur() {
+        authentifierAvec("workflow-write", "circuit-decider-partout");
+
+        assertThatThrownBy(() -> controller.soumettrePourLeCreateur(UUID.randomUUID(), "un-autre", null))
+                .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test

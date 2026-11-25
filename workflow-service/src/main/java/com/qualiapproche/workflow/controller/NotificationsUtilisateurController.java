@@ -6,17 +6,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.qualiapproche.common.dto.DepotNotificationDto;
 import com.qualiapproche.common.response.ApiResponse;
 import com.qualiapproche.workflow.dto.NotificationUtilisateurDto;
 import com.qualiapproche.workflow.model.NotificationUtilisateur;
@@ -90,17 +87,5 @@ public class NotificationsUtilisateurController {
     @PostMapping("/toutes-lues")
     public ResponseEntity<ApiResponse<Integer>> toutMarquerLu() {
         return ResponseEntity.ok(ApiResponse.success(service.toutMarquerLu()));
-    }
-
-    @Operation(summary = "Déposer une notification (appel de service à service)",
-            description = "Réservé aux services : la relance d'échéance d'un plan d'action, "
-                    + "l'alerte de révision d'un document. Un module y annonce quelque chose sans "
-                    + "rien connaître du circuit.")
-    @PreAuthorize("@perm.appelDeService()")
-    @PostMapping("/depot")
-    public ResponseEntity<ApiResponse<Void>> deposer(
-            @RequestBody DepotNotificationDto depot) {
-        service.deposer(depot);
-        return ResponseEntity.ok(ApiResponse.success(null));
     }
 }

@@ -1,9 +1,6 @@
-package com.qualiapproche.amelioration.utils;
+package com.qualiapproche.common.utils;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,7 +30,7 @@ import java.util.function.Predicate;
  * <p>Désormais :</p>
  * <ul>
  *   <li>{@code https} seulement — {@code http} si et seulement si
- *       {@code amelioration.logo.http-admis} l'autorise, pour un réseau interne qui n'a pas de
+ *       le réglage {@code http-admis} du service l'autorise, pour un réseau interne qui n'a pas de
  *       certificat ;</li>
  *   <li>l'hôte est résolu, et <b>toutes</b> ses adresses doivent être publiques : ni boucle
  *       locale, ni réseau privé, ni lien local (les métadonnées des hébergeurs y vivent), ni
@@ -52,7 +49,6 @@ import java.util.function.Predicate;
  * le nom pour TLS, ce que le client du JDK ne permet pas. Le filtrage sortant du réseau reste la
  * défense de fond.</p>
  */
-@Component
 @Slf4j
 public class LogoDeLOrganisation {
 
@@ -73,8 +69,12 @@ public class LogoDeLOrganisation {
         InetAddress[] resoudre(String hote) throws UnknownHostException;
     }
 
-    @Autowired
-    public LogoDeLOrganisation(@Value("${amelioration.logo.http-admis:false}") boolean httpAdmis) {
+    /**
+     * Chaque service le déclare comme bean, avec son propre réglage {@code http-admis} : la fiche
+     * de clôture des non-conformités (amelioration-service) et les documents d'audit
+     * (evaluation-service) l'emploient.
+     */
+    public LogoDeLOrganisation(boolean httpAdmis) {
         this(httpAdmis, InetAddress::getAllByName, LogoDeLOrganisation::adresseNonPublique);
     }
 

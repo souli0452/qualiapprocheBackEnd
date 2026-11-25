@@ -7,8 +7,10 @@ import com.qualiapproche.evaluation.entities.Audit;
 import com.qualiapproche.evaluation.entities.Signature;
 import com.qualiapproche.evaluation.enumeration.RoleVisa;
 import com.qualiapproche.evaluation.enumeration.StatutAudit;
+import com.qualiapproche.evaluation.enumeration.StatutConstat;
 import com.qualiapproche.evaluation.enumeration.StatutSignature;
 import com.qualiapproche.evaluation.repository.AuditRepository;
+import com.qualiapproche.evaluation.repository.ConstatRepository;
 import com.qualiapproche.evaluation.repository.SignatureRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -43,6 +45,7 @@ public class SignatureService {
     private final AuditRepository depotDesAudits;
     private final CodificationDocumentService codification;
     private final RelanceDeSignature relance;
+    private final ConstatRepository constats;
 
     @Transactional(readOnly = true)
     public List<SignatureDto> circuit(UUID auditId) {
@@ -63,6 +66,22 @@ public class SignatureService {
         }
         if (signataires == null || signataires.isEmpty()) {
             throw new BusinessException("Un circuit compte au moins un signataire.", HttpStatus.BAD_REQUEST);
+        }
+        if (signataires.stream().anyMatch(s -> s.getSignataireId() == null || s.getSignataireId().isBlank())) {
+            throw new BusinessException("Chaque ligne du circuit désigne son signataire.", HttpStatus.BAD_REQUEST);
+        }
+        // Le rôle dit à quel titre on signe : sans lui, le cartouche du rapport resterait muet.
+        if (signataires.stream().anyMatch(s -> s.getRole() == null)) {
+            throw new BusinessException("Chaque signataire porte un rôle : rédigé, vérifié ou approuvé par.",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (signataires.stream().noneMatch(s -> s.getRole() == RoleVisa.APPROUVE)) {
+            throw new BusinessException("Un circuit compte au moins un approbateur.", HttpStatus.BAD_REQUEST);
+        }
+        // Un rapport sans constat publié n'a rien à faire signer.
+        if (constats.countByAuditIdAndStatutIn(audit.getId(), List.of(StatutConstat.PUBLIE)) == 0) {
+            throw new BusinessException("Aucun constat n'est publié sur " + audit.getReference()
+                    + " : le rapport n'a encore rien à faire signer.", HttpStatus.CONFLICT);
         }
         if (signataires.stream().map(s -> s.getSignataireId().strip()).distinct().count() < signataires.size()) {
             throw new BusinessException("Une même personne figure deux fois dans le circuit.", HttpStatus.BAD_REQUEST);

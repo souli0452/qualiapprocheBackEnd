@@ -71,6 +71,7 @@ public class WorkflowController {
 
     private final WorkflowService workflowService;
     private final NotificationsUtilisateurService notificationsUtilisateurService;
+    private final com.qualiapproche.common.config.PermissionChecker perm;
 
     @GetMapping
     public ResponseEntity<List<WorkflowDto>> getAllWorkflows() {
@@ -244,31 +245,6 @@ public class WorkflowController {
     }
 
     /**
-     * Oublie tout ce que le moteur tient sur une ressource que son module vient de supprimer.
-     *
-     * <p>Rien ne le lui disait : le dossier disparaissait du module, son instance restait « en
-     * cours » ici, et continuait d'alimenter tout ce qui se compte sans relire la table du module.
-     * Le tableau de bord par étape en portait la marque — un dossier annoncé, jamais affiché.</p>
-     *
-     * <p>Réservé aux services : c'est au module qui détient le dossier de dire qu'il n'existe
-     * plus. Un utilisateur qui pourrait l'appeler effacerait le circuit d'un dossier bien vivant,
-     * et avec lui la trace de toutes les décisions déjà prises.</p>
-     *
-     * <p>Idempotent, et volontairement : une ressource inconnue du moteur n'est pas une erreur —
-     * un dossier supprimé avant d'être soumis n'a jamais eu d'instance, et le module ne doit pas
-     * avoir à le savoir pour appeler.</p>
-     */
-    @PreAuthorize("@perm.appelDeService()")
-    @DeleteMapping("/instances/{resourceId}")
-    public ResponseEntity<Void> oublierRessource(@PathVariable UUID resourceId) {
-        int instances = workflowService.oublierRessource(resourceId);
-        int lignes = notificationsUtilisateurService.oublierRessource(resourceId);
-        log.info("Ressource {} supprimée chez son module : {} instance(s) et {} ligne(s) de boîte "
-                + "de réception effacées.", resourceId, instances, lignes);
-        return ResponseEntity.noContent().build();
-    }
-
-    /**
      * Faits connus, à proposer dans l'éditeur de circuits.
      *
      * <p>Enveloppé explicitement : {@code GlobalResponseHandler} pagine d'office toute réponse de
@@ -296,27 +272,6 @@ public class WorkflowController {
             @PathVariable UUID resourceId,
             @RequestParam(value = "titulaireId", required = false) String titulaireId) {
         workflowService.designerTitulaire(resourceId, titulaireId);
-        return ResponseEntity.ok().build();
-    }
-
-    /**
-     * Déclare ou retire un fait établi sur un dossier.
-     *
-     * <p>Appelé de service à service : le module métier sait quand la condition devient vraie, le
-     * moteur se contente de l'exiger. C'est ce qui permet à un circuit de dire « on ne clôt pas
-     * tant que les plans d'action ne sont pas soldés » sans que le moteur sache ce qu'est un plan
-     * d'action.</p>
-     *
-     * <p>Réservé aux services : un utilisateur qui pourrait déclarer un fait déverrouillerait
-     * lui-même la clôture que la condition retient.</p>
-     */
-    @PreAuthorize("@perm.appelDeService()")
-    @PutMapping("/instances/{resourceId}/faits/{fait}")
-    public ResponseEntity<Void> declarerFait(
-            @PathVariable UUID resourceId,
-            @PathVariable String fait,
-            @RequestParam(value = "etabli", defaultValue = "true") boolean etabli) {
-        workflowService.declarerFait(resourceId, fait, etabli);
         return ResponseEntity.ok().build();
     }
 
@@ -354,10 +309,37 @@ public class WorkflowController {
             @RequestParam(value = "reference", required = false) String reference,
             // La structure que le dossier concerne, quand ce n'est pas celle du déclarant : une NC
             // relevée par un audit vise le processus audité. Absente, celle du déclarant.
-            @RequestParam(value = "structureId", required = false) String structureId) {
+            @RequestParam(value = "structureId", required = false) String structureId,
+            // Le créateur, quand un service ouvre le circuit pour lui (reprise des écarts d'audit).
+            // Refusé à tout autre appelant : un utilisateur n'ouvre un dossier qu'en son nom.
+            @RequestParam(value = "auNomDe", required = false) String auNomDe) {
 
-        return ResponseEntity.ok(workflowService.initiateWorkflow(
-                resourceId, resourceType, workflowId, titulaireId, reference, structureId));
+        if (auNomDe == null || auNomDe.isBlank()) {
+            return ResponseEntity.ok(workflowService.initiateWorkflow(
+                    resourceId, resourceType, workflowId, titulaireId, reference, structureId));
+        }
+        if (!perm.appelDeService()) {
+            throw new com.qualiapproche.common.exception.BusinessException(
+                    "Seul un service ouvre un circuit au nom d'un autre.", org.springframework.http.HttpStatus.FORBIDDEN);
+        }
+        return ResponseEntity.ok(com.qualiapproche.common.utils.IdentiteDeleguee.pour(auNomDe, null, null,
+                () -> workflowService.initiateWorkflow(resourceId, resourceType, workflowId, titulaireId,
+                        reference, structureId)));
+    }
+
+    /**
+     * Soumet un dossier au nom de son créateur : réservé aux services, et à l'étape du créateur.
+     * Voir {@link WorkflowService#soumettrePourLeCreateur}.
+     */
+    @PreAuthorize("@perm.appelDeService()")
+    @PostMapping("/soumettre-pour-le-createur/{resourceId}")
+    public ResponseEntity<Void> soumettrePourLeCreateur(
+            @PathVariable UUID resourceId,
+            @RequestParam("auNomDe") String auNomDe,
+            @RequestBody(required = false) WorkflowValidationRequestDto request) {
+
+        workflowService.soumettrePourLeCreateur(resourceId, auNomDe, request);
+        return ResponseEntity.ok().build();
     }
 
     /**

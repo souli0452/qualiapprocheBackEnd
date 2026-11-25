@@ -1,8 +1,10 @@
 package com.qualiapproche.evaluation.service;
 
 import com.qualiapproche.common.dto.NonConformiteDAuditDto;
-import com.qualiapproche.common.dto.NonConformiteDto;
-import com.qualiapproche.evaluation.client.NonConformitesClient;
+import com.qualiapproche.common.messagerie.AdressesMessagerie;
+import com.qualiapproche.common.messagerie.BoiteDEnvoi;
+import com.qualiapproche.common.messagerie.EcartDAudit;
+import com.qualiapproche.evaluation.messagerie.MessageSortant;
 import com.qualiapproche.evaluation.dto.TransmissionDto;
 import com.qualiapproche.evaluation.entities.Audit;
 import com.qualiapproche.evaluation.entities.Constat;
@@ -27,7 +29,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -36,21 +41,21 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Ce qui part vers le module Non-conformités, vers où, et ce qui reste quand rien ne part. */
+/** Ce qui part vers le module Non-conformités par le courtier, au nom de qui, et ce qui reste quand rien ne part. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class TransmissionVersM05Test {
 
-    @Mock private NonConformitesClient client;
     @Mock private ConstatRepository constats;
     @Mock private NotationCritereRepository notations;
-    @Mock private PlatformTransactionManager transactions;
     @Mock private RegleEcartRQAPBFService regles;
+    @Mock private BoiteDEnvoi<MessageSortant> boiteDEnvoi;
 
     @InjectMocks private TransmissionVersM05 transmission;
 
@@ -58,20 +63,35 @@ class TransmissionVersM05Test {
     private final UUID origineM05 = UUID.randomUUID();
     private final UUID graviteM05 = UUID.randomUUID();
     private final UUID dossier = UUID.randomUUID();
+    private final UUID direction = UUID.randomUUID();
 
     @BeforeEach
     void preparer() {
-        NonConformiteDto ouvert = new NonConformiteDto();
-        ouvert.setId(dossier);
-        ouvert.setNumeroReference("NFQT-DOC-2026-00001");
-        when(client.transmettre(any())).thenReturn(ouvert);
+        Jwt jwt = Jwt.withTokenValue("jeton").header("alg", "none").subject("auditeur-1")
+                .claim("name", "Awa Traoré").build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
         when(regles.niveauxEnEcart(any())).thenReturn(EnumSet.of(NiveauNotationRQAPBF.NON_CONFORME,
                 NiveauNotationRQAPBF.A_AMELIORER));
     }
 
+    @AfterEach
+    void deconnecter() {
+        SecurityContextHolder.clearContext();
+    }
+
+    /** Les messages déposés dans la boîte d'envoi, vers M05. */
+    private List<EcartDAudit> deposes(int combien) {
+        ArgumentCaptor<Object> contenu = ArgumentCaptor.forClass(Object.class);
+        verify(boiteDEnvoi, times(combien)).deposer(eq(AdressesMessagerie.ECARTS_D_AUDIT),
+                eq(AdressesMessagerie.TYPE_ECART_D_AUDIT), contenu.capture());
+        return contenu.getAllValues().stream().map(EcartDAudit.class::cast).toList();
+    }
+
     private Audit audit(UUID processusAudite) {
-        return Audit.builder().reference("AUD-2026-012").statut(StatutAudit.EN_COURS).processusId(processusAudite)
+        Audit audit = Audit.builder().reference("AUD-2026-012").statut(StatutAudit.EN_COURS).processusId(processusAudite)
                 .type(TypeAudit.builder().libelle("Audit interne").typeNonConformiteId(origineM05).build()).build();
+        audit.setDirectionId(direction);
+        return audit;
     }
 
     private Constat constatPublie(Audit audit) {
@@ -86,22 +106,40 @@ class TransmissionVersM05Test {
     }
 
     @Test
-    @DisplayName("Un constat publié ouvre un dossier dans la structure auditée et le soumet")
-    void un_constat_publie_ouvre_un_dossier_dans_la_structure_auditee_et_le_soumet() {
+    @DisplayName("Un constat publié part au courtier : structure auditée, soumission, au nom de qui publie")
+    void un_constat_publie_part_au_courtier_au_nom_de_qui_publie() {
         Constat c = constatPublie(audit(processus));
 
         TransmissionDto resultat = transmission.transmettre(EcartsPublies.deConstats(List.of(c.getId())));
 
-        ArgumentCaptor<NonConformiteDAuditDto> envoye = ArgumentCaptor.forClass(NonConformiteDAuditDto.class);
-        verify(client).transmettre(envoye.capture());
-        assertThat(envoye.getValue().getCleOrigine()).isEqualTo("AUDIT-CONSTAT:" + c.getId());
-        assertThat(envoye.getValue().getStructureConcerneeId()).isEqualTo(processus.toString());
-        assertThat(envoye.getValue().getTypeNonConformiteId()).isEqualTo(origineM05);
-        assertThat(envoye.getValue().getNiveauNonConformiteId()).isEqualTo(graviteM05);
-        assertThat(envoye.getValue().isSoumettre()).isTrue();
-        assertThat(envoye.getValue().getJustification()).contains("AUD-2026-012", "Registres non complétés");
+        EcartDAudit message = deposes(1).get(0);
+        NonConformiteDAuditDto ecart = message.getEcart();
+        assertThat(ecart.getCleOrigine()).isEqualTo("AUDIT-CONSTAT:" + c.getId());
+        assertThat(ecart.getStructureConcerneeId()).isEqualTo(processus.toString());
+        assertThat(ecart.getTypeNonConformiteId()).isEqualTo(origineM05);
+        assertThat(ecart.getNiveauNonConformiteId()).isEqualTo(graviteM05);
+        assertThat(ecart.isSoumettre()).isTrue();
+        assertThat(ecart.getJustification()).contains("AUD-2026-012", "Registres non complétés");
+        assertThat(message.getAuteurId()).isEqualTo("auditeur-1");
+        assertThat(message.getAuteurNom()).isEqualTo("Awa Traoré");
+        assertThat(message.getDirectionId()).isEqualTo(direction);
         assertThat(resultat.getTransmis()).isEqualTo(1);
-        assertThat(c.getNonConformiteId()).isEqualTo(dossier);
+        assertThat(resultat.getRestants()).isZero();
+        // Le dossier n'est inscrit qu'à la réponse du module Non-conformités.
+        assertThat(c.getNonConformiteId()).isNull();
+    }
+
+    @Test
+    @DisplayName("Sans requête, l'auteur est la personne qui a publié l'écart")
+    void sans_requete_l_auteur_est_celui_qui_a_publie() {
+        SecurityContextHolder.clearContext();
+        Constat c = constatPublie(audit(processus));
+        c.setCreatedById("redacteur");
+        c.setUpdateById("valideur");
+
+        transmission.transmettre(EcartsPublies.deConstats(List.of(c.getId())));
+
+        assertThat(deposes(1).get(0).getAuteurId()).isEqualTo("valideur");
     }
 
     @Test
@@ -111,21 +149,8 @@ class TransmissionVersM05Test {
 
         TransmissionDto resultat = transmission.transmettre(EcartsPublies.deConstats(List.of(c.getId())));
 
-        verify(client, never()).transmettre(any());
+        verify(boiteDEnvoi, never()).deposer(any(), any(), any());
         assertThat(resultat.getEchecs()).singleElement().asString().contains("processus audité");
-        assertThat(c.getNonConformiteId()).isNull();
-    }
-
-    @Test
-    @DisplayName("Un refus de M05 ne lève rien et laisse l'écart à reprendre")
-    void un_refus_de_m05_ne_leve_rien_et_laisse_l_ecart_a_reprendre() {
-        Constat c = constatPublie(audit(processus));
-        when(client.transmettre(any())).thenThrow(new IllegalStateException("503"));
-
-        TransmissionDto resultat = transmission.transmettre(EcartsPublies.deConstats(List.of(c.getId())));
-
-        assertThat(resultat.getTransmis()).isZero();
-        assertThat(resultat.getEchecs()).hasSize(1);
         assertThat(c.getNonConformiteId()).isNull();
     }
 
@@ -137,7 +162,25 @@ class TransmissionVersM05Test {
 
         transmission.transmettre(EcartsPublies.deConstats(List.of(c.getId())));
 
-        verify(client, never()).transmettre(any());
+        verify(boiteDEnvoi, never()).deposer(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("La réponse du module Non-conformités s'inscrit sur le constat ou le critère d'origine")
+    void la_reponse_s_inscrit_sur_l_ecart() {
+        Constat c = constatPublie(audit(processus));
+        NotationCritere n = notationPubliee(NiveauNotationRQAPBF.NON_CONFORME);
+
+        transmission.inscrire("AUDIT-CONSTAT:" + c.getId(), dossier, "NFQT-DOC-2026-00001");
+        transmission.inscrire("AUDIT-RQAPBF:" + n.getId(), dossier, "NFQT-DOC-2026-00002");
+        transmission.inscrire("AUTRE:" + UUID.randomUUID(), UUID.randomUUID(), "X");
+
+        assertThat(c.getNonConformiteId()).isEqualTo(dossier);
+        assertThat(c.getNumeroNonConformite()).isEqualTo("NFQT-DOC-2026-00001");
+        assertThat(n.getNonConformiteId()).isEqualTo(dossier);
+        assertThat(n.getNumeroNonConformite()).isEqualTo("NFQT-DOC-2026-00002");
+        verify(constats).save(c);
+        verify(notations).save(n);
     }
 
     private NotationCritere notationPubliee(NiveauNotationRQAPBF niveau) {
@@ -160,10 +203,9 @@ class TransmissionVersM05Test {
         TransmissionDto resultat = transmission.transmettre(
                 EcartsPublies.deNotations(List.of(aAmeliorer.getId(), acceptable.getId(), conforme.getId())));
 
-        ArgumentCaptor<NonConformiteDAuditDto> envoye = ArgumentCaptor.forClass(NonConformiteDAuditDto.class);
-        verify(client).transmettre(envoye.capture());
-        assertThat(envoye.getValue().getCleOrigine()).isEqualTo("AUDIT-RQAPBF:" + aAmeliorer.getId());
-        assertThat(envoye.getValue().getJustification()).contains("E1.1-C1", "À améliorer");
+        NonConformiteDAuditDto ecart = deposes(1).get(0).getEcart();
+        assertThat(ecart.getCleOrigine()).isEqualTo("AUDIT-RQAPBF:" + aAmeliorer.getId());
+        assertThat(ecart.getJustification()).contains("E1.1-C1", "À améliorer");
         assertThat(resultat.getTransmis()).isEqualTo(1);
     }
 
@@ -180,17 +222,17 @@ class TransmissionVersM05Test {
     }
 
     @Test
-    @DisplayName("Un passage transmet un lot ; le reste est compté et attend la relance")
-    void un_passage_transmet_un_lot_et_compte_le_reste() {
+    @DisplayName("Cent vingt écarts partent d'un coup : plus de plafond par passage")
+    void cent_vingt_ecarts_partent_d_un_coup() {
         List<UUID> ids = new java.util.ArrayList<>();
-        for (int i = 0; i < TransmissionVersM05.LOT + 5; i++) {
+        for (int i = 0; i < 120; i++) {
             ids.add(notationPubliee(NiveauNotationRQAPBF.NON_CONFORME).getId());
         }
 
         TransmissionDto resultat = transmission.transmettre(EcartsPublies.deNotations(ids));
 
-        verify(client, times(TransmissionVersM05.LOT)).transmettre(any());
-        assertThat(resultat.getTransmis()).isEqualTo(TransmissionVersM05.LOT);
-        assertThat(resultat.getRestants()).isEqualTo(5);
+        assertThat(deposes(120)).hasSize(120);
+        assertThat(resultat.getTransmis()).isEqualTo(120);
+        assertThat(resultat.getRestants()).isZero();
     }
 }

@@ -92,7 +92,10 @@ public class PilotageAuditService {
                 .filter(n -> n.estPublie() && n.constatRetenu(enEcart) == ConstatRQAPBF.NC).count();
         long ecartsConstats = ids.isEmpty() ? 0 : constats.ecartsPublies(ids);
 
-        Map<UUID, Double> scores = auditService.scoresDeMaturite(ids);
+        // Score et radar lisent la même évaluation par audit : validée, à défaut la plus récente.
+        Map<UUID, EvaluationRQAPBF> retenues = AuditService.evaluationsRetenues(evaluees);
+        Map<UUID, Double> scores = new java.util.HashMap<>();
+        retenues.forEach((auditId, e) -> scores.put(auditId, e.getScoreGlobal()));
 
         return TableauDeBordDto.builder()
                 .annee(annee)
@@ -102,8 +105,7 @@ public class PilotageAuditService {
                 .auditsEnRetard(enRetard)
                 .ecartsDetectes(ecartsConstats + ecartsRqapbf)
                 .scoreMaturiteMoyen(moyenne(scores.values()))
-                .radarParDomaine(moyenneParDomaine(evaluees.stream()
-                        .filter(e -> e.getStatut() == StatutEvaluation.VALIDEE).toList()))
+                .radarParDomaine(moyenneParDomaine(List.copyOf(retenues.values())))
                 .rappelsRecents(rappels.findTop10ByDirectionIdOrderByCreatedAtDesc(directionId).stream()
                         .map(r -> TableauDeBordDto.Rappel.builder()
                                 .auditId(r.getAuditId())

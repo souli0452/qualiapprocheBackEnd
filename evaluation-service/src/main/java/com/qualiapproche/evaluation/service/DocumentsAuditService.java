@@ -57,6 +57,7 @@ public class DocumentsAuditService {
     private final RenduDocument rendu;
     private final com.qualiapproche.evaluation.repository.PreuveConstatRepository preuves;
     private final GrilleDesMentionsRQAPBF mentions;
+    private final IdentiteDeLOrganisme organisme;
 
     @Transactional(readOnly = true)
     public RapportAuditDto rapport(java.util.UUID auditId) {
@@ -98,22 +99,22 @@ public class DocumentsAuditService {
         sections.add(ModeleDeDocument.Section.texte("Critères d'audit", a.getCriteresAudit()));
         sections.add(ModeleDeDocument.Section.texte("Méthodologie",
                 r.getMethodesAudit().isEmpty() ? null : String.join(" · ", r.getMethodesAudit())));
-        sections.add(ModeleDeDocument.Section.texte("Équipe d'audit et personnes auditées", equipe(audit)));
+        sections.add(ModeleDeDocument.Section.texte("Équipe d'audit et personnes auditées", equipe(audit),
+                personnesAuditees(audit)));
         // Même structure et même ordre qu'à l'écran, numérotés de même : la numérotation sautait de 9 à 11
         // à l'écran et différait du PDF, la synthèse se répétait, et l'évaluation RQAP-BF figurait
         // sur un audit ISO (recette du 17 oct. 2026, observation 24).
         sections.add(ModeleDeDocument.Section.tableau("Synthèse des constats publiés",
                 List.of("Nature du constat", "Nombre"),
                 r.getSyntheseParNature().stream().map(g -> List.of(g.getLibelle(), String.valueOf(g.getNombre()))).toList(),
-                "Aucun constat publié."));
+                "Aucun constat publié.", List.of(80, 20)));
         sections.add(ModeleDeDocument.Section.tableau("Détail des constats publiés",
                 List.of("Point / critère", "Nature", "Observation", "Auditeur", "Date", "Fiche NC"),
                 r.getConstats().stream().map(c -> List.of(valeur(c.getPointControle() != null ? c.getPointControle() : c.getCritere()),
                         valeur(c.getNature()), valeur(c.getObservation()), valeur(c.getAuditeur()),
                         c.getDatePublication() == null ? "—" : c.getDatePublication().format(JOUR),
-                        c.getNumeroNonConformite() != null ? c.getNumeroNonConformite()
-                                : c.getNonConformiteId() != null ? "ouverte" : "—")).toList(),
-                "Aucun constat publié."));
+                        ficheNc(c, "—"))).toList(),
+                "Aucun constat publié.", List.of(17, 11, 32, 12, 11, 17)));
         if (r.getScoreRqapbf() != null) {
             sections.add(ModeleDeDocument.Section.texte("Mention RQAP-BF", lignesDeLaMention(r.getMentionRqapbf())));
             sections.add(ModeleDeDocument.Section.tableau("Évaluation RQAP-BF"
@@ -122,33 +123,40 @@ public class DocumentsAuditService {
                     r.getResultatsRqapbfParDomaine().entrySet().stream()
                             .map(e -> List.of(e.getKey(), e.getValue() == null ? "N/A" : String.format("%.0f %%", e.getValue())))
                             .toList(),
-                    "Aucun domaine évalué."));
+                    "Aucun domaine évalué.", List.of(75, 25)));
         }
         sections.add(ModeleDeDocument.Section.texte("Conclusions", a.getConclusionsRapport()));
         sections.add(ModeleDeDocument.Section.texte("Recommandations", a.getRecommandationsRapport()));
         sections.add(ModeleDeDocument.Section.tableau("Écarts transmis au module Non-conformités",
                 List.of("Origine", "Type", "Fiche NC"),
                 r.getEcarts().stream().map(c -> List.of(valeur(c.getPointControle() != null ? c.getPointControle() : c.getCritere()),
-                        valeur(c.getNature()), c.getNumeroNonConformite() != null ? c.getNumeroNonConformite()
-                                : c.getNonConformiteId() == null ? "Transmission en attente" : "Non-conformité ouverte"))
+                        valeur(c.getNature()), ficheNc(c, "Transmission en attente")))
                         .toList(),
-                "Aucun écart à transmettre."));
+                "Aucun écart à transmettre.", List.of(50, 25, 25)));
         sections.add(ModeleDeDocument.Section.texte("Annexes", annexes(audit, r)));
         List<SignatureDto> visas = r.getSignatures().stream()
                 .filter(s -> s.getStatut() != com.qualiapproche.evaluation.enumeration.StatutSignature.REMPLACEE).toList();
-        sections.add(ModeleDeDocument.Section.tableau("Signatures",
-                List.of("Titre", "Signataire", "Fonction", "Statut", "Date"),
-                visas.stream().map(s -> List.of(valeur(s.getRoleLibelle()), annuaire.personne(s.getSignataireId()),
-                        valeur(s.getFonctionSignataire()), libelle(s), s.getDateSignature() == null ? "—"
-                                : s.getDateSignature().format(HORODATAGE))).toList(),
-                "Le rapport n'a pas encore été envoyé en signature."));
+        List<List<String>> lignesDesVisas = visas.stream().map(s -> List.of(valeur(s.getRoleLibelle()),
+                annuaire.personne(s.getSignataireId()), valeur(s.getFonctionSignataire()), libelle(s),
+                s.getDateSignature() == null ? "—" : s.getDateSignature().format(HORODATAGE))).toList();
+        List<String> colonnesDesVisas = List.of("Titre", "Signataire", "Fonction", "Statut", "Date");
+        List<Integer> largeursDesVisas = List.of(15, 23, 24, 22, 16);
+        sections.add(ModeleDeDocument.Section.tableau("Signatures", colonnesDesVisas, lignesDesVisas,
+                "Le rapport n'a pas encore été envoyé en signature.", largeursDesVisas));
         // Tant que tout le circuit n'a pas signé, le document exporté le dit en tête (observation 25).
         boolean signe = !visas.isEmpty() && visas.stream()
                 .allMatch(s -> s.getStatut() == com.qualiapproche.evaluation.enumeration.StatutSignature.SIGNEE);
+        // Le cartouche d'approbation, sous le titre : les mêmes visas que la section Signatures,
+        // lus d'un coup d'œil dès la première page (recette du 17 oct. 2026, obs. 17).
+        ModeleDeDocument.Cartouche cartouche = new ModeleDeDocument.Cartouche(
+                signe ? "Approbation du rapport" : "Approbation du rapport — circuit en cours",
+                new ModeleDeDocument.Tableau(colonnesDesVisas, lignesDesVisas.isEmpty()
+                        ? List.of(List.of("—", "Non encore envoyé en signature", "—", "—", "—")) : lignesDesVisas,
+                        largeursDesVisas));
         ModeleDeDocument document = new ModeleDeDocument(signe ? "RAPPORT D'AUDIT" : "RAPPORT D'AUDIT — PROJET NON SIGNÉ",
                 a.getReferenceRapport() == null ? "à attribuer à l'envoi en signature" : a.getReferenceRapport(),
                 a.getReference() + " — " + processus + " · " + periode(audit), sections,
-                mentions(signe ? "Version signée" : "Projet — non signé"));
+                mentions(signe ? "Version signée" : "Projet — non signé"), organisme.enTete(), cartouche);
         return new Fichier(rendre(document, format),
                 "Rapport_audit_" + a.getReference() + "." + format.extension(), format.typeMime());
     }
@@ -174,13 +182,20 @@ public class DocumentsAuditService {
                                         + valeur(act.getHoraireDebut()) + (act.getHoraireFin() == null ? "" : " – " + act.getHoraireFin()),
                                 valeur(act.getLibelleActivite()), valeur(act.getProcessusConcerne()),
                                 valeur(act.getAuditeur()), valeur(act.getPersonnesAuditees()))).toList(),
-                        "Aucune activité planifiée."),
+                        "Aucune activité planifiée.", List.of(17, 27, 16, 18, 22)),
                 ModeleDeDocument.Section.texte("Logistique",
                         "Lieu : " + valeur(plan.getLieu()) + " · Langue : " + valeur(plan.getLangue())
                                 + " · Moyens : " + valeur(plan.getMoyensNecessaires())));
+        ModeleDeDocument.Cartouche cartouche = new ModeleDeDocument.Cartouche("Validation du plan",
+                new ModeleDeDocument.Tableau(List.of("Version", "Statut", "Dernière révision", "Partagé avec l'audité"),
+                        List.of(List.of(String.valueOf(plan.getVersion()), statutDuPlan(plan),
+                                plan.getReviseLe() == null ? "—" : plan.getReviseLe().format(HORODATAGE)
+                                        + (plan.getRevisePar() == null ? "" : " par " + plan.getRevisePar()),
+                                plan.getDatePartage() == null ? "Non encore partagé" : plan.getDatePartage().format(HORODATAGE))),
+                        List.of(12, 22, 36, 30)));
         ModeleDeDocument document = new ModeleDeDocument("PLAN D'AUDIT", valeur(plan.getReference()),
                 audit.getReference() + " — " + processus + " · " + periode(audit), sections,
-                mentions("Version " + plan.getVersion()));
+                mentions("Version " + plan.getVersion()), organisme.enTete(), cartouche);
         return new Fichier(rendre(document, format),
                 "Plan_audit_" + audit.getReference() + "." + format.extension(), format.typeMime());
     }
@@ -211,6 +226,45 @@ public class DocumentsAuditService {
             lignes.add("Organisme auditeur : " + audit.getOrganismeExterne());
         }
         return lignes.isEmpty() ? null : String.join("\n", lignes);
+    }
+
+    /**
+     * Les personnes auditées que le plan prévoit, chacune une fois, dans l'ordre des créneaux
+     * (recette du 17 oct. 2026, obs. 17) : la section « Équipe d'audit et personnes auditées » ne
+     * citait que les auditeurs.
+     */
+    private String personnesAuditees(Audit audit) {
+        java.util.Map<String, String> uniques = new java.util.LinkedHashMap<>();
+        plans.findByAuditId(audit.getId()).ifPresent(plan -> plan.getActivites().stream()
+                .map(com.qualiapproche.evaluation.entities.ActivitePlan::getPersonnesAuditees)
+                .filter(p -> p != null && !p.isBlank())
+                .flatMap(p -> java.util.Arrays.stream(p.split("[,;\\n]")))
+                .map(String::strip).filter(p -> !p.isEmpty())
+                .forEach(p -> uniques.putIfAbsent(p.toLowerCase(java.util.Locale.ROOT), p)));
+        return uniques.isEmpty() ? null : "Personnes auditées : " + String.join(", ", uniques.values());
+    }
+
+    /**
+     * La fiche NC d'un constat : son numéro, ou ce qu'il en est. Un écart transmis avant que le
+     * numéro ne soit retenu (migration V15) affichait « ouverte » : la reprise des numéros le
+     * rattrape par le courtier, et d'ici là le document dit que le rattachement est en cours.
+     */
+    private static String ficheNc(RapportAuditDto.ConstatRapport c, String sansDossier) {
+        if (c.getNumeroNonConformite() != null) {
+            return c.getNumeroNonConformite();
+        }
+        return c.getNonConformiteId() != null ? "Numéro en cours de rattachement" : sansDossier;
+    }
+
+    private static String statutDuPlan(PlanAudit plan) {
+        if (plan.getStatut() == null) {
+            return "—";
+        }
+        return switch (plan.getStatut()) {
+            case BROUILLON -> "Brouillon";
+            case VALIDE -> "Validé";
+            case PARTAGE -> "Validé et partagé";
+        };
     }
 
     private List<CompilationDto.Groupe> synthese(Audit audit, List<Constat> publies) {

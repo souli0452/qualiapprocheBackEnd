@@ -72,6 +72,7 @@ public class PlansActionDeLaNonConformiteService {
     private final PlanActionRepository planActionRepository;
     private final NonConformiteRepository nonConformiteRepository;
     private final WorkflowClient workflowClient;
+    private final com.qualiapproche.amelioration.messagerie.MessagesAuMoteur messagesAuMoteur;
 
     /**
      * Confie les plans d'action à leurs responsables et ouvre leur circuit.
@@ -198,14 +199,9 @@ public class PlansActionDeLaNonConformiteService {
     }
 
     private void declarer(UUID nonConformiteId, String fait, boolean etabli) {
-        try {
-            workflowClient.declarerFait(nonConformiteId, fait, etabli);
-        } catch (Exception e) {
-            // La condition ne sera pas remplie : la transition restera fermée jusqu'au prochain
-            // changement. Mieux vaut cela qu'une porte ouverte à tort.
-            log.warn("Le fait « {} » de la non-conformité {} n'a pas pu être déclaré : {}",
-                    fait, nonConformiteId, e.getMessage());
-        }
+        // Par le courtier, dans la transaction du geste : le fait arrive au moteur, au lieu d'être
+        // perdu — et la transition fermée à tort — quand le moteur ne répondait pas.
+        messagesAuMoteur.declarerFait(nonConformiteId, fait, etabli);
     }
 
     private void ouvrirLeCircuitDuPlan(PlanAction plan) {

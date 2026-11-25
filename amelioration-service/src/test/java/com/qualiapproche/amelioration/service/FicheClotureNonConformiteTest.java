@@ -61,7 +61,7 @@ class FicheClotureNonConformiteTest {
                 workflowClient, mock(com.qualiapproche.amelioration.client.UtilisateurClient.class),
                 reglages, ThymeleafConfig.getTemplateEngine(),
                 "https://qualisira.exemple.org/non-conformite/suivi?ncId={id}",
-                nonConformiteService, new com.qualiapproche.amelioration.utils.LogoDeLOrganisation(false));
+                nonConformiteService, new com.qualiapproche.common.utils.LogoDeLOrganisation(false));
 
         // Les plans sont rattachés par leur colonne nonConformeId, qui fait foi — la collection de
         // la fiche (table de jointure) reste vide pour les plans créés par le chemin normal. La

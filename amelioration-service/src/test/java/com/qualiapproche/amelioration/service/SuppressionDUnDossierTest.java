@@ -70,6 +70,7 @@ class SuppressionDUnDossierTest {
     @Mock private SendMailService sendMailService;
     @Mock private PlanActionRepository planActionRepository;
     @Mock private WorkflowClient workflowClient;
+    @Mock private com.qualiapproche.amelioration.messagerie.MessagesAuMoteur messagesAuMoteur;
     @Mock private PlansActionDeLaNonConformiteService plansActionService;
     @Mock private PermissionChecker permissionChecker;
     @Mock private NumerotationDesNonConformites numerotation;
@@ -108,20 +109,20 @@ class SuppressionDUnDossierTest {
     }
 
     @Test
-    @DisplayName("Les plans partent avec le dossier ; moteur et fichiers seulement après le commit")
-    void emporte_plans_puis_moteur_et_fichiers_apres_commit() {
+    @DisplayName("Les plans partent avec le dossier ; l'oubli du moteur part dans la transaction, les fichiers après le commit")
+    void emporte_plans_oubli_dans_la_transaction_et_fichiers_apres_commit() {
         NonConformite nc = nc(null);
 
         service.delete(dossier);
 
         verify(planActionRepository).deleteAllById(List.of(plan));
         verify(nonConformiteRepository).delete(nc);
-        verify(workflowClient, never()).oublierRessource(any());
+        // Déposé dans la boîte d'envoi avec la suppression : publié seulement si elle est validée.
+        verify(messagesAuMoteur).oublierRessource(dossier);
+        verify(messagesAuMoteur).oublierRessource(plan);
         verify(fichierService, never()).supprimerTout(any());
 
         commit();
-        verify(workflowClient).oublierRessource(dossier);
-        verify(workflowClient).oublierRessource(plan);
         verify(fichierService).supprimerTout(dossier);
         verify(fichierService).supprimerTout(plan);
     }

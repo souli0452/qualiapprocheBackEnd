@@ -78,6 +78,7 @@ public class AuditService {
     private final FichiersAudit fichiers;
     private final Annuaire annuaire;
     private final org.springframework.context.ApplicationEventPublisher evenements;
+    private final TransmissionVersM05 transmission;
 
     @Transactional(readOnly = true)
     public Page<AuditDto> rechercher(FiltreProgramme filtre, Pageable pageable) {
@@ -103,15 +104,27 @@ public class AuditService {
             return Map.of();
         }
         Map<UUID, Double> scores = new java.util.HashMap<>();
-        evaluations.findAllByAuditIdIn(auditIds).stream()
+        evaluationsRetenues(evaluations.findAllByAuditIdIn(auditIds))
+                .forEach((auditId, e) -> scores.put(auditId, e.getScoreGlobal()));
+        return scores;
+    }
+
+    /**
+     * L'évaluation qui parle pour chaque audit : sa dernière validée, à défaut la plus récente
+     * notée. Le score affiché et le radar du tableau de bord en dépendent tous deux : s'ils
+     * choisissaient chacun la leur, un audit montrerait 54 % devant un radar vide.
+     */
+    public static Map<UUID, EvaluationRQAPBF> evaluationsRetenues(List<EvaluationRQAPBF> evaluees) {
+        Map<UUID, EvaluationRQAPBF> retenues = new java.util.HashMap<>();
+        evaluees.stream()
                 .filter(e -> e.getScoreGlobal() != null)
                 .collect(Collectors.groupingBy(e -> e.getAudit().getId()))
                 .forEach((auditId, liste) -> liste.stream()
                         .max(java.util.Comparator
                                 .comparing((EvaluationRQAPBF e) -> e.getStatut() == StatutEvaluation.VALIDEE)
                                 .thenComparing(EvaluationRQAPBF::getDateEvaluation))
-                        .ifPresent(e -> scores.put(auditId, e.getScoreGlobal())));
-        return scores;
+                        .ifPresent(e -> retenues.put(auditId, e)));
+        return retenues;
     }
 
     @Transactional(readOnly = true)
@@ -238,6 +251,13 @@ public class AuditService {
             raisons.add(enSuspens + " constat(s) de l'audit " + audit.getReference()
                     + " restent en brouillon ou en compilation : l'équipe doit les publier ou les"
                     + " écarter avant la clôture.");
+        }
+        // Un écart sans dossier NC sortirait de tout suivi une fois l'audit clos.
+        EcartsPublies sansDossier = transmission.enAttente(audit.getId());
+        int ecartsEnAttente = sansDossier.constatIds().size() + sansDossier.notationIds().size();
+        if (ecartsEnAttente > 0) {
+            raisons.add(ecartsEnAttente + " écart(s) de l'audit " + audit.getReference() + " attendent encore"
+                    + " leur transmission au module Non-conformités : reprenez la transmission avant la clôture.");
         }
         boolean circuitExterne = audit.getType() != null && audit.getType().isCircuitExterne();
         if (circuitExterne) {
@@ -490,6 +510,8 @@ public class AuditService {
                 .rapportCharge(audit.getFichierRapport() != null)
                 .nomFichierRapport(audit.getNomFichierRapport())
                 .referenceRapport(audit.getReferenceRapport())
+                .rapportEnSignature(audit.getId() != null
+                        && signatures.existsByAuditIdAndStatut(audit.getId(), StatutSignature.SIGNEE))
                 .conclusionsRapport(audit.getConclusionsRapport())
                 .recommandationsRapport(audit.getRecommandationsRapport())
                 .organismeExterne(audit.getOrganismeExterne())

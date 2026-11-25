@@ -30,11 +30,17 @@ public class FeignConfig {
     private static final String PERMISSIONS = "X-User-Permissions";
 
     @Bean
-    public RequestInterceptor relaisDeLUtilisateur() {
+    public RequestInterceptor relaisDeLUtilisateur(JetonDuService jetonDuService) {
         return gabarit -> {
             Authentication authentification = SecurityContextHolder.getContext().getAuthentication();
             if (authentification instanceof JwtAuthenticationToken jeton) {
                 gabarit.header("Authorization", "Bearer " + jeton.getToken().getTokenValue());
+            } else {
+                // Sans utilisateur — la ronde de nuit : le service se présente sous son nom.
+                String jeton = jetonDuService.obtenir();
+                if (jeton != null) {
+                    gabarit.header("Authorization", "Bearer " + jeton);
+                }
             }
             if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes servlet) {
                 String permissions = servlet.getRequest().getHeader(PERMISSIONS);

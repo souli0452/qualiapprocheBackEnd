@@ -44,6 +44,7 @@ class EngagementDesPlansTest {
     /** Le dossier porte le circuit de traitement, dont dépendent les colonnes exigées du plan. */
     @Mock private NonConformiteRepository nonConformiteRepository;
     @Mock private WorkflowClient workflowClient;
+    @Mock private com.qualiapproche.amelioration.messagerie.MessagesAuMoteur messagesAuMoteur;
 
     @InjectMocks private PlansActionDeLaNonConformiteService service;
 
@@ -99,7 +100,7 @@ class EngagementDesPlansTest {
 
         // Les actions viennent d'être confiées : aucune n'est soldée, et la non-conformité ne doit
         // pas pouvoir être close.
-        verify(workflowClient).declarerFait(dossier,
+        verify(messagesAuMoteur).declarerFait(dossier,
                 PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_SOLDES, false);
     }
 
@@ -126,7 +127,7 @@ class EngagementDesPlansTest {
 
         // L'agent peut écrire l'action sans connaître son responsable ; le pilote le désigne à la
         // validation. Valider sans lui laisserait une action que personne ne pourrait mener.
-        verify(workflowClient).declarerFait(eq(dossier),
+        verify(messagesAuMoteur).declarerFait(eq(dossier),
                 eq(PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_AFFECTES), eq(false));
     }
 
@@ -135,7 +136,7 @@ class EngagementDesPlansTest {
     void toutesAffectees_validationOuverte() {
         service.actualiserLesFaits(dossier);
 
-        verify(workflowClient).declarerFait(eq(dossier),
+        verify(messagesAuMoteur).declarerFait(eq(dossier),
                 eq(PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_AFFECTES), eq(true));
     }
 
@@ -159,7 +160,7 @@ class EngagementDesPlansTest {
 
         service.actualiserLeFaitDeSolde(dossier);
 
-        verify(workflowClient).declarerFait(eq(dossier),
+        verify(messagesAuMoteur).declarerFait(eq(dossier),
                 eq(PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_SOLDES), eq(true));
     }
 
@@ -172,7 +173,7 @@ class EngagementDesPlansTest {
 
         // C'est tout l'objet des étapes de constat et de mesure : une action que son responsable
         // déclare faite n'a encore été vérifiée par personne.
-        verify(workflowClient).declarerFait(eq(dossier),
+        verify(messagesAuMoteur).declarerFait(eq(dossier),
                 eq(PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_SOLDES), eq(false));
     }
 }

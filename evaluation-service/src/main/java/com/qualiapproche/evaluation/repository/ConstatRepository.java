@@ -41,4 +41,7 @@ public interface ConstatRepository extends JpaRepository<Constat, UUID> {
     long countByAuditIdAndStatutIn(UUID auditId, Collection<StatutConstat> statuts);
 
     List<Constat> findAllByAuditIdAndStatutOrderByDateSaisieAsc(UUID auditId, StatutConstat statut);
+
+    /** Les écarts transmis dont le numéro de fiche manque — transmis avant la migration V15 — par lots. */
+    List<Constat> findTop500ByNonConformiteIdIsNotNullAndNumeroNonConformiteIsNull();
 }

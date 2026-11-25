@@ -132,6 +132,7 @@ public class NonConformiteServiceImpl
     private final SendMailService sendMailService;
     private final PlanActionRepository planActionRepository;
     private final WorkflowClient workflowClient;
+    private final com.qualiapproche.amelioration.messagerie.MessagesAuMoteur messagesAuMoteur;
     private final PlansActionDeLaNonConformiteService plansActionService;
     private final PermissionChecker permissionChecker;
     private final NumerotationDesNonConformites numerotation;
@@ -281,11 +282,18 @@ public class NonConformiteServiceImpl
             savedNonConformite.setWorkflowId(workflowId);
 
             // La référence lisible : c'est elle que citeront les courriels d'étape.
+            UUID dossierId = savedNonConformite.getId();
+            String numero = savedNonConformite.getNumeroReference();
             WorkflowInstanceDto workflowInstance = structureDuDossier == null
                     ? workflowClient.initiateWorkflow(savedNonConformite.getId(), "NON_CONFORMITE", workflowId,
                             savedNonConformite.getNumeroReference())
-                    : workflowClient.initiateWorkflowDansLaStructure(savedNonConformite.getId(), "NON_CONFORMITE",
-                            workflowId, savedNonConformite.getNumeroReference(), structureDuDossier);
+                    : com.qualiapproche.common.utils.IdentiteDeleguee.auNomDe()
+                            // Ouvert par un service au nom de l'auteur : c'est lui que le moteur
+                            // inscrit comme créateur, et lui seul qui pourra soumettre.
+                            .map(auteur -> workflowClient.initiateWorkflowDansLaStructureAuNomDe(
+                                    dossierId, "NON_CONFORMITE", workflowId, numero, structureDuDossier, auteur))
+                            .orElseGet(() -> workflowClient.initiateWorkflowDansLaStructure(dossierId,
+                                    "NON_CONFORMITE", workflowId, numero, structureDuDossier));
 
             if (workflowInstance != null && workflowInstance.getCurrentStateName() != null) {
                 savedNonConformite.setWorkflowStatus(workflowInstance.getCurrentStateName());
@@ -692,9 +700,10 @@ public class NonConformiteServiceImpl
         planActionRepository.deleteAllById(plans);
         nonConformiteRepository.delete(nc);
         nonConformiteRepository.flush();
+        // Dans la transaction : le moteur n'oublie le dossier que si sa suppression est validée.
+        messagesAuMoteur.oublierRessource(id);
+        plans.forEach(messagesAuMoteur::oublierRessource);
         apresLeCommit(() -> {
-            oublierChezLeMoteur(id);
-            plans.forEach(this::oublierChezLeMoteur);
             purgerLesPieces(id);
             plans.forEach(this::purgerLesPieces);
         });
@@ -740,27 +749,6 @@ public class NonConformiteServiceImpl
         });
         nonConformiteDtos.forEach(dto -> supprimerLeDossier(
                 consultableOuIntrouvable(nonConformiteRepository.findById(dto.getId()).orElseThrow())));
-    }
-
-    /**
-     * Dit au moteur qu'une non-conformité n'existe plus.
-     *
-     * <p>Rien ne le lui disait : l'instance restait « en cours » chez lui, orpheline de son
-     * dossier, et continuait d'alimenter tout ce qui se compte sans relire la table — le tableau
-     * de bord par étape annonçait alors des dossiers que la liste « à traiter » n'affichait pas.</p>
-     *
-     * <p>Un moteur injoignable ne fait pas échouer la suppression : le dossier est déjà parti, et
-     * refuser après coup ne le ramènerait pas. L'appel vient donc <b>après</b> l'effacement — le
-     * faire avant reviendrait, si la suppression échouait ensuite, à détruire le circuit d'un
-     * dossier bien vivant et l'historique de ses décisions.</p>
-     */
-    private void oublierChezLeMoteur(UUID id) {
-        try {
-            workflowClient.oublierRessource(id);
-        } catch (Exception e) {
-            log.warn("Non-conformité {} supprimée, mais le moteur n'a pas pu l'oublier : {}. "
-                    + "Son instance restera comptée tant qu'elle n'est pas effacée.", id, e.getMessage());
-        }
     }
 
     @Transactional(readOnly = true)

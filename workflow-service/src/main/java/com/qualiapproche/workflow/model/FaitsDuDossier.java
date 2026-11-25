@@ -59,4 +59,37 @@ public final class FaitsDuDossier {
                 .distinct()
                 .collect(Collectors.joining(SEPARATEUR));
     }
+
+    /**
+     * L'instant de la dernière déclaration appliquée pour chaque fait, en millisecondes : la
+     * colonne porte « FAIT=instant » séparés par des virgules. Une entrée illisible est ignorée.
+     */
+    public static java.util.Map<String, Long> lireHorodatages(String valeur) {
+        java.util.Map<String, Long> horodatages = new java.util.LinkedHashMap<>();
+        if (valeur == null || valeur.isBlank()) {
+            return horodatages;
+        }
+        for (String entree : valeur.split(SEPARATEUR)) {
+            int egal = entree.indexOf('=');
+            if (egal <= 0) {
+                continue;
+            }
+            try {
+                horodatages.put(entree.substring(0, egal).trim().toUpperCase(),
+                        Long.parseLong(entree.substring(egal + 1).trim()));
+            } catch (NumberFormatException e) {
+                // Entrée abîmée : elle ne bloque aucune déclaration.
+            }
+        }
+        return horodatages;
+    }
+
+    /** Forme stockable de {@link #lireHorodatages} ; {@code null} si aucun fait n'est daté. */
+    public static String ecrireHorodatages(java.util.Map<String, Long> horodatages) {
+        if (horodatages == null || horodatages.isEmpty()) {
+            return null;
+        }
+        return horodatages.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue())
+                .collect(Collectors.joining(SEPARATEUR));
+    }
 }

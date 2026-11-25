@@ -79,6 +79,7 @@ class PlanEtChecklistsDAuditTest {
         @Mock private CodificationDocumentService codification;
         @Mock private FichiersAudit fichiers;
         @Mock private org.springframework.context.ApplicationEventPublisher evenements;
+        @Mock private AnnoncesDeLAudit annonces;
 
         @InjectMocks private PlanAuditService service;
 
@@ -109,7 +110,8 @@ class PlanEtChecklistsDAuditTest {
             PlanAuditDto plan = service.enregistrer(audit.getId(), PlanAuditDto.builder()
                     .objectifs("Vérifier la maîtrise des achats")
                     .activites(List.of(ActivitePlanDto.builder().horaireDebut("08:30").horaireFin("09:00")
-                            .libelleActivite("Réunion d'ouverture").build()))
+                            .libelleActivite("Réunion d'ouverture").auditeur("A. Ouédraogo")
+                            .personnesAuditees("Pilote achats").build()))
                     .build());
 
             assertThat(plan.getReference()).isEqualTo("PLA-2026-001");
@@ -166,6 +168,8 @@ class PlanEtChecklistsDAuditTest {
             audit.setType(TypeAudit.builder().libelle("Certification").circuitExterne(true).build());
             planExistant(StatutPlanAudit.BROUILLON);
             when(fichiers.deposer(any(), any(String[].class))).thenReturn("audits/plan.pdf");
+            when(annonces.destinataires(audit, AnnoncesDeLAudit.Geste.PARTAGE_PLAN)).thenReturn(List.of(
+                    new AnnoncesDeLAudit.Destinataire("A. Traoré", "a.traore@exemple.bf", "Pilote du processus audité")));
 
             assertThat(service.charger(audit.getId(), mock(MultipartFile.class)).getOrigine())
                     .isEqualTo(OrigineDocument.CHARGE);
@@ -222,6 +226,19 @@ class PlanEtChecklistsDAuditTest {
 
             assertThatThrownBy(() -> service.partagerAvecAudite(audit.getId()))
                     .isInstanceOf(BusinessException.class).hasMessageContaining("Seul un plan validé");
+        }
+
+        @Test
+        @DisplayName("Un plan que personne ne recevrait ne se partage pas")
+        void sans_destinataire_pas_de_partage() {
+            planExistant(StatutPlanAudit.VALIDE);
+            when(annonces.destinataires(audit, AnnoncesDeLAudit.Geste.PARTAGE_PLAN)).thenReturn(List.of(
+                    new AnnoncesDeLAudit.Destinataire("A. Traoré", null, "Pilote du processus audité")));
+
+            assertThatThrownBy(() -> service.partagerAvecAudite(audit.getId()))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("Personne ne recevrait");
+            verify(depot, never()).save(any());
+            verify(evenements, never()).publishEvent(any());
         }
 
         @Test

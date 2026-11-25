@@ -32,4 +32,11 @@ public interface ParametrageClient {
 
     @GetMapping(NIVEAU_EVALUATION_AUDITEUR_ROOT_URL + "/all")
     List<NiveauEvaluationAuditeurDto> niveaux(@RequestParam("inactifs") boolean inactifs);
+
+    /**
+     * Les réglages publics de l'organisation, indexés par clé : nom, logo, adresse, contacts.
+     * Ouverts sans habilitation : n'importe quel auditeur exporte un rapport.
+     */
+    @GetMapping(com.qualiapproche.common.utils.ApiUrls.PARAMETRE_ROOT_URL + "/publics")
+    java.util.Map<String, String> parametresPublics();
 }

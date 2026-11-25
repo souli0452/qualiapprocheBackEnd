@@ -26,7 +26,20 @@ class ReglesDeLaRecetteTest {
 
     private static ActivitePlanDto activite(LocalDate jour, String debut, String fin) {
         return ActivitePlanDto.builder().libelleActivite("Réunion d'ouverture").jour(jour)
-                .horaireDebut(debut).horaireFin(fin).build();
+                .horaireDebut(debut).horaireFin(fin).auditeur("A. Ouédraogo").personnesAuditees("Pilote achats").build();
+    }
+
+    @Test
+    @DisplayName("Un créneau désigne son auditeur et les personnes auditées")
+    void creneau_sans_auditeur_ni_audites_refuse() {
+        ActivitePlanDto sansAuditeur = activite(DEBUT, "08:30", "09:00");
+        sansAuditeur.setAuditeur(" ");
+        assertThatThrownBy(() -> PlanAuditService.verifierLeCreneau(audit(StatutAudit.EN_PREPARATION), sansAuditeur))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("auditeur");
+        ActivitePlanDto sansAudites = activite(DEBUT, "08:30", "09:00");
+        sansAudites.setPersonnesAuditees(null);
+        assertThatThrownBy(() -> PlanAuditService.verifierLeCreneau(audit(StatutAudit.EN_PREPARATION), sansAudites))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("personnes auditées");
     }
 
     @Test

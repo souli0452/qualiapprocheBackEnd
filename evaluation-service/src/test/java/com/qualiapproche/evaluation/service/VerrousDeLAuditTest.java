@@ -211,6 +211,16 @@ class VerrousDeLAuditTest {
 
             service.exigerRapportSansVisa(audit, "publier un constat");
         }
+
+        @Test
+        @DisplayName("L'audit dit à l'écran si son rapport est en signature, sur la règle du verrou")
+        void l_audit_dit_si_son_rapport_est_en_signature() {
+            when(signatures.existsByAuditIdAndStatut(audit.getId(), StatutSignature.SIGNEE)).thenReturn(false);
+            assertThat(service.versDto(audit).isRapportEnSignature()).isFalse();
+
+            when(signatures.existsByAuditIdAndStatut(audit.getId(), StatutSignature.SIGNEE)).thenReturn(true);
+            assertThat(service.versDto(audit).isRapportEnSignature()).isTrue();
+        }
     }
 
     /** Dès le premier visa, aucun constat ne se saisit ni ne se publie. */
@@ -264,6 +274,21 @@ class VerrousDeLAuditTest {
                     .isInstanceOf(BusinessException.class);
             assertThat(compile.getStatut()).isEqualTo(StatutConstat.COMPILE);
             verify(depot, never()).saveAll(any());
+        }
+
+        @Test
+        @DisplayName("Un constat compilé ne se modifie, ne se renvoie ni ne reçoit de preuve")
+        void un_constat_compile_ne_se_modifie_plus() {
+            assertThatThrownBy(() -> service.modifier(compile.getId(),
+                    com.qualiapproche.evaluation.dto.ConstatDto.builder().observation("Retouche").build()))
+                    .isInstanceOf(BusinessException.class);
+            assertThatThrownBy(() -> service.retirerVersBrouillon(compile.getId(), "À reprendre"))
+                    .isInstanceOf(BusinessException.class);
+            assertThatThrownBy(() -> service.joindre(compile.getId(), List.of()))
+                    .isInstanceOf(BusinessException.class);
+            assertThat(compile.getObservation()).isEqualTo("Procédure non à jour");
+            assertThat(compile.getStatut()).isEqualTo(StatutConstat.COMPILE);
+            verify(depot, never()).save(any());
         }
 
         @Test

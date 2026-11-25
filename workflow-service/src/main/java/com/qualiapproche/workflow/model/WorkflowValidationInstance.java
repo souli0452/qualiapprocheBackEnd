@@ -133,6 +133,13 @@ public class WorkflowValidationInstance implements IWorkflowData {
     @Column(name = "faits", length = 2000)
     private String faits;
 
+    /**
+     * L'instant de la dernière déclaration appliquée pour chaque fait, établi ou retiré : voir
+     * {@link com.qualiapproche.workflow.model.FaitsDuDossier#lireHorodatages}.
+     */
+    @Column(name = "faits_declares_le", length = 2000)
+    private String faitsDeclaresLe;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ValidationStatus status;

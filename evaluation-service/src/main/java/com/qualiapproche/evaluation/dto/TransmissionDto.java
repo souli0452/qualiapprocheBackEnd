@@ -15,11 +15,15 @@ import java.util.List;
 @AllArgsConstructor
 public class TransmissionDto {
 
+    /**
+     * Les écarts confiés au courtier : leur dossier s'ouvre dans les instants qui suivent, et le
+     * numéro apparaît sur l'écart à la réponse du module Non-conformités.
+     */
     private int transmis;
 
     /**
-     * Les écarts encore à transmettre après ce passage, faute de temps : un passage en traite un
-     * lot, l'écran relance les suivants. Zéro quand tout est parti ou a échoué.
+     * Toujours zéro : tout écart qui peut partir est confié au courtier d'un coup, sans plafond.
+     * Gardé pour l'écran, qui relançait tant qu'il en restait.
      */
     private int restants;
 

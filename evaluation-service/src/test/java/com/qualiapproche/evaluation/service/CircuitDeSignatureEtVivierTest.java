@@ -75,6 +75,7 @@ class CircuitDeSignatureEtVivierTest {
         @Mock private AuditRepository depotDesAudits;
         @Mock private CodificationDocumentService codification;
         @Mock private RelanceDeSignature relance;
+        @Mock private com.qualiapproche.evaluation.repository.ConstatRepository constats;
 
         @InjectMocks private SignatureService service;
 
@@ -89,6 +90,7 @@ class CircuitDeSignatureEtVivierTest {
             when(audits.sienOuRien(audit.getId())).thenReturn(audit);
             when(depot.saveAll(anyList())).thenAnswer(i -> i.getArgument(0));
             when(depot.save(any(Signature.class))).thenAnswer(i -> i.getArgument(0));
+            when(constats.countByAuditIdAndStatutIn(org.mockito.ArgumentMatchers.eq(audit.getId()), anyList())).thenReturn(3L);
         }
 
         private Signature visa(String signataire, StatutSignature statut, int ordre) {
@@ -102,8 +104,10 @@ class CircuitDeSignatureEtVivierTest {
             when(codification.genererReference(CodificationDocumentService.RAPPORT_AUDIT)).thenReturn("RAP-2026-001");
 
             List<SignatureDto> circuit = service.poserLeCircuit(audit.getId(), List.of(
-                    SignatureDto.builder().signataireId(" chef-equipe ").fonctionSignataire("Responsable d'équipe").build(),
-                    SignatureDto.builder().signataireId("directeur-qualite").fonctionSignataire("Directeur qualité").build()));
+                    SignatureDto.builder().signataireId(" chef-equipe ").fonctionSignataire("Responsable d'équipe")
+                            .role(com.qualiapproche.evaluation.enumeration.RoleVisa.REDIGE).build(),
+                    SignatureDto.builder().signataireId("directeur-qualite").fonctionSignataire("Directeur qualité")
+                            .role(com.qualiapproche.evaluation.enumeration.RoleVisa.APPROUVE).build()));
 
             assertThat(circuit).extracting(SignatureDto::getOrdre).containsExactly(1, 2);
             assertThat(circuit).extracting(SignatureDto::getSignataireId).containsExactly("chef-equipe", "directeur-qualite");
@@ -155,8 +159,8 @@ class CircuitDeSignatureEtVivierTest {
         @DisplayName("Une même personne ne figure pas deux fois au circuit")
         void pas_de_doublon_dans_le_circuit() {
             assertThatThrownBy(() -> service.poserLeCircuit(audit.getId(), List.of(
-                    SignatureDto.builder().signataireId("dq").build(),
-                    SignatureDto.builder().signataireId(" dq ").build())))
+                    SignatureDto.builder().signataireId("dq").role(com.qualiapproche.evaluation.enumeration.RoleVisa.VERIFIE).build(),
+                    SignatureDto.builder().signataireId(" dq ").role(com.qualiapproche.evaluation.enumeration.RoleVisa.APPROUVE).build())))
                     .isInstanceOf(BusinessException.class).hasMessageContaining("deux fois");
         }
 
@@ -180,10 +184,40 @@ class CircuitDeSignatureEtVivierTest {
         void reposer_le_circuit_garde_la_reference() {
             audit.setReferenceRapport("RAP-2026-001");
 
-            service.poserLeCircuit(audit.getId(), List.of(SignatureDto.builder().signataireId("dq").build()));
+            service.poserLeCircuit(audit.getId(), List.of(SignatureDto.builder().signataireId("dq").role(com.qualiapproche.evaluation.enumeration.RoleVisa.APPROUVE).build()));
 
             assertThat(audit.getReferenceRapport()).isEqualTo("RAP-2026-001");
             verify(codification, never()).genererReference(any());
+        }
+
+        @Test
+        @DisplayName("Un signataire sans rôle est refusé")
+        void un_signataire_sans_role_est_refuse() {
+            assertThatThrownBy(() -> service.poserLeCircuit(audit.getId(), List.of(
+                    SignatureDto.builder().signataireId("dq").build())))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("rôle");
+            verify(depot, never()).deleteAllByAuditId(any());
+        }
+
+        @Test
+        @DisplayName("Un circuit sans approbateur est refusé")
+        void un_circuit_sans_approbateur_est_refuse() {
+            assertThatThrownBy(() -> service.poserLeCircuit(audit.getId(), List.of(
+                    SignatureDto.builder().signataireId("chef").role(com.qualiapproche.evaluation.enumeration.RoleVisa.REDIGE).build(),
+                    SignatureDto.builder().signataireId("dq").role(com.qualiapproche.evaluation.enumeration.RoleVisa.VERIFIE).build())))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("approbateur");
+            verify(depot, never()).deleteAllByAuditId(any());
+        }
+
+        @Test
+        @DisplayName("Sans constat publié, le rapport n'a rien à faire signer")
+        void sans_constat_publie_pas_de_circuit() {
+            when(constats.countByAuditIdAndStatutIn(org.mockito.ArgumentMatchers.eq(audit.getId()), anyList())).thenReturn(0L);
+
+            assertThatThrownBy(() -> service.poserLeCircuit(audit.getId(), List.of(
+                    SignatureDto.builder().signataireId("dq").role(com.qualiapproche.evaluation.enumeration.RoleVisa.APPROUVE).build())))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("Aucun constat");
+            verify(depot, never()).deleteAllByAuditId(any());
         }
 
         @Test

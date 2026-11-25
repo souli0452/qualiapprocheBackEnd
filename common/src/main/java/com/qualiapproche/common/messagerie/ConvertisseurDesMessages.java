@@ -24,7 +24,12 @@ public class ConvertisseurDesMessages extends MappingJackson2MessageConverter {
     static final Map<String, Class<?>> TYPES = Map.of(
             AdressesMessagerie.TYPE_COURRIEL, CourrielAEnvoyer.class,
             AdressesMessagerie.TYPE_COURRIEL_CONFIDENTIEL, CourrielAEnvoyer.class,
-            AdressesMessagerie.TYPE_RAPPEL_CIRCUIT, RappelDuCircuit.class);
+            AdressesMessagerie.TYPE_RAPPEL_CIRCUIT, RappelDuCircuit.class,
+            AdressesMessagerie.TYPE_ECART_D_AUDIT, EcartDAudit.class,
+            AdressesMessagerie.TYPE_ECART_D_AUDIT_TRANSMIS, EcartDAuditTransmis.class,
+            AdressesMessagerie.TYPE_FAIT_DU_DOSSIER, FaitDuDossier.class,
+            AdressesMessagerie.TYPE_RESSOURCE_SUPPRIMEE, RessourceSupprimee.class,
+            AdressesMessagerie.TYPE_DEPOT_DE_NOTIFICATION, com.qualiapproche.common.dto.DepotNotificationDto.class);
 
     private final ObjectMapper json;
 

@@ -346,6 +346,8 @@ public class ConstatService {
             exigerDeLEquipe(constat.getAudit(), auditeurs.auditeurCourant());
         }
         exigerEnCours(constat.getAudit());
+        // Un visa posé fige le rapport : retoucher un constat changerait ce qui a été signé.
+        audits.exigerRapportSansVisa(constat.getAudit(), "modifier un constat");
         return constat;
     }
 

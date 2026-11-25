@@ -8,6 +8,7 @@ import com.qualiapproche.amelioration.repository.TypeNonConformiteRepository;
 import com.qualiapproche.amelioration.service.NonConformiteService;
 import com.qualiapproche.common.dto.NonConformiteDAuditDto;
 import com.qualiapproche.common.dto.NonConformiteDto;
+import com.qualiapproche.common.dto.WorkflowValidationRequestDto;
 import com.qualiapproche.common.dto.StructureDto;
 import com.qualiapproche.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,7 @@ public class NonConformitesDAuditService {
     private final TypeNonConformiteRepository types;
     private final NiveauNonConformiteRepository niveaux;
     private final ReferentielClient referentiel;
+    private final com.qualiapproche.amelioration.client.WorkflowClient workflow;
 
     /** Le dossier déjà ouvert pour cet écart, s'il existe. */
     public Optional<NonConformiteDto> dejaOuverte(String cleOrigine) {
@@ -96,8 +98,24 @@ public class NonConformitesDAuditService {
         }
     }
 
-    public NonConformiteDto soumettre(UUID id) {
-        return service.soumettre(id);
+    /**
+     * Soumet au pilote, au nom de l'auteur, un dossier qu'un service vient d'ouvrir pour lui.
+     *
+     * <p>Comme la soumission ordinaire, un refus du moteur n'annule rien : le dossier reste en
+     * brouillon chez son auteur, qui le soumettra lui-même.</p>
+     */
+    public NonConformiteDto soumettrePourLAuteur(UUID id, String auteurId) {
+        try {
+            WorkflowValidationRequestDto soumission = new WorkflowValidationRequestDto();
+            soumission.setComments("Soumise au nom de son auteur par la reprise automatique des écarts d'audit.");
+            workflow.soumettrePourLeCreateur(id, auteurId, soumission);
+            log.info("Non-conformité {} soumise au nom de {} par la reprise des écarts d'audit.", id, auteurId);
+        } catch (Exception e) {
+            log.error("Non-conformité {} ouverte au nom de {}, mais non soumise : {}. Elle reste en brouillon.",
+                    id, auteurId, e.getMessage());
+        }
+        return nonConformites.findById(id).map(mapper::toDto)
+                .orElseThrow(() -> new BusinessException("Non-conformité introuvable.", HttpStatus.NOT_FOUND));
     }
 
     /**

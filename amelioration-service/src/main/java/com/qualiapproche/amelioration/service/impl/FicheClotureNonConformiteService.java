@@ -13,7 +13,7 @@ import com.qualiapproche.amelioration.entities.PlanAction;
 import com.qualiapproche.amelioration.repository.NonConformiteRepository;
 import com.qualiapproche.amelioration.repository.PlanActionRepository;
 import com.qualiapproche.amelioration.service.NonConformiteService;
-import com.qualiapproche.amelioration.utils.LogoDeLOrganisation;
+import com.qualiapproche.common.utils.LogoDeLOrganisation;
 import com.qualiapproche.amelioration.utils.ReglagesOrganisation;
 import com.qualiapproche.common.dto.ValidationHistoryDto;
 import com.qualiapproche.common.enumeration.Circuit;

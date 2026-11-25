@@ -23,6 +23,18 @@ public final class AdressesMessagerie {
     /** Les rappels du circuit adressés à support-service (documents, demandes). */
     public static final String RAPPELS_SUPPORT = RAPPELS_DU_CIRCUIT + SERVICE_SUPPORT;
 
+    /** Les écarts d'audit publiés, d'evaluation-service vers amelioration-service, qui en ouvre les dossiers. */
+    public static final String ECARTS_D_AUDIT = "qualisira.audit.ecarts";
+    /** En retour, le dossier ouvert pour chaque écart, qu'evaluation-service inscrit sur lui. */
+    public static final String ECARTS_D_AUDIT_TRANSMIS = "qualisira.audit.ecarts.transmis";
+
+    /** Les faits qu'un module déclare sur ses dossiers, vers le moteur de circuit. */
+    public static final String FAITS_DES_DOSSIERS = "qualisira.circuit.faits";
+    /** Les dossiers supprimés chez leur module, que le moteur oublie. */
+    public static final String RESSOURCES_SUPPRIMEES = "qualisira.circuit.ressources-supprimees";
+    /** Les notifications qu'un module dépose dans la boîte de réception de quelqu'un. */
+    public static final String DEPOTS_DE_NOTIFICATION = "qualisira.notifications.depots";
+
     /** Propriété JMS qui porte le type logique du message (et non un nom de classe). */
     public static final String PROPRIETE_TYPE = "_type";
     /** Propriété JMS qui porte l'identifiant de la ligne d'outbox : clé de dédoublonnage du consommateur. */
@@ -35,6 +47,11 @@ public final class AdressesMessagerie {
      */
     public static final String TYPE_COURRIEL_CONFIDENTIEL = "courriel-confidentiel";
     public static final String TYPE_RAPPEL_CIRCUIT = "rappel-circuit";
+    public static final String TYPE_ECART_D_AUDIT = "ecart-audit";
+    public static final String TYPE_ECART_D_AUDIT_TRANSMIS = "ecart-audit-transmis";
+    public static final String TYPE_FAIT_DU_DOSSIER = "fait-dossier";
+    public static final String TYPE_RESSOURCE_SUPPRIMEE = "ressource-supprimee";
+    public static final String TYPE_DEPOT_DE_NOTIFICATION = "depot-notification";
 
     private AdressesMessagerie() {
     }

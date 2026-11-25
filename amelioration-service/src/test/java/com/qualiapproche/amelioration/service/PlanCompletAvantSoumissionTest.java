@@ -46,6 +46,7 @@ class PlanCompletAvantSoumissionTest {
     @Mock private PlanActionRepository planActionRepository;
     @Mock private NonConformiteRepository nonConformiteRepository;
     @Mock private WorkflowClient workflowClient;
+    @Mock private com.qualiapproche.amelioration.messagerie.MessagesAuMoteur messagesAuMoteur;
 
     @InjectMocks private PlansActionDeLaNonConformiteService service;
 
@@ -86,7 +87,7 @@ class PlanCompletAvantSoumissionTest {
 
         service.actualiserLesFaits(dossier);
 
-        verify(workflowClient).declarerFait(dossier,
+        verify(messagesAuMoteur).declarerFait(dossier,
                 PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_COMPLETS, true);
     }
 
@@ -101,7 +102,7 @@ class PlanCompletAvantSoumissionTest {
 
         service.actualiserLesFaits(dossier);
 
-        verify(workflowClient).declarerFait(dossier,
+        verify(messagesAuMoteur).declarerFait(dossier,
                 PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_COMPLETS, false);
     }
 
@@ -114,7 +115,7 @@ class PlanCompletAvantSoumissionTest {
 
         service.actualiserLesFaits(dossier);
 
-        verify(workflowClient).declarerFait(dossier,
+        verify(messagesAuMoteur).declarerFait(dossier,
                 PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_COMPLETS, false);
     }
 
@@ -130,7 +131,7 @@ class PlanCompletAvantSoumissionTest {
 
         service.actualiserLesFaits(dossier);
 
-        verify(workflowClient).declarerFait(dossier,
+        verify(messagesAuMoteur).declarerFait(dossier,
                 PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_COMPLETS, true);
     }
 
@@ -144,9 +145,9 @@ class PlanCompletAvantSoumissionTest {
 
         service.actualiserLesFaits(dossier);
 
-        verify(workflowClient).declarerFait(dossier,
+        verify(messagesAuMoteur).declarerFait(dossier,
                 PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_COMPLETS, false);
-        verify(workflowClient).declarerFait(dossier,
+        verify(messagesAuMoteur).declarerFait(dossier,
                 PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_SOLDES, true);
     }
 
@@ -159,7 +160,7 @@ class PlanCompletAvantSoumissionTest {
 
         service.actualiserLesFaits(dossier);
 
-        verify(workflowClient).declarerFait(dossier,
+        verify(messagesAuMoteur).declarerFait(dossier,
                 PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_COMPLETS, false);
     }
 
@@ -175,9 +176,9 @@ class PlanCompletAvantSoumissionTest {
 
         service.actualiserLesFaits(dossier);
 
-        verify(workflowClient).declarerFait(dossier,
+        verify(messagesAuMoteur).declarerFait(dossier,
                 PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_COMPLETS, true);
-        verify(workflowClient).declarerFait(dossier,
+        verify(messagesAuMoteur).declarerFait(dossier,
                 PlansActionDeLaNonConformiteService.FAIT_PLANS_ACTION_AFFECTES, false);
     }
 }

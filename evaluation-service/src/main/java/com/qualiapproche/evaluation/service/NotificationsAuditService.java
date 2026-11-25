@@ -50,7 +50,10 @@ import java.util.stream.Collectors;
 public class NotificationsAuditService {
 
     public static final String CODE_A_VALIDER = "AUDIT_A_VALIDER";
-    public static final String CODE_EN_RETARD = "AUDIT_EN_RETARD";
+    /** Validé, l'audit n'a pas démarré à sa date de début prévue. */
+    public static final String CODE_NON_DEMARRE = "AUDIT_NON_DEMARRE";
+    /** En cours, l'audit a dépassé sa date de fin prévue sans être clôturé. */
+    public static final String CODE_NON_CLOTURE = "AUDIT_NON_CLOTURE";
     public static final String CODE_DEMARRE_BIENTOT = "AUDIT_DEMARRE_BIENTOT";
     public static final String CODE_POINTS_A_SAISIR = "CONSTATS_A_SAISIR";
     public static final String CODE_BROUILLONS = "CONSTATS_BROUILLON";
@@ -74,8 +77,10 @@ public class NotificationsAuditService {
     public List<NotificationDto> pourLAppelant() {
         Etat e = etat();
         List<NotificationDto> lignes = new ArrayList<>();
-        ligne(lignes, CODE_EN_RETARD, GraviteNotification.URGENT, e.enRetard, "Audits en retard",
+        ligne(lignes, CODE_NON_DEMARRE, GraviteNotification.URGENT, e.nonDemarres, "Audits non démarrés",
                 "audit validé n'a pas démarré à la date prévue", "audits validés n'ont pas démarré à la date prévue");
+        ligne(lignes, CODE_NON_CLOTURE, GraviteNotification.URGENT, e.nonClotures, "Audits non clôturés",
+                "audit en cours a dépassé sa date de fin prévue", "audits en cours ont dépassé leur date de fin prévue");
         ligne(lignes, CODE_SIGNATURE, GraviteNotification.URGENT, e.signatures, "Rapports à signer",
                 "rapport d'audit attend votre signature", "rapports d'audit attendent votre signature");
         ligne(lignes, CODE_A_VALIDER, GraviteNotification.ATTENTION, e.aValider, "Audits à valider",
@@ -98,7 +103,7 @@ public class NotificationsAuditService {
     @Transactional(readOnly = true)
     public NotificationsAuditResumeDto resume() {
         Etat e = etat();
-        long programme = e.aValider + e.enRetard;
+        long programme = e.aValider + e.nonDemarres + e.nonClotures;
         long constatsAttendus = e.pointsASaisir + e.brouillons + e.compiles;
         return NotificationsAuditResumeDto.builder()
                 .programme(programme)
@@ -137,7 +142,11 @@ public class NotificationsAuditService {
                 .filter(a -> !a.getStatut().estTermine())
                 .toList();
         e.aValider = ouverts.stream().filter(a -> a.getStatut() == StatutAudit.PLANIFIE).count();
-        e.enRetard = ouverts.stream().filter(a -> a.estEnRetard(aujourdHui)).count();
+        // Le retard au démarrage et le retard à la clôture n'appellent pas le même geste : deux lignes.
+        e.nonDemarres = ouverts.stream()
+                .filter(a -> a.getStatut() != StatutAudit.EN_COURS && a.estEnRetard(aujourdHui)).count();
+        e.nonClotures = ouverts.stream()
+                .filter(a -> a.getStatut() == StatutAudit.EN_COURS && a.estEnRetard(aujourdHui)).count();
         e.demarrentBientot = ouverts.stream()
                 .filter(a -> a.getStatut() == StatutAudit.EN_PREPARATION && a.getDateDebutPrevue() != null)
                 .filter(a -> !a.getDateDebutPrevue().isBefore(aujourdHui)
@@ -184,7 +193,8 @@ public class NotificationsAuditService {
 
     private static final class Etat {
         private long aValider;
-        private long enRetard;
+        private long nonDemarres;
+        private long nonClotures;
         private long demarrentBientot;
         private long pointsASaisir;
         private long brouillons;

@@ -5,7 +5,9 @@ import com.qualiapproche.evaluation.client.AnnuaireClient;
 import com.qualiapproche.evaluation.client.StructuresClient;
 import com.qualiapproche.evaluation.entities.Audit;
 import com.qualiapproche.evaluation.entities.Auditeur;
+import com.qualiapproche.evaluation.entities.PlanAudit;
 import com.qualiapproche.evaluation.repository.AuditRepository;
+import com.qualiapproche.evaluation.repository.PlanAuditRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -57,6 +59,7 @@ public class AnnoncesDeLAudit {
     }
 
     private final AuditRepository audits;
+    private final PlanAuditRepository plans;
     private final AnnuaireClient annuaire;
     private final StructuresClient structures;
     private final Courriels courriels;
@@ -64,11 +67,12 @@ public class AnnoncesDeLAudit {
     private final String lienAudit;
     private final TransactionTemplate lecture;
 
-    public AnnoncesDeLAudit(AuditRepository audits, AnnuaireClient annuaire, StructuresClient structures,
+    public AnnoncesDeLAudit(AuditRepository audits, PlanAuditRepository plans, AnnuaireClient annuaire, StructuresClient structures,
                             Courriels courriels, TemplateEngine moteur,
                             @Value("${qualisira.audit.lien-audit:}") String lienAudit,
                             PlatformTransactionManager transactions) {
         this.audits = audits;
+        this.plans = plans;
         this.annuaire = annuaire;
         this.structures = structures;
         this.courriels = courriels;
@@ -97,6 +101,96 @@ public class AnnoncesDeLAudit {
         return new ArrayList<>(uniques.values());
     }
 
+    /** Les libellés de rôle que l'écran propose pour un rappel d'échéance (règles de notification). */
+    static final String EQUIPE = "Équipe d'audit";
+    static final String RESPONSABLE_EQUIPE = "Responsable d'équipe";
+    static final String PILOTE = "Pilote du processus audité";
+    static final String RESPONSABLE_QUALITE = "Responsable qualité";
+
+    /**
+     * Qui reçoit le rappel d'une règle de notification sur cet audit.
+     *
+     * <p>La règle porte des libellés de rôle, tels que l'écran les propose, ou des adresses : chaque
+     * libellé devient les personnes qui le portent pour cet audit, chaque adresse un destinataire
+     * tel quel. Un libellé inconnu est journalisé et ignoré. Une même personne n'est prévenue
+     * qu'une fois.</p>
+     */
+    public List<Destinataire> destinatairesDuRappel(Audit audit, String destinataires) {
+        List<Destinataire> liste = new ArrayList<>();
+        if (destinataires == null || destinataires.isBlank()) {
+            return liste;
+        }
+        for (String brut : destinataires.split(",")) {
+            String d = brut.strip();
+            if (d.isEmpty()) {
+                continue;
+            }
+            if (d.contains("@")) {
+                liste.add(new Destinataire(null, d, "Destinataire de la règle"));
+            } else if (d.equalsIgnoreCase(EQUIPE)) {
+                Stream.concat(Stream.ofNullable(audit.getResponsableEquipe()), audit.getMembresEquipe().stream())
+                        .map(Auditeur::getUtilisateurId).distinct()
+                        .map(this::personne).filter(p -> p != null)
+                        .forEach(p -> liste.add(new Destinataire(p.nom(), p.email(), EQUIPE)));
+            } else if (d.equalsIgnoreCase(RESPONSABLE_EQUIPE)) {
+                Stream.ofNullable(audit.getResponsableEquipe()).map(Auditeur::getUtilisateurId)
+                        .map(this::personne).filter(p -> p != null)
+                        .forEach(p -> liste.add(new Destinataire(p.nom(), p.email(), RESPONSABLE_EQUIPE)));
+            } else if (d.equalsIgnoreCase(PILOTE)) {
+                if (audit.getProcessusId() != null) {
+                    porteurs(ROLE_PILOTE, audit.getProcessusId())
+                            .forEach(p -> liste.add(new Destinataire(p.nom(), p.email(), PILOTE)));
+                }
+            } else if (d.equalsIgnoreCase(RESPONSABLE_QUALITE)) {
+                if (audit.getDirectionId() != null) {
+                    porteurs(com.qualiapproche.common.utils.RolesPlateforme.RESPONSABLE_QUALITE, audit.getDirectionId())
+                            .forEach(p -> liste.add(new Destinataire(p.nom(), p.email(), RESPONSABLE_QUALITE)));
+                }
+            } else {
+                log.warn("Destinataire de rappel « {} » inconnu : ignoré pour {}.", d, audit.getReference());
+            }
+        }
+        Map<String, Destinataire> uniques = new LinkedHashMap<>();
+        liste.forEach(x -> uniques.putIfAbsent(x.email() == null ? x.nom() : x.email().toLowerCase(), x));
+        return new ArrayList<>(uniques.values());
+    }
+
+    static final String GABARIT_RAPPEL = "courriel/rappelEcheance";
+
+    /**
+     * Envoie le rappel d'une règle de notification sur cet audit : un courriel par destinataire
+     * qui a une adresse, déposé dans la boîte d'envoi — donc dans la transaction de la ronde, et
+     * retenté par le courtier jusqu'à être remis.
+     *
+     * @return le nombre de courriels déposés
+     */
+    public int rappeler(Audit audit, String libelleRegle, int delaiJours, String destinataires) {
+        Map<String, Object> commun = new HashMap<>();
+        commun.put("reference", audit.getReference());
+        commun.put("processus", libelleDuProcessus(audit.getProcessusId()));
+        commun.put("debut", audit.getDateDebutPrevue() == null ? null : audit.getDateDebutPrevue().format(JOUR));
+        commun.put("fin", audit.getDateFinPrevue() == null ? null : audit.getDateFinPrevue().format(JOUR));
+        commun.put("delaiJours", delaiJours);
+        commun.put("regle", libelleRegle);
+        commun.put("lien", lienAudit.isBlank() ? null : lienAudit.replace("{id}", audit.getId().toString()));
+        String sujet = "Rappel — l'audit " + audit.getReference() + " démarre dans " + delaiJours
+                + (delaiJours > 1 ? " jours" : " jour");
+        int deposes = 0;
+        for (Destinataire d : destinatairesDuRappel(audit, destinataires)) {
+            if (d.email() == null) {
+                continue;
+            }
+            Map<String, Object> variables = new HashMap<>(commun);
+            variables.put("nomComplet", d.nom() == null ? "Madame, Monsieur" : d.nom());
+            variables.put("titre", d.titre());
+            Context contexte = new Context();
+            contexte.setVariables(variables);
+            courriels.envoyer(d.email(), null, sujet, moteur.process(GABARIT_RAPPEL, contexte), "rappel-echeance-audit");
+            deposes++;
+        }
+        return deposes;
+    }
+
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void apresLeGeste(Annonce annonce) {
         try {
@@ -113,7 +207,7 @@ public class AnnoncesDeLAudit {
             v.put("processus", libelleDuProcessus(audit.getProcessusId()));
             v.put("debut", audit.getDateDebutPrevue() == null ? null : audit.getDateDebutPrevue().format(JOUR));
             v.put("fin", audit.getDateFinPrevue() == null ? null : audit.getDateFinPrevue().format(JOUR));
-            v.put("referencePlan", null);
+            v.put("referencePlan", plans.findByAuditId(audit.getId()).map(PlanAudit::getReference).orElse(null));
             v.put("lien", lienAudit.isBlank() ? null : lienAudit.replace("{id}", audit.getId().toString()));
             v.put("destinataires", destinataires(audit, annonce.geste()));
             return v;
@@ -161,8 +255,12 @@ public class AnnoncesDeLAudit {
     }
 
     private List<Personne> pilotes(UUID processusId) {
+        return porteurs(ROLE_PILOTE, processusId);
+    }
+
+    private List<Personne> porteurs(String role, UUID structureId) {
         try {
-            Map<String, Object> reponse = annuaire.porteursDuRole(ROLE_PILOTE, processusId.toString());
+            Map<String, Object> reponse = annuaire.porteursDuRole(role, structureId.toString());
             Object data = reponse == null ? null : reponse.get("data");
             if (!(data instanceof List<?> liste)) {
                 return List.of();
@@ -177,7 +275,7 @@ public class AnnoncesDeLAudit {
             }
             return pilotes;
         } catch (Exception e) {
-            log.warn("Pilotes du processus {} illisibles : {}", processusId, e.getMessage());
+            log.warn("Porteurs du rôle {} dans {} illisibles : {}", role, structureId, e.getMessage());
             return List.of();
         }
     }

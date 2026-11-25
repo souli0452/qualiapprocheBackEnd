@@ -28,10 +28,12 @@ import java.util.stream.Collectors;
  * <p>Deux gestes : poser {@link StatutAudit#EN_RETARD} sur les audits validés jamais démarrés
  * dont la date de début est passée, et relever les règles de notification qui tombent ce jour.</p>
  *
- * <p>Les échéances relevées sont <b>tracées, pas envoyées</b> : chacune devient un
- * {@link RappelEcheance}, que le tableau de bord affiche. evaluation-service n'a pas encore de
- * configuration de messagerie, et l'y ajouter exige des variables de serveur (MAIL_PASSWORD…) qui
- * relèvent du déploiement. Brancher l'envoi est l'étape suivante.</p>
+ * <p>Chaque échéance relevée est <b>tracée et envoyée</b> : elle devient un {@link RappelEcheance},
+ * que le tableau de bord affiche, et un courriel par destinataire de la règle, déposé dans la
+ * boîte d'envoi dans la même transaction — le courtier le remet, et le retente si le serveur de
+ * messagerie est absent. Les destinataires de la règle sont des rôles (équipe, responsable
+ * d'équipe, pilote du processus audité, responsable qualité) ou des adresses ; l'annuaire, appelé
+ * sous le jeton du service, donne l'adresse de chacun.</p>
  *
  * <p>Un rappel ne s'inscrit qu'une fois par audit, règle et jour : relancer la ronde — un
  * redémarrage du service — ne le double pas.</p>
@@ -47,6 +49,7 @@ public class SurveillanceDesEcheances {
     private final AuditRepository audits;
     private final RegleNotificationRepository regles;
     private final RappelEcheanceRepository rappels;
+    private final AnnoncesDeLAudit annonces;
 
     @Scheduled(cron = "${qualisira.audit.surveillance-cron:0 30 5 * * *}")
     @SchedulerLock(name = "evaluation-surveillance-des-echeances", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
@@ -80,8 +83,10 @@ public class SurveillanceDesEcheances {
                             .dateRappel(aujourdHui)
                             .createdAt(LocalDateTime.now())
                             .build());
-                    log.info("Échéance d'audit : règle « {} » pour {} (début le {}), destinataires : {}.",
-                            regle.getLibelle(), audit.getReference(), audit.getDateDebutPrevue(),
+                    int envoyes = annonces.rappeler(audit, regle.getLibelle(), regle.getDelaiJours(),
+                            regle.getDestinataires());
+                    log.info("Échéance d'audit : règle « {} » pour {} (début le {}), {} courriel(s) déposé(s) pour : {}.",
+                            regle.getLibelle(), audit.getReference(), audit.getDateDebutPrevue(), envoyes,
                             regle.getDestinataires());
                 }
             }

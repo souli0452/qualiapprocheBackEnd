@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Les points d'entrée techniques du moteur restent fermés aux utilisateurs.
  *
- * <p>{@code declarerFait} déverrouille les clôtures que les conditions retiennent ;
+ * <p>{@code soumettrePourLeCreateur} décide au nom du créateur d'un dossier ;
  * {@code designerTitulaire} ouvre les étapes réservées au titulaire. L'un comme l'autre écrivent
  * sans décision de circuit : ils n'existent que pour le dialogue entre services. Une garde retirée
  * par mégarde ne se verrait à aucun test fonctionnel — les appels de service continueraient de
@@ -37,9 +37,9 @@ class PointsDEntreeTechniquesTest {
     }
 
     @Test
-    @DisplayName("Déclarer un fait est réservé aux services")
-    void declarerFait_reserveAuxServices() {
-        exigerLaGardeDeService("declarerFait");
+    @DisplayName("Soumettre au nom du créateur est réservé aux services")
+    void soumettrePourLeCreateur_reserveAuxServices() {
+        exigerLaGardeDeService("soumettrePourLeCreateur");
     }
 
     @Test

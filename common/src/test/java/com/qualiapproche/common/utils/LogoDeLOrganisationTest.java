@@ -1,4 +1,4 @@
-package com.qualiapproche.amelioration.utils;
+package com.qualiapproche.common.utils;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;

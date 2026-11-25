@@ -2000,6 +2000,50 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
         }
     }
 
+    /**
+     * Un service soumet un dossier <b>au nom de son créateur</b>, quand celui-ci n'est plus là pour
+     * le faire dans sa propre requête — la reprise de fond des écarts d'audit.
+     *
+     * <p>L'identité du décideur reste celle du jeton (voir le contrôleur) : ce point d'entrée ne
+     * l'emprunte que dans un cas étroit, vérifié ici et non chez l'appelant.</p>
+     * <ul>
+     *   <li>la personne désignée est bien le créateur inscrit à l'ouverture du circuit ;</li>
+     *   <li>l'étape courante est réservée à ce créateur ({@code @CREATEUR}) : aucune autre décision,
+     *       ni d'un pilote ni d'un valideur, ne se prend ainsi ;</li>
+     *   <li>seule l'approbation — la soumission — est jouée.</li>
+     * </ul>
+     * <p>Le créateur n'y reçoit aucun droit de plus que les siens : l'identité déléguée ne porte
+     * aucune permission, et l'historique dit que la soumission vient de la reprise.</p>
+     */
+    @Transactional(readOnly = true)
+    public void soumettrePourLeCreateur(UUID resourceId, String createurId, WorkflowValidationRequestDto request) {
+        WorkflowValidationInstance instance = validationInstanceRepository
+                .findTopByResourceIdAndStatusOrderByStartedAtDesc(resourceId.toString(), ValidationStatus.EN_COURS)
+                .orElseThrow(() -> new BusinessException(
+                        "Aucun circuit de validation en cours pour cette ressource.", HttpStatus.NOT_FOUND));
+        if (createurId == null || !createurId.strip().equals(instance.getCreateurId())) {
+            throw new BusinessException("Seul le créateur du dossier peut le soumettre, et la personne désignée"
+                    + " ne l'est pas.", HttpStatus.FORBIDDEN);
+        }
+        WorkflowTransition action = resoudreLAction(instance, StepDecision.APPROUVE);
+        String habilitation = action.getRequiredRole() != null && !action.getRequiredRole().isBlank()
+                ? action.getRequiredRole()
+                : action.getFromStep() == null ? null : action.getFromStep().getResponsableRole();
+        if (habilitation == null || !com.qualiapproche.common.utils.RolesPlateforme.HABILITATION_CREATEUR
+                .equalsIgnoreCase(habilitation.strip())) {
+            throw new BusinessException("Le dossier n'est plus à l'étape de son créateur : il ne se soumet pas"
+                    + " en son nom.", HttpStatus.CONFLICT);
+        }
+        WorkflowValidationRequestDto soumission = request != null ? request : new WorkflowValidationRequestDto();
+        if (soumission.getComments() == null || soumission.getComments().isBlank()) {
+            soumission.setComments("Soumise au nom de son auteur par la reprise automatique des écarts d'audit.");
+        }
+        com.qualiapproche.common.utils.IdentiteDeleguee.pour(instance.getCreateurId(), null, null, () -> {
+            self().processStepDecision(resourceId, soumission, StepDecision.APPROUVE, null);
+            return null;
+        });
+    }
+
     @Transactional
     public void validateStep(UUID resourceId, WorkflowValidationRequestDto request) {
         processStepDecision(resourceId, request, StepDecision.APPROUVE);
@@ -2130,10 +2174,15 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
      * l'exiger sans rien connaître de la règle. Le fait est retiré quand la condition cesse d'être
      * vraie : un plan rouvert doit refermer la porte que sa clôture avait ouverte.</p>
      *
-     * @param etabli vrai pour inscrire le fait, faux pour le retirer
+     * <p>Les faits arrivent par le courtier ({@code OrdresDesModules}), qui peut livrer dans le
+     * désordre : une déclaration est ignorée si une déclaration plus récente du même fait a déjà
+     * été appliquée. Sans date, elle s'applique telle quelle.</p>
+     *
+     * @param etabli    vrai pour inscrire le fait, faux pour le retirer
+     * @param declareLe l'instant de la déclaration chez le module, qui fait foi pour l'ordre
      */
     @Transactional
-    public void declarerFait(UUID resourceId, String fait, boolean etabli) {
+    public void declarerFait(UUID resourceId, String fait, boolean etabli, java.time.Instant declareLe) {
         if (fait == null || fait.isBlank()) {
             return;
         }
@@ -2147,11 +2196,28 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
             return;
         }
 
+        String cle = fait.trim().toUpperCase();
+        java.util.Map<String, Long> horodatages = FaitsDuDossier.lireHorodatages(instance.getFaitsDeclaresLe());
+        if (declareLe != null) {
+            Long dejaApplique = horodatages.get(cle);
+            if (dejaApplique != null && dejaApplique > declareLe.toEpochMilli()) {
+                log.info("Dossier {} : déclaration du fait « {} » ignorée, une plus récente est déjà appliquée.",
+                        resourceId, fait);
+                return;
+            }
+            // Daté même s'il ne change rien : c'est ce qui écarte une déclaration plus ancienne
+            // qui arriverait après.
+            horodatages.put(cle, declareLe.toEpochMilli());
+            instance.setFaitsDeclaresLe(FaitsDuDossier.ecrireHorodatages(horodatages));
+        }
+
         java.util.Set<String> faits = new java.util.LinkedHashSet<>(
                 FaitsDuDossier.lire(instance.getFaits()));
-        boolean modifie = etabli ? faits.add(fait.trim().toUpperCase())
-                : faits.remove(fait.trim().toUpperCase());
+        boolean modifie = etabli ? faits.add(cle) : faits.remove(cle);
         if (!modifie) {
+            if (declareLe != null) {
+                validationInstanceRepository.save(instance);
+            }
             return;
         }
 

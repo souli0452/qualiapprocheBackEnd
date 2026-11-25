@@ -45,6 +45,9 @@ public class AuditDto {
     private boolean rapportCharge;
     private String nomFichierRapport;
     private String referenceRapport;
+
+    /** En lecture : vrai dès qu'un visa est posé ; constats et rapport restent verrouillés jusqu'à ce que le circuit soit reposé. */
+    private boolean rapportEnSignature;
     private String conclusionsRapport;
     private String recommandationsRapport;
     /** Pour un audit externe : l'organisme qui le mène. */

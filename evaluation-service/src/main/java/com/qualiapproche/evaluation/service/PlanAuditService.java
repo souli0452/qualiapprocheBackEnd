@@ -35,6 +35,7 @@ public class PlanAuditService {
     private final CodificationDocumentService codification;
     private final FichiersAudit fichiers;
     private final org.springframework.context.ApplicationEventPublisher evenements;
+    private final AnnoncesDeLAudit annonces;
 
     @Transactional(readOnly = true)
     public PlanAuditDto lire(UUID auditId) {
@@ -89,6 +90,13 @@ public class PlanAuditService {
     static void verifierLeCreneau(Audit audit, ActivitePlanDto a) {
         String quoi = a.getLibelleActivite() == null || a.getLibelleActivite().isBlank()
                 ? "Une activité" : "L'activité « " + a.getLibelleActivite().strip() + " »";
+        // Un créneau dit qui audite et qui est entendu : sans eux, l'audité ne sait pas qui libérer.
+        if (a.getAuditeur() == null || a.getAuditeur().isBlank()) {
+            throw new BusinessException(quoi + " ne désigne pas son auditeur.", HttpStatus.BAD_REQUEST);
+        }
+        if (a.getPersonnesAuditees() == null || a.getPersonnesAuditees().isBlank()) {
+            throw new BusinessException(quoi + " ne désigne pas les personnes auditées.", HttpStatus.BAD_REQUEST);
+        }
         java.time.LocalDate jour = a.getJour();
         if (jour != null && audit.getDateDebutPrevue() != null && audit.getDateFinPrevue() != null
                 && (jour.isBefore(audit.getDateDebutPrevue()) || jour.isAfter(audit.getDateFinPrevue()))) {
@@ -143,6 +151,13 @@ public class PlanAuditService {
     public PlanAuditDto partagerAvecAudite(UUID auditId) {
         PlanAudit plan = sienOuRien(auditId);
         plan.partagerAvecAudite();
+        // Partager sans que personne ne reçoive le plan laisserait croire l'audité prévenu.
+        if (annonces.destinataires(plan.getAudit(), AnnoncesDeLAudit.Geste.PARTAGE_PLAN).stream()
+                .noneMatch(d -> d.email() != null)) {
+            throw new BusinessException("Personne ne recevrait le plan de " + plan.getAudit().getReference()
+                    + " : aucun pilote du processus audité n'a d'adresse connue. Désignez le pilote du"
+                    + " processus, ou complétez son adresse, avant de partager.", HttpStatus.CONFLICT);
+        }
         PlanAuditDto partage = versDto(depot.save(plan));
         evenements.publishEvent(new AnnoncesDeLAudit.Annonce(plan.getAudit().getId(), AnnoncesDeLAudit.Geste.PARTAGE_PLAN));
         return partage;
