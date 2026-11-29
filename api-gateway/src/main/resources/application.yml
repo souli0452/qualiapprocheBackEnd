@@ -254,3 +254,5 @@ gateway:
       /evaluation-service: AUDIT
       /contexte-service: CONTEXTE
       /ia-service: ASSISTANT_IA
+      # Le pilotage par processus (M15) vit dans planification-service, laissé vide par le départ de l'audit.
+      /planification-service: PILOTAGE

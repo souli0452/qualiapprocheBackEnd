@@ -118,5 +118,11 @@
     "nomEtape": "Décision",
     "responsableRole": "RESPONSABLE_QUALITE",
     "description": "Suite donnée à la demande"
+  },
+  {
+    "code": "RESULTAT_A_VALIDER",
+    "nomEtape": "Résultat à valider",
+    "responsableRole": "PILOTE",
+    "description": "Le pilote du processus valide ou rejette le résultat de mesure soumis"
   }
 ]

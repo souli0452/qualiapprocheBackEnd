@@ -9,7 +9,7 @@
     </parent>
     <artifactId>planification-service</artifactId>
     <name>planification-service</name>
-    <description>Planification Service for QualiApproche</description>
+    <description>Pilotage par processus (M15) : objectifs, indicateurs, résultats et alertes</description>
 
     <dependencies>
         <dependency>
@@ -39,6 +39,46 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
+        <!-- Rappels du circuit de validation des résultats, par le courtier (ActiveMQ Artemis). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-artemis</artifactId>
+        </dependency>
+        <!-- Appels au référentiel (processus) et à l'annuaire (pilotes, copilotes). -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+        <!-- Pièces justificatives des résultats, sur le serveur d'objets (MinIO). -->
+        <dependency>
+            <groupId>com.qualiapproche</groupId>
+            <artifactId>lib-storage</artifactId>
+            <version>0.0.1-SNAPSHOT</version>
+        </dependency>
+        <!-- Export du tableau de bord en PDF et en Word : le rendu vit dans lib-storage, qui ne le
+             câble que si le service porte ces deux bibliothèques (comme evaluation-service). -->
+        <dependency>
+            <groupId>com.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>1.0.10</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.5.1</version>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
@@ -53,17 +93,10 @@
 
     <build>
         <plugins>
-            <!-- Plus de classe principale ici depuis le transfert du module d'audit vers
-                 evaluation-service : le reconditionnement Spring Boot est neutralisé. -->
+            <!-- Le service a de nouveau une classe principale : le module Pilotage (M15). -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>repackage</id>
-                        <phase>none</phase>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>

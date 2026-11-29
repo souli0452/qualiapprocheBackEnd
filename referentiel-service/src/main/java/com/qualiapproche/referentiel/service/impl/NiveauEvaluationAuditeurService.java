@@ -1,5 +1,7 @@
 package com.qualiapproche.referentiel.service.impl;
 
+import com.qualiapproche.common.parametrage.ParametrageParDirection;
+
 import com.qualiapproche.common.dto.NiveauEvaluationAuditeurDto;
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.referentiel.entities.NiveauEvaluationAuditeur;

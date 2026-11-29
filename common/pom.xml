@@ -126,6 +126,13 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
         </dependency>
+        <!-- Les briques Feign partagées (paquet feign) : facultatif, chaque service qui appelle ses
+             voisins porte déjà le starter ; common ne l'impose pas aux autres. -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+            <optional>true</optional>
+        </dependency>
     </dependencies>
 
     <build>

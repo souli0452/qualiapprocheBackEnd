@@ -1,5 +1,7 @@
 package com.qualiapproche.referentiel.service.impl;
 
+import com.qualiapproche.common.parametrage.ParametrageParDirection;
+
 import com.qualiapproche.common.dto.CritereEvaluationAuditeurDto;
 import com.qualiapproche.referentiel.entities.CritereEvaluationAuditeur;
 import com.qualiapproche.referentiel.entities.mappers.CritereEvaluationAuditeurMapper;

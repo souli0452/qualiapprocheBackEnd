@@ -52,7 +52,7 @@ class RafraichissementDesGabaritsTest {
      * recomposés à la main. Le compte a donc vocation à bouger : il est ici pour qu'un gabarit
      * oublié se remarque, non pour figer un total.</p>
      */
-    private static final int LIVRES = 34;
+    private static final int LIVRES = 35;
 
     /** Un code présent dans la liste livrée, et le fichier qui l'accompagne. */
     private static final String CODE = "validationRq";

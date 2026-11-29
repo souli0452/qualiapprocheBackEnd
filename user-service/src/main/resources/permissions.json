@@ -618,5 +618,25 @@
     "label": "Paramétrer le module d'audit : types, sites, natures de constat, référentiels",
     "value": "audit-config",
     "module": "Audit"
+  },
+  {
+    "label": "Consulter le pilotage des processus : tableau de bord, objectifs, indicateurs, alertes",
+    "value": "pilotage-read",
+    "module": "Pilotage"
+  },
+  {
+    "label": "Saisir les résultats des indicateurs et les soumettre à validation",
+    "value": "pilotage-write",
+    "module": "Pilotage"
+  },
+  {
+    "label": "Définir les objectifs et indicateurs du processus, valider ou rejeter les résultats",
+    "value": "pilotage-validate",
+    "module": "Pilotage"
+  },
+  {
+    "label": "Paramétrer le pilotage : exercices, listes, règles de calcul et d'alerte",
+    "value": "pilotage-config",
+    "module": "Pilotage"
   }
 ]

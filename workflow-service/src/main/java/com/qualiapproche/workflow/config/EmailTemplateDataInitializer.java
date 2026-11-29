@@ -109,6 +109,8 @@ public class EmailTemplateDataInitializer implements CommandLineRunner {
                     "Demande sur document, étape 3 — suite à donner"),
             new TemplateDef("demandeRenvoyeeAuDemandeur", "Demande à reprendre – {reference}",
                     "Demande sur document — renvoyée à son auteur"),
+            new TemplateDef("resultatAValider", "Résultat de mesure à valider – {reference}",
+                    "Pilotage des processus — résultat d'indicateur soumis, au pilote du processus"),
 
             // Modèles antérieurs, conservés : les circuits recomposés à la main et les modules qui
             // n'ont pas d'étape propre s'y réfèrent encore, et un gabarit retiré laisserait une

@@ -1,8 +1,10 @@
 package com.qualiapproche.referentiel.controller;
 
+import com.qualiapproche.common.parametrage.ParametrageParDirectionController;
+
 import com.qualiapproche.common.annotation.RequirePermissions;
 import com.qualiapproche.common.dto.CritereEvaluationAuditeurDto;
-import com.qualiapproche.referentiel.service.impl.ParametrageParDirection;
+import com.qualiapproche.common.parametrage.ParametrageParDirection;
 import com.qualiapproche.referentiel.service.impl.CritereEvaluationAuditeurService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RequestMapping;

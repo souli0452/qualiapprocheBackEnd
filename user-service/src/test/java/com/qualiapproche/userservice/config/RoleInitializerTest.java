@@ -56,6 +56,13 @@ class RoleInitializerTest {
     /** Le module d'audit, entré au dictionnaire avec ses cinq droits. */
     private static final String[] AUDIT = {"audit-read", "audit-write", "audit-conduct", "audit-validate", "audit-config"};
 
+    /** Le pilotage des processus (M15), entré au dictionnaire avec ses quatre droits. */
+    private static final String[] PILOTAGE = {"pilotage-read", "pilotage-write", "pilotage-validate", "pilotage-config"};
+
+    /** Ce que le pilotage ouvre en plus aux pilotes (audits) et aux copilotes (NC, plans, demandes). */
+    private static final String[] PILOTAGE_VOISINS = {"audit-read", "nc-read", "nc-write", "SUBMIT_NC",
+            "plan-action-read", "demande-document-read"};
+
     /**
      * Ce que tout rôle déjà à jour porte : le rattrapage n'a alors rien à faire.
      *
@@ -69,6 +76,8 @@ class RoleInitializerTest {
         tout.addAll(List.of(ASSISTANT_IA));
         tout.addAll(List.of(FAQ));
         tout.addAll(List.of(AUDIT));
+        tout.addAll(List.of(PILOTAGE));
+        tout.addAll(List.of(PILOTAGE_VOISINS));
         return tout;
     }
 
@@ -137,6 +146,23 @@ class RoleInitializerTest {
         assertThat(enregistre.getValue().getPermissions())
                 .contains(ASSISTANT_IA)
                 .contains(LICENCE);
+    }
+
+    @Test
+    @DisplayName("Le pilote d'une installation en service reçoit le pilotage, sans le paramétrage")
+    void pilotageManquant_estOuvertAuPilote() {
+        superAdmin(LICENCE);
+        AppRole pilote = role("PILOTE", List.of("nc-read"));
+        pilote.getPermissions().addAll(List.of(TABLEAUX_DE_BORD));
+
+        initialiseur.run();
+
+        ArgumentCaptor<AppRole> enregistre = ArgumentCaptor.forClass(AppRole.class);
+        verify(repository).save(enregistre.capture());
+        assertThat(enregistre.getValue().getPermissions())
+                .contains("pilotage-read", "pilotage-write", "pilotage-validate", "audit-read")
+                .doesNotContain("pilotage-config")
+                .contains("nc-read");
     }
 
     @Test

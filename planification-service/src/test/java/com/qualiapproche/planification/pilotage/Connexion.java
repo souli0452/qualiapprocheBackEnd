@@ -1,0 +1,30 @@
+package com.qualiapproche.planification.pilotage;
+
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
+import java.util.Arrays;
+import java.util.UUID;
+
+/** Un utilisateur connecté, pour les tests : sa direction, sa structure, ses rôles et permissions. */
+public final class Connexion {
+
+    private Connexion() {
+    }
+
+    public static void en(UUID direction, UUID structure, String... autorites) {
+        Jwt.Builder jeton = Jwt.withTokenValue("jeton").header("alg", "none").subject("utilisateur")
+                .claim("direction_id", direction.toString());
+        if (structure != null) {
+            jeton.claim("structure_id", structure.toString());
+        }
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jeton.build(),
+                Arrays.stream(autorites).map(SimpleGrantedAuthority::new).toList()));
+    }
+
+    public static void fermer() {
+        SecurityContextHolder.clearContext();
+    }
+}
