@@ -1,0 +1,111 @@
+server:
+  port: ${SERVER_PORT:8093}
+
+spring:
+  application:
+    name: planification-service
+  servlet:
+    # Pièces justificatives : ReglesDePieceJointe admet 25 Mo par fichier.
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 30MB
+  datasource:
+    url: ${DB_URL_PLANIFICATION:jdbc:postgresql://localhost:5432/qualisira_planification}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:5}
+      minimum-idle: 2
+      connection-timeout: 10000
+      max-lifetime: 1800000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Le pilotage naît avec V1 : une base déjà touchée par l'ancien module d'audit, qui vivait ici,
+    # pose sa ligne de référence en version 0, en deçà de V1 — qui s'applique donc quand même.
+    baseline-on-migrate: true
+    baseline-version: 0
+    baseline-description: Base anterieure au module pilotage
+    validate-on-migrate: true
+  jpa:
+    hibernate:
+      # Le schéma vient des migrations Flyway ; « validate » signale tout écart au démarrage.
+      ddl-auto: validate
+    show-sql: ${SPRING_JPA_SHOW_SQL:false}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KC_ISSUER_URI:http://localhost:8080/realms/quali}
+
+# Serveur de fichiers (pièces justificatives des résultats). Les clés ont un défaut vide : le service
+# démarre sans elles, et seul le dépôt d'une pièce est alors refusé, en disant ce qui manque.
+minio:
+  url: ${MINIO_URL:https://s3.horeb.tech}
+  access-key: ${MINIO_ACCESS_KEY:}
+  secret-key: ${MINIO_SECRET_KEY:}
+  bucket-name: ${MINIO_BUCKET_NAME:quali-sira}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+qualisira:
+  # Le jeton du service, pour les appels faits sans utilisateur (traitements planifiés).
+  jeton-de-service:
+    client-id: ${KC_CLIENT_ID:quali-sira}
+    client-secret: ${KC_CLIENT_SECRET:}
+    token-uri: ${KC_TOKEN_URI:http://localhost:8080/realms/quali/protocol/openid-connect/token}
+
+---
+# Appels entre services (Feign) : des délais bornés, comme les autres services.
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: ${FEIGN_CONNECT_TIMEOUT:2000}
+            read-timeout: ${FEIGN_READ_TIMEOUT:10000}
+
+---
+# Messagerie entre services (ActiveMQ Artemis) : common la porte ; le pilotage s'en servira pour
+# les décisions du circuit de validation et les notifications.
+spring:
+  artemis:
+    mode: native
+    broker-url: ${ARTEMIS_URL:tcp://localhost:61617}
+    user: ${ARTEMIS_USER:qualisira}
+    password: ${ARTEMIS_PASSWORD:}
+qualisira:
+  messagerie:
+    relais-ms: ${MESSAGERIE_RELAIS_MS:10000}          # délai entre deux passages du relais
+    premier-relais-ms: 15000                           # après le démarrage
+    lot: ${MESSAGERIE_LOT:100}                         # messages publiés par passage
+    conservation-jours: ${MESSAGERIE_CONSERVATION_JOURS:30}   # puis effacés une fois publiés
+    purge-cron: "0 20 3 * * *"
+    concurrence: ${MESSAGERIE_CONCURRENCE:1-4}         # consommateurs par file
+  pilotage:
+    # La ronde des alertes : chaque matin, avant l'arrivée des pilotes.
+    alertes-cron: ${PILOTAGE_ALERTES_CRON:0 0 6 * * *}
+    # Lien des notifications et des courriels vers le tableau de bord ; {id} y devient le processus.
+    lien-processus: ${FRONTEND_URL:http://localhost:4200}/pilotage/processus/{id}
+
+---
+# Surface d'exposition : la sonde de santé seule ; OpenAPI rallumable en développement.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+springdoc:
+  api-docs:
+    enabled: ${QUALISIRA_SWAGGER:false}
+  swagger-ui:
+    enabled: ${QUALISIRA_SWAGGER:false}
