@@ -1,0 +1,179 @@
+package com.qualiapproche.planification.pilotage.calcul;
+
+import com.qualiapproche.planification.pilotage.alerte.MoteurDAlertes;
+import com.qualiapproche.planification.pilotage.exercice.Exercice;
+import com.qualiapproche.planification.pilotage.exercice.ExerciceRepository;
+import com.qualiapproche.planification.pilotage.exercice.StatutExercice;
+import com.qualiapproche.planification.pilotage.indicateur.Indicateur;
+import com.qualiapproche.planification.pilotage.indicateur.IndicateurRepository;
+import com.qualiapproche.planification.pilotage.indicateur.PeriodeMesure;
+import com.qualiapproche.planification.pilotage.indicateur.PeriodeMesureRepository;
+import com.qualiapproche.planification.pilotage.objectif.Objectif;
+import com.qualiapproche.planification.pilotage.objectif.ObjectifRepository;
+import com.qualiapproche.planification.pilotage.reglages.ReglagesPilotage;
+import com.qualiapproche.planification.pilotage.reglages.ReglagesPilotageRepository;
+import com.qualiapproche.planification.pilotage.resultat.ResultatMesure;
+import com.qualiapproche.planification.pilotage.resultat.ResultatMesureRepository;
+import com.qualiapproche.planification.pilotage.resultat.StatutResultat;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * Le moteur de calcul (UC-23) : tient à jour les évaluations des indicateurs, puis les états des
+ * objectifs et l'indice du processus pour chaque fenêtre de l'exercice.
+ *
+ * <p>Déclenché par la validation d'un résultat, la modification d'un indicateur (cible, seuil,
+ * sens, pondération) et celle des réglages ou des points des statuts. Il travaille dans la
+ * transaction de l'acte qui le déclenche, et reçoit la direction en paramètre : une validation
+ * peut arriver par le courtier, sans jeton.</p>
+ *
+ * <p>Chaque calcul d'un processus se termine par la détection de ses alertes (UC-24).</p>
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class MoteurDeCalcul {
+
+    private final IndicateurRepository indicateurs;
+    private final ObjectifRepository objectifs;
+    private final ExerciceRepository exercices;
+    private final PeriodeMesureRepository periodes;
+    private final ResultatMesureRepository resultats;
+    private final EvaluationIndicateurRepository evaluations;
+    private final EvaluationObjectifRepository evaluationsObjectifs;
+    private final InstantanePerformanceRepository instantanes;
+    private final ReglagesPilotageRepository reglages;
+    private final SituationDuProcessus situation;
+    private final MoteurDAlertes alertes;
+
+    /** Recalcule un indicateur, puis son processus. */
+    @Transactional
+    public void recalculerIndicateur(UUID indicateurId) {
+        indicateurs.findById(indicateurId).ifPresent(indicateur -> {
+            evaluer(indicateur, seuilTendance(indicateur.getDirectionId()));
+            objectifs.findById(indicateur.getObjectifId())
+                    .ifPresent(o -> recalculerProcessus(o.getStructureId(), o.getExerciceId(), indicateur.getDirectionId()));
+        });
+    }
+
+    /**
+     * Recalcule toute la direction : après un changement des réglages (seuil de tendance, couverture)
+     * ou des points des statuts. Seuls les processus d'exercices ouverts sont repris.
+     */
+    @Transactional
+    public void recalculerDirection(UUID directionId) {
+        BigDecimal tendance = seuilTendance(directionId);
+        Set<ProcessusDeLExercice> processus = new LinkedHashSet<>();
+        for (Objectif objectif : objectifs.findAllByDirectionIdAndActifTrue(directionId)) {
+            boolean ouvert = exercices.findById(objectif.getExerciceId())
+                    .map(e -> e.getStatut() == StatutExercice.OUVERT)
+                    .orElse(false);
+            if (!ouvert) {
+                continue;
+            }
+            indicateurs.findAllByObjectifIdOrderByCodeAsc(objectif.getId()).forEach(i -> evaluer(i, tendance));
+            processus.add(new ProcessusDeLExercice(objectif.getStructureId(), objectif.getExerciceId()));
+        }
+        processus.forEach(p -> recalculerProcessus(p.structureId(), p.exerciceId(), directionId));
+        log.info("Pilotage recalculé pour la direction {} : {} processus.", directionId, processus.size());
+    }
+
+    /** Photographie toutes les fenêtres commencées de l'exercice : objectifs et indice du processus. */
+    @Transactional
+    public void recalculerProcessus(UUID structureId, UUID exerciceId, UUID directionId) {
+        Exercice exercice = exercices.findById(exerciceId).orElse(null);
+        if (exercice == null) {
+            return;
+        }
+        SituationDuProcessus.Donnees donnees = situation.charger(structureId, exercice, directionId);
+        LocalDate aujourdhui = LocalDate.now();
+        LocalDateTime maintenant = LocalDateTime.now();
+
+        evaluationsObjectifs.supprimerDesObjectifs(donnees.objectifs().stream().map(Objectif::getId).toList());
+        instantanes.supprimerDuProcessus(structureId, exerciceId);
+        evaluationsObjectifs.flush();
+
+        List<EvaluationObjectif> etats = new ArrayList<>();
+        List<InstantanePerformance> photos = new ArrayList<>();
+        for (Fenetre fenetre : Fenetre.de(exercice.getDateDebut(), exercice.getDateFin(), exercice.getAnnee())) {
+            if (fenetre.debut().isAfter(aujourdhui)) {
+                continue;
+            }
+            SituationDuProcessus.Situation s = SituationDuProcessus.calculer(donnees, fenetre, aujourdhui);
+            for (SituationDuProcessus.LigneObjectif o : s.objectifs()) {
+                EvaluationObjectif etat = EvaluationObjectif.builder().objectifId(o.objectif().getId())
+                        .dateDebut(fenetre.debut()).dateFin(fenetre.fin()).statut(o.agregat().statut())
+                        .score(o.agregat().score()).nbIndicateursMesures(o.agregat().nbMesures())
+                        .mesurePartielle(o.agregat().mesurePartielle()).calculeLe(maintenant).build();
+                etat.setDirectionId(directionId);
+                etats.add(etat);
+            }
+            InstantanePerformance photo = InstantanePerformance.builder().structureId(structureId).exerciceId(exerciceId)
+                    .dateDebut(fenetre.debut()).dateFin(fenetre.fin()).indice(s.indice())
+                    .couverturePct(s.agregat().couverture()).nbObjectifs(s.objectifs().size())
+                    .nbObjectifsAtteints(s.nbObjectifsAtteints()).nbIndicateurs(s.indicateurs().size())
+                    .nbIndicateursAtteints(s.agregat().nbAtteints()).nbMesuresEnRetard(s.nbMesuresEnRetard())
+                    .calculeLe(maintenant).build();
+            photo.setDirectionId(directionId);
+            photos.add(photo);
+        }
+        evaluationsObjectifs.saveAll(etats);
+        instantanes.saveAll(photos);
+        // Le calcul fait, les alertes du processus sont remises en accord avec lui (UC-23, étape 4).
+        alertes.detecter(structureId, directionId);
+    }
+
+    /** Recalcule la série d'un indicateur : une évaluation par période qui porte un résultat validé. */
+    void evaluer(Indicateur indicateur, BigDecimal seuilTendancePct) {
+        evaluations.supprimerDeLIndicateur(indicateur.getId());
+        evaluations.flush();
+
+        Map<UUID, ResultatMesure> valides = resultats.findAllByIndicateurIdInAndStatut(List.of(indicateur.getId()),
+                        StatutResultat.VALIDE).stream()
+                .collect(Collectors.toMap(ResultatMesure::getPeriodeMesureId, Function.identity(), (a, b) -> b));
+        List<PeriodeMesure> mesurees = periodes.findAllByIndicateurIdOrderByDateDebutAsc(indicateur.getId()).stream()
+                .filter(p -> valides.containsKey(p.getId()))
+                .toList();
+        List<CalculDeLaPerformance.Evaluation> serie = CalculDeLaPerformance.evaluerSerie(
+                mesurees.stream().map(p -> valides.get(p.getId()).getValeur()).toList(),
+                indicateur.getCible(), indicateur.getSeuilCritique(), indicateur.getSens(), seuilTendancePct);
+
+        LocalDateTime maintenant = LocalDateTime.now();
+        List<EvaluationIndicateur> lignes = new ArrayList<>();
+        for (int i = 0; i < mesurees.size(); i++) {
+            PeriodeMesure periode = mesurees.get(i);
+            CalculDeLaPerformance.Evaluation e = serie.get(i);
+            EvaluationIndicateur ligne = EvaluationIndicateur.builder().indicateurId(indicateur.getId())
+                    .periodeMesureId(periode.getId()).structureId(indicateur.getStructureId())
+                    .dateDebut(periode.getDateDebut()).dateFin(periode.getDateFin()).statut(e.statut())
+                    .valeur(valides.get(periode.getId()).getValeur()).ecart(e.ecart()).tauxAtteinte(e.tauxAtteinte())
+                    .tendance(e.tendance()).periodesSousSeuil(e.periodesSousSeuil())
+                    .degradationsConsecutives(e.degradationsConsecutives()).calculeLe(maintenant).build();
+            ligne.setDirectionId(indicateur.getDirectionId());
+            lignes.add(ligne);
+        }
+        evaluations.saveAll(lignes);
+    }
+
+    private record ProcessusDeLExercice(UUID structureId, UUID exerciceId) {
+    }
+
+    private BigDecimal seuilTendance(UUID directionId) {
+        return reglages.findByDirectionId(directionId).map(ReglagesPilotage::getSeuilTendancePct)
+                .orElse(ReglagesPilotage.TENDANCE_PAR_DEFAUT);
+    }
+}

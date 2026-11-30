@@ -99,6 +99,17 @@ public class RoleInitializer implements CommandLineRunner {
                 PermissionsTableauDeBord.PERSONNEL, PermissionsTableauDeBord.STRUCTURE
         ));
 
+        // Le copilote seconde le pilote de son processus : il consulte et saisit les résultats,
+        // il ne les valide pas. Comme le pilote, il l'est de la structure à laquelle il appartient.
+        creerSiAbsent("COPILOTE", "Seconde le pilote : consulte le pilotage du processus et saisit les résultats", Arrays.asList(
+                "pilotage-read", "pilotage-write",
+                // Il déclare une NC sur un écart persistant (UC-17), et lit ce qui est engagé sur son
+                // processus : NC, plans d'action, demandes documentaires (zone « Actions et maîtrise »).
+                "nc-read", "nc-write", "SUBMIT_NC", "plan-action-read", "demande-document-read",
+                "structure-read", "menu-accueil",
+                PermissionsTableauDeBord.PERSONNEL
+        ));
+
         // « Agent imputé » n'est pas un rôle : c'est une personne, désignée sur un dossier
         // précis. En faire un rôle ouvrait le traitement de *tout* dossier à *tout* agent
         // imputable. L'habilitation vient désormais du titulaire inscrit sur l'instance de
@@ -149,6 +160,7 @@ public class RoleInitializer implements CommandLineRunner {
         ouvrirLesTableauxDeBordAuxRolesExistants();
         donnerLaPorteeAuxRolesExistants();
         ouvrirLAssistantIaAuSuperAdmin();
+        ouvrirLePilotageDesProcessus();
 
         log.info("Rôles standards : traitement terminé.");
     }
@@ -273,6 +285,24 @@ public class RoleInitializer implements CommandLineRunner {
         completer("SUPER_ADMIN",
                 "sans elles, le module d'audit restait fermé au super administrateur",
                 "audit-read", "audit-write", "audit-conduct", "audit-validate", "audit-config");
+    }
+
+    /**
+     * Ouvre le pilotage des processus (M15) aux rôles déjà en base.
+     *
+     * <p>Quatre permissions entrent au dictionnaire. Le pilote définit les objectifs de son
+     * processus et valide les résultats ; le responsable qualité consulte tous les processus et
+     * paramètre le module ; le super administrateur reçoit les quatre. Le copilote, rôle nouveau,
+     * est créé avec les siennes. Même reprise que pour l'audit : ajout nommé, jamais de remise à
+     * l'identique.</p>
+     */
+    private void ouvrirLePilotageDesProcessus() {
+        String raison = "sans elles, le pilotage des processus restait fermé à ce rôle";
+        // Le pilote lit aussi les audits de son processus, dans la zone « Actions et maîtrise ».
+        completer("PILOTE", raison, "pilotage-read", "pilotage-write", "pilotage-validate", "audit-read");
+        completer("COPILOTE", raison, "nc-read", "nc-write", "SUBMIT_NC", "plan-action-read", "demande-document-read");
+        completer("RESPONSABLE_QUALITE", raison, "pilotage-read", "pilotage-config");
+        completer("SUPER_ADMIN", raison, "pilotage-read", "pilotage-write", "pilotage-validate", "pilotage-config");
     }
 
     /**

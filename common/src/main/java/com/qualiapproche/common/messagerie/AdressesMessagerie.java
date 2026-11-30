@@ -17,11 +17,14 @@ public final class AdressesMessagerie {
 
     public static final String SERVICE_AMELIORATION = "amelioration-service";
     public static final String SERVICE_SUPPORT = "support-service";
+    public static final String SERVICE_PLANIFICATION = "planification-service";
 
     /** Les rappels du circuit adressés à amelioration-service (non-conformités, plans d'action). */
     public static final String RAPPELS_AMELIORATION = RAPPELS_DU_CIRCUIT + SERVICE_AMELIORATION;
     /** Les rappels du circuit adressés à support-service (documents, demandes). */
     public static final String RAPPELS_SUPPORT = RAPPELS_DU_CIRCUIT + SERVICE_SUPPORT;
+    /** Les rappels du circuit adressés à planification-service (résultats de mesure du pilotage). */
+    public static final String RAPPELS_PLANIFICATION = RAPPELS_DU_CIRCUIT + SERVICE_PLANIFICATION;
 
     /** Les écarts d'audit publiés, d'evaluation-service vers amelioration-service, qui en ouvre les dossiers. */
     public static final String ECARTS_D_AUDIT = "qualisira.audit.ecarts";
@@ -69,6 +72,7 @@ public final class AdressesMessagerie {
         return switch (typeRessource.toUpperCase()) {
             case "DOCUMENT", "DEMANDE_DOCUMENT" -> RAPPELS_SUPPORT;
             case "NON_CONFORMITE", "PLAN_ACTION" -> RAPPELS_AMELIORATION;
+            case "RESULTAT_MESURE" -> RAPPELS_PLANIFICATION;
             default -> null;
         };
     }

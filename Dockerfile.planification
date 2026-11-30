@@ -18,6 +18,6 @@ WORKDIR /app
 # Vérifie bien que le dossier s'appelle "planification-service" dans ton projet
 COPY --from=build /app/planification-service/target/*.jar planification-service.jar
 
-EXPOSE 8081
+EXPOSE 8093
 
 ENTRYPOINT ["java", "-jar", "planification-service.jar"]

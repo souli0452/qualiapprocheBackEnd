@@ -29,12 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class CourrielsDesCircuitsLivresTest {
 
-    /** Les quatre circuits livrés, par le type de ressource qu'ils pilotent. */
+    /** Les circuits livrés, par le type de ressource qu'ils pilotent. */
     private static final Map<String, Supplier<Workflow>> CIRCUITS = Map.of(
             "NON_CONFORMITE", WorkflowDataInitializer::circuitNonConformiteParDefaut,
             "PLAN_ACTION", WorkflowDataInitializer::circuitPlanActionParDefaut,
             "DOCUMENT", WorkflowDataInitializer::circuitDocumentParDefaut,
-            "DEMANDE_DOCUMENT", WorkflowDataInitializer::circuitDemandeDocumentParDefaut);
+            "DEMANDE_DOCUMENT", WorkflowDataInitializer::circuitDemandeDocumentParDefaut,
+            "RESULTAT_MESURE", WorkflowDataInitializer::circuitResultatMesureParDefaut);
 
     /**
      * Gabarits génériques d'avant la refonte : ils parlent tous de non-conformité, et aucun circuit

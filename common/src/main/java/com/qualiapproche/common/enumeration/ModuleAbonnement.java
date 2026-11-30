@@ -23,7 +23,9 @@ public enum ModuleAbonnement {
     EVALUATION,
     CONTEXTE,
     /** Assistant rédactionnel IA : génération et verdicts des suggestions (ia-service). */
-    ASSISTANT_IA
+    ASSISTANT_IA,
+    /** Pilotage par processus (M15) : objectifs, indicateurs, résultats et alertes (planification-service). */
+    PILOTAGE
 }
 // Le plan d'action ne se souscrit pas : il relève du traitement des non-conformités, et donc du
 // module NON_CONFORMITE. Un module PLAN_ACTION figurait ici, qu'aucune licence n'a jamais porté ;

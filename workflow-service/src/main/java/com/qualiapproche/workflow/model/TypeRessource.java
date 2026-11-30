@@ -37,7 +37,15 @@ public enum TypeRessource {
      * aboutissement n'est pas un simple changement d'état — une modification acceptée ouvre le
      * dépôt du fichier remplaçant, une suppression acceptée retire le document.</p>
      */
-    DEMANDE_DOCUMENT;
+    DEMANDE_DOCUMENT,
+    /**
+     * Résultat de mesure d'un indicateur du pilotage par processus (planification-service).
+     *
+     * <p>Soumis par qui l'a saisi, validé ou rejeté par le pilote du processus : le circuit ouvert
+     * dans la structure du processus réserve la décision à son pilote. Seul un résultat validé
+     * entre dans le calcul de la performance.</p>
+     */
+    RESULTAT_MESURE;
 
     /**
      * Rend la famille sous sa forme canonique, ou refuse la valeur en 400.

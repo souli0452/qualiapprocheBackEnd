@@ -59,7 +59,13 @@ public class AuditEntity {
         this.createdById = SecurityUtils.getAuteurId();
         this.currentUserfullName = SecurityUtils.getAuteurNom();
         this.currentUserEmail = SecurityUtils.getCurrentUserEmail();
-        this.directionId = SecurityUtils.getCurrentDirectionId();
+        // La direction du jeton, toujours, quand il y en a un : elle ne vient jamais de la saisie.
+        // Sans jeton — un message reçu du courtier, une tâche planifiée — celle que le service a
+        // posée sur l'entité reste : l'effacer rendait la ligne invisible à sa propre direction.
+        UUID directionDuJeton = SecurityUtils.getCurrentDirectionId();
+        if (directionDuJeton != null || SecurityUtils.getJwt() != null) {
+            this.directionId = directionDuJeton;
+        }
     }
 
     @PreUpdate

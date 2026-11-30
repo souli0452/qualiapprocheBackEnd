@@ -24,6 +24,10 @@ public interface NonConformiteRepository extends JpaRepository<NonConformite, UU
 
         Page<NonConformite> findAllByOrigineId(String origineId, Pageable pageable);
 
+        /** Les NC d'un processus — émises par lui ou qui lui sont adressées —, pour le pilotage par processus. */
+        List<NonConformite> findAllByStructureSoumissionIdOrOrigineIdOrderByCreatedAtDesc(String structureSoumissionId,
+                                                                                          String origineId);
+
         Page<NonConformite> findAllByOrigineIdAndStatusIsNot(String origineId, Status status, Pageable pageable);
 
         Page<NonConformite> findAllByStructureSoumissionIdAndStatusIsNot(String structureSoumissionId, Status status, Pageable pageable);

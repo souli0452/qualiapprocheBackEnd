@@ -209,6 +209,14 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         } else {
             log.info("Default DOCUMENT workflow already exists.");
         }
+
+        if (workflowRepository.findByResourceType("RESULTAT_MESURE").isEmpty()) {
+            log.info("No default RESULTAT_MESURE workflow found. Creating one...");
+            workflowRepository.save(circuitResultatMesureParDefaut());
+            log.info("Default RESULTAT_MESURE workflow created successfully.");
+        } else {
+            log.info("Default RESULTAT_MESURE workflow already exists.");
+        }
     }
 
     /**
@@ -965,6 +973,48 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         workflow.addStep(instruction);
         workflow.addStep(decision);
 
+        return workflow;
+    }
+
+    /**
+     * Circuit par défaut d'un résultat de mesure du pilotage par processus (planification-service).
+     *
+     * <p>Une seule étape : le pilote du processus valide ou rejette le résultat soumis. Le circuit
+     * s'ouvre dans la structure du processus, ce qui réserve la décision à son pilote et non à
+     * ceux des autres processus. Les deux issues terminent le circuit : un résultat rejeté est
+     * corrigé dans le module, puis soumis de nouveau, ce qui ouvre un nouveau circuit.</p>
+     */
+    static Workflow circuitResultatMesureParDefaut() {
+        Workflow workflow = Workflow.builder()
+                .nom("Workflow Défaut Résultat de mesure")
+                .description("Validation par le pilote du processus des résultats d'indicateurs soumis")
+                .resourceType("RESULTAT_MESURE")
+                .build();
+
+        WorkflowStep aValider = WorkflowStep.builder()
+                .code("RESULTAT_A_VALIDER")
+                .nomEtape("Résultat à valider")
+                .stepOrder(1)
+                .etatTraitement("A_VALIDER")
+                .description("Le pilote du processus valide ou rejette le résultat de mesure soumis")
+                .responsableRole("PILOTE")
+                .emailTemplateCode("resultatAValider")
+                .build();
+
+        // Valider fait entrer le résultat dans le calcul de la performance.
+        aValider.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(aValider).terminal(true)
+                .decision(StepDecision.APPROUVE).label("Valider le résultat")
+                .requiredRole("PILOTE")
+                .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
+        // Rejeter renvoie le résultat à son auteur pour correction : ce n'est pas un refus ferme.
+        aValider.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(aValider).terminal(true)
+                .decision(StepDecision.REJETE).label("Rejeter pour correction")
+                .requiredRole("PILOTE")
+                .icon("pi pi-undo").severity(SeveriteAction.WARN).build());
+
+        workflow.addStep(aValider);
         return workflow;
     }
 }

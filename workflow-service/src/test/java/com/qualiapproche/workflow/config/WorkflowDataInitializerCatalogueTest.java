@@ -38,7 +38,8 @@ class WorkflowDataInitializerCatalogueTest {
                         WorkflowDataInitializer.circuitDocumentParDefaut(),
                         WorkflowDataInitializer.circuitNonConformiteParDefaut(),
                         WorkflowDataInitializer.circuitPlanActionParDefaut(),
-                        WorkflowDataInitializer.circuitDemandeDocumentParDefaut())
+                        WorkflowDataInitializer.circuitDemandeDocumentParDefaut(),
+                        WorkflowDataInitializer.circuitResultatMesureParDefaut())
                 .map(Workflow::getSteps)
                 .flatMap(List::stream)
                 .toList();
