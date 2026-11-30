@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** Le bandeau Z1 : qui pilote le processus. */
-@Schema(description = "Pilotes et copilotes d'un processus : les porteurs de ces rôles dans sa structure.")
+@Schema(description = "Pilotes et copilotes d'un processus : son équipe nommée (UC-20).")
 public record EquipeDuProcessusDto(
         UUID processusId,
         List<DestinataireDto> pilotes,

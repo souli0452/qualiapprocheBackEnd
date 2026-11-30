@@ -93,6 +93,11 @@ qualisira:
     alertes-cron: ${PILOTAGE_ALERTES_CRON:0 0 6 * * *}
     # Lien des notifications et des courriels vers le tableau de bord ; {id} y devient le processus.
     lien-processus: ${FRONTEND_URL:http://localhost:4200}/pilotage/processus/{id}
+    habilitations:
+      # Transition vers les habilitations (UC-20) : un processus sans équipe nommée garde l'ancienne
+      # règle — les porteurs des rôles PILOTE et COPILOTE dans sa structure. À fermer (false) une
+      # fois les pilotes et copilotes saisis dans Configurations › Pilotage › Habilitations.
+      repli-sur-roles: ${PILOTAGE_REPLI_SUR_ROLES:true}
 
 ---
 # Surface d'exposition : la sonde de santé seule ; OpenAPI rallumable en développement.

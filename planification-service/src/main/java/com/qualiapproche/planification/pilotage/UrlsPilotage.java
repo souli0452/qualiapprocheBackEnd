@@ -15,6 +15,7 @@ public final class UrlsPilotage {
     public static final String EXERCICES = RACINE + "/exercices";
     public static final String REGLAGES = RACINE + "/reglages";
     public static final String PROCESSUS = RACINE + "/processus";
+    public static final String HABILITATIONS = RACINE + "/habilitations";
 
     private UrlsPilotage() {
     }

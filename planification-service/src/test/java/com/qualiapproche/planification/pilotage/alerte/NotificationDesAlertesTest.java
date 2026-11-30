@@ -7,7 +7,12 @@ import com.qualiapproche.common.enumeration.GraviteNotification;
 import com.qualiapproche.common.messagerie.AdressesMessagerie;
 import com.qualiapproche.common.messagerie.BoiteDEnvoi;
 import com.qualiapproche.common.messagerie.Courriels;
+import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.planification.messagerie.MessageSortant;
+import com.qualiapproche.planification.pilotage.habilitation.HabilitationProcessus;
+import com.qualiapproche.planification.pilotage.habilitation.HabilitationProcessusRepository;
+import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
+import com.qualiapproche.planification.pilotage.processus.RoleSurLeProcessus;
 import com.qualiapproche.planification.pilotage.parametrage.CodesPilotage;
 import com.qualiapproche.planification.pilotage.parametrage.NiveauAlerte;
 import com.qualiapproche.planification.pilotage.parametrage.TypeAlerte;
@@ -43,7 +48,9 @@ class NotificationDesAlertesTest {
     private final BoiteDEnvoi<MessageSortant> boite = mock(BoiteDEnvoi.class);
     private final Courriels courriels = mock(Courriels.class);
     private final TemplateEngine gabarits = mock(TemplateEngine.class);
-    private final NotificationDesAlertes notification = new NotificationDesAlertes(annuaire, referentiel, boite, courriels,
+    private final HabilitationProcessusRepository nommes = mock(HabilitationProcessusRepository.class);
+    private final Habilitations habilitations = new Habilitations(nommes, mock(PermissionChecker.class), annuaire, true);
+    private final NotificationDesAlertes notification = new NotificationDesAlertes(habilitations, referentiel, boite, courriels,
             gabarits, "https://app/pilotage/processus/{id}");
 
     private final TypeAlerte regle = TypeAlerte.builder().code("AL-01").actionRecommandee("Déclarer une NC").build();
@@ -102,5 +109,21 @@ class NotificationDesAlertesTest {
 
         assertThat(notification.notifier(alerte(), regle, niveau(CodesPilotage.ELEVE, true, false))).isFalse();
         verify(boite, never()).deposer(anyString(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("Un processus qui a son équipe nommée la notifie elle seule, sans interroger l'annuaire")
+    void equipe_nommee() {
+        when(referentiel.structure(PROCESSUS)).thenReturn(StructureDto.builder().libelleLong("Gestion des SI").build());
+        when(nommes.findAllByStructureIdAndDateFinIsNullOrderByRoleAscUtilisateurNomAsc(PROCESSUS)).thenReturn(List.of(
+                HabilitationProcessus.builder().utilisateurId("p9").utilisateurNom("Awa").utilisateurEmail("awa@x.bf")
+                        .structureId(PROCESSUS).role(RoleSurLeProcessus.PILOTE).build()));
+
+        assertThat(notification.notifier(alerte(), regle, niveau(CodesPilotage.ELEVE, true, false))).isTrue();
+
+        ArgumentCaptor<Object> depots = ArgumentCaptor.forClass(Object.class);
+        verify(boite).deposer(anyString(), anyString(), depots.capture());
+        assertThat(((DepotNotificationDto) depots.getValue()).destinataireId()).isEqualTo("p9");
+        verify(annuaire, never()).porteursDuRole(anyString(), anyString());
     }
 }

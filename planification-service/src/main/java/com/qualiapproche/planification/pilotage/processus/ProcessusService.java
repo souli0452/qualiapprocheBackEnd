@@ -1,12 +1,12 @@
 package com.qualiapproche.planification.pilotage.processus;
 
 import com.qualiapproche.common.config.PermissionChecker;
-import com.qualiapproche.common.dto.DestinataireDto;
 import com.qualiapproche.common.dto.StructureDto;
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.common.utils.PermissionsPortee;
 import com.qualiapproche.common.utils.SecurityUtils;
+import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,16 +15,15 @@ import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * Les processus qu'un utilisateur peut ouvrir dans l'espace de pilotage (UC-01).
+ * Les processus qu'un utilisateur peut ouvrir dans l'espace de pilotage (UC-01), et à quel titre.
  *
- * <p>Pas de table d'habilitation : un pilote ou un copilote l'est de la structure à laquelle il
- * appartient (rôles PILOTE et COPILOTE, attribués dans l'administration des utilisateurs). La
- * portée {@code portee-toutes-structures} — responsable qualité, direction — ouvre tous les
+ * <p>Qui pilote quoi se lit dans les habilitations ({@link Habilitations}, UC-20). La portée
+ * {@code portee-toutes-structures} — responsable qualité, direction — ouvre en outre tous les
  * processus de la direction en consultation.</p>
  */
 @Slf4j
@@ -32,40 +31,40 @@ import java.util.function.Supplier;
 @RequiredArgsConstructor
 public class ProcessusService {
 
-    static final String ROLE_PILOTE = "PILOTE";
-    static final String ROLE_COPILOTE = "COPILOTE";
     private static final String TYPE_PROCESSUS = "SERVICE";
+    private static final String TYPE_DIRECTION = "DIRECTION";
     private static final int TOUS = 500;
 
     private final ReferentielClient referentiel;
-    private final AnnuaireClient annuaire;
+    private final Habilitations habilitations;
     private final PermissionChecker perm;
 
-    /** Le sélecteur : un seul processus pour un pilote ou un copilote, tous pour une portée globale. */
+    /** Le sélecteur : les processus où l'on est nommé, et tous ceux de la direction pour une portée globale. */
     public List<ProcessusPiloteDto> mesProcessus() {
         UUID directionId = DirectionCourante.exiger();
-        UUID maStructure = maStructure();
-        RoleSurLeProcessus monRole = monRole();
+        Map<UUID, RoleSurLeProcessus> miens = habilitations.mesProcessus(directionId);
 
+        List<StructureDto> structures;
         if (perm.detient(PermissionsPortee.TOUTES_STRUCTURES)) {
-            return lireLeReferentiel(() -> referentiel.structures(TYPE_PROCESSUS, directionId, TOUS)).content().stream()
-                    .map(s -> versDto(s, monRole != null && s.getId().equals(maStructure)
-                            ? monRole : RoleSurLeProcessus.CONSULTATION))
-                    .sorted(Comparator.comparing(ProcessusPiloteDto::libelleLong,
-                            Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
-                    .toList();
+            UUID direction = directionDuReferentiel(directionId);
+            structures = lireLeReferentiel(() -> referentiel.structures(TYPE_PROCESSUS, direction, TOUS)).content();
+            if (structures.isEmpty()) {
+                log.warn("Aucun processus (structure SERVICE) rattaché à la direction {} dans le référentiel.", direction);
+            }
+        } else {
+            structures = miens.keySet().stream().map(id -> lireLeReferentiel(() -> referentiel.structure(id))).toList();
         }
-        if (monRole == null || maStructure == null) {
-            return List.of();
-        }
-        return List.of(versDto(lireLeReferentiel(() -> referentiel.structure(maStructure)), monRole));
+        return structures.stream()
+                .map(s -> versDto(s, miens.getOrDefault(s.getId(), RoleSurLeProcessus.CONSULTATION)))
+                .sorted(Comparator.comparing(ProcessusPiloteDto::libelleLong, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                .toList();
     }
 
-    /** Pilotes et copilotes d'un processus que l'utilisateur peut ouvrir. */
+    /** Pilotes et copilotes d'un processus que l'utilisateur peut ouvrir ; l'annuaire indisponible ne bloque pas. */
     public EquipeDuProcessusDto equipe(UUID processusId) {
         exigerAcces(processusId);
-        return new EquipeDuProcessusDto(processusId,
-                porteurs(ROLE_PILOTE, processusId), porteurs(ROLE_COPILOTE, processusId));
+        Habilitations.Equipe equipe = habilitations.equipeOuVide(processusId);
+        return new EquipeDuProcessusDto(processusId, equipe.pilotes(), equipe.copilotes());
     }
 
     /**
@@ -75,8 +74,7 @@ public class ProcessusService {
      * données lues sont, elles, toujours bornées à sa direction.</p>
      */
     public void exigerAcces(UUID processusId) {
-        boolean sien = monRole() != null && Objects.equals(processusId, maStructure());
-        if (!sien && !perm.detient(PermissionsPortee.TOUTES_STRUCTURES)) {
+        if (habilitations.monRoleSur(processusId).isEmpty() && !perm.detient(PermissionsPortee.TOUTES_STRUCTURES)) {
             throw new BusinessException("Aucun processus ne porte cet identifiant : " + processusId, HttpStatus.NOT_FOUND);
         }
         DirectionCourante.exiger();
@@ -84,24 +82,24 @@ public class ProcessusService {
 
     /**
      * Refuse à qui n'est pas pilote de ce processus : définir les objectifs et les indicateurs, et
-     * valider les résultats, lui sont réservés (rôle PILOTE dans la structure du processus).
+     * valider les résultats, lui sont réservés.
      */
     public void exigerPilote(UUID processusId) {
         exigerAcces(processusId);
-        if (!perm.detient(ROLE_PILOTE) || !Objects.equals(processusId, maStructure())) {
+        if (habilitations.monRoleSur(processusId).filter(RoleSurLeProcessus.PILOTE::equals).isEmpty()) {
             throw new BusinessException("Cette action est réservée au pilote du processus.", HttpStatus.FORBIDDEN);
         }
     }
 
     /** L'appelant est-il pilote ou copilote de ce processus ? Sans refus : la saisie admet aussi le responsable de la mesure. */
     public boolean estPiloteOuCopilote(UUID processusId) {
-        return monRole() != null && Objects.equals(processusId, maStructure());
+        return habilitations.monRoleSur(processusId).isPresent();
     }
 
     /** L'identification du processus (bandeau Z1), à titre de quoi l'appelant l'ouvre. */
     public ProcessusPiloteDto identite(UUID processusId) {
         exigerAcces(processusId);
-        RoleSurLeProcessus role = estPiloteOuCopilote(processusId) ? monRole() : RoleSurLeProcessus.CONSULTATION;
+        RoleSurLeProcessus role = habilitations.monRoleSur(processusId).orElse(RoleSurLeProcessus.CONSULTATION);
         return versDto(lireLeReferentiel(() -> referentiel.structure(processusId)), role);
     }
 
@@ -110,34 +108,37 @@ public class ProcessusService {
         return lireLeReferentiel(() -> referentiel.structure(processusId)).getLibelleCourt();
     }
 
-    private RoleSurLeProcessus monRole() {
-        if (perm.detient(ROLE_PILOTE)) {
-            return RoleSurLeProcessus.PILOTE;
+    /** Un processus du référentiel, pour une nomination : il doit exister et être une structure SERVICE. */
+    public StructureDto processusANommer(UUID processusId) {
+        StructureDto structure = lireLeReferentiel(() -> referentiel.structure(processusId));
+        if (structure == null || !TYPE_PROCESSUS.equalsIgnoreCase(structure.getTypeStructure())) {
+            throw new BusinessException("Cette structure n'est pas un processus (type SERVICE) : " + processusId,
+                    HttpStatus.BAD_REQUEST);
         }
-        if (perm.detient(ROLE_COPILOTE)) {
-            return RoleSurLeProcessus.COPILOTE;
-        }
-        return null;
+        return structure;
     }
 
-    private static UUID maStructure() {
-        String structureId = SecurityUtils.getCurrentUserStructureId();
-        try {
-            return structureId == null ? null : UUID.fromString(structureId);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+    /** La direction d'une structure : elle-même si c'en est une, sa direction de rattachement sinon. */
+    public UUID directionDe(StructureDto structure) {
+        return TYPE_DIRECTION.equalsIgnoreCase(structure.getTypeStructure()) ? structure.getId() : structure.getDirectionId();
     }
 
-    /** Les porteurs d'un rôle ; l'annuaire indisponible n'empêche pas d'ouvrir le tableau de bord. */
-    private List<DestinataireDto> porteurs(String role, UUID processusId) {
-        try {
-            List<DestinataireDto> porteurs = annuaire.porteursDuRole(role, processusId.toString());
-            return porteurs == null ? List.of() : porteurs;
-        } catch (FeignException e) {
-            log.warn("Porteurs du rôle {} dans {} illisibles : {}", role, processusId, e.getMessage());
-            return List.of();
+    /**
+     * La direction de l'appelant, telle que le référentiel la connaît. Le jeton la porte d'ordinaire ({@code direction_id}) ;
+     * sans elle, la direction courante n'est que la structure de l'utilisateur, et un service ne
+     * rattache aucun processus : on remonte alors à la direction de cette structure.
+     */
+    public UUID maDirection() {
+        return directionDuReferentiel(DirectionCourante.exiger());
+    }
+
+    private UUID directionDuReferentiel(UUID directionCourante) {
+        if (SecurityUtils.getJwt() == null || SecurityUtils.getJwt().getClaimAsString("direction_id") != null) {
+            return directionCourante;
         }
+        StructureDto maStructure = lireLeReferentiel(() -> referentiel.structure(directionCourante));
+        UUID direction = maStructure == null ? null : directionDe(maStructure);
+        return direction != null ? direction : directionCourante;
     }
 
     private static <T> T lireLeReferentiel(Supplier<T> lecture) {

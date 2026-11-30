@@ -11,7 +11,7 @@ import com.qualiapproche.planification.messagerie.MessageSortant;
 import com.qualiapproche.planification.pilotage.parametrage.CodesPilotage;
 import com.qualiapproche.planification.pilotage.parametrage.NiveauAlerte;
 import com.qualiapproche.planification.pilotage.parametrage.TypeAlerte;
-import com.qualiapproche.planification.pilotage.processus.AnnuaireClient;
+import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
 import com.qualiapproche.planification.pilotage.processus.ReferentielClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,10 +19,7 @@ import org.springframework.stereotype.Component;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -40,17 +37,17 @@ public class NotificationDesAlertes {
     static final String GABARIT = "courriel/alertePilotage";
     static final String SOURCE = "PILOTAGE";
 
-    private final AnnuaireClient annuaire;
+    private final Habilitations habilitations;
     private final ReferentielClient referentiel;
     private final BoiteDEnvoi<MessageSortant> boite;
     private final Courriels courriels;
     private final TemplateEngine gabarits;
     private final String lienProcessus;
 
-    public NotificationDesAlertes(AnnuaireClient annuaire, ReferentielClient referentiel, BoiteDEnvoi<MessageSortant> boite,
+    public NotificationDesAlertes(Habilitations habilitations, ReferentielClient referentiel, BoiteDEnvoi<MessageSortant> boite,
                                   Courriels courriels, TemplateEngine gabarits,
                                   @Value("${qualisira.pilotage.lien-processus:}") String lienProcessus) {
-        this.annuaire = annuaire;
+        this.habilitations = habilitations;
         this.referentiel = referentiel;
         this.boite = boite;
         this.courriels = courriels;
@@ -112,16 +109,9 @@ public class NotificationDesAlertes {
         return true;
     }
 
-    /** Le pilote et les copilotes du processus, une fois chacun. */
+    /** Le pilote et les copilotes du processus, une fois chacun : son équipe nommée (UC-20). */
     private List<DestinataireDto> destinataires(UUID structureId) {
-        Map<String, DestinataireDto> parPersonne = new LinkedHashMap<>();
-        for (String role : List.of("PILOTE", "COPILOTE")) {
-            List<DestinataireDto> porteurs = annuaire.porteursDuRole(role, structureId.toString());
-            for (DestinataireDto d : porteurs == null ? List.<DestinataireDto>of() : porteurs) {
-                parPersonne.putIfAbsent(d.getUserId() != null ? d.getUserId() : d.getEmail(), d);
-            }
-        }
-        return new ArrayList<>(parPersonne.values());
+        return habilitations.equipe(structureId).tous();
     }
 
     private String nomDuProcessus(UUID structureId) {

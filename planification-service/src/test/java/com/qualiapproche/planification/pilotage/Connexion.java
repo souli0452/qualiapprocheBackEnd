@@ -24,6 +24,14 @@ public final class Connexion {
                 Arrays.stream(autorites).map(SimpleGrantedAuthority::new).toList()));
     }
 
+    /** Un jeton sans {@code direction_id} : la direction courante retombe alors sur la structure. */
+    public static void sansDirection(UUID structure, String... autorites) {
+        Jwt jeton = Jwt.withTokenValue("jeton").header("alg", "none").subject("utilisateur")
+                .claim("structure_id", structure.toString()).build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jeton,
+                Arrays.stream(autorites).map(SimpleGrantedAuthority::new).toList()));
+    }
+
     public static void fermer() {
         SecurityContextHolder.clearContext();
     }

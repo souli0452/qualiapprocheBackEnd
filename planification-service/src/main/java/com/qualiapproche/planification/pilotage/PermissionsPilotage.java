@@ -4,7 +4,7 @@ package com.qualiapproche.planification.pilotage;
  * Les permissions du pilotage des processus (dictionnaire de user-service, module « Pilotage »).
  *
  * <p>Ce que chacune ouvre se borne ensuite au processus : un pilote ou un copilote n'agit que sur
- * la structure à laquelle il appartient, sauf portée {@code portee-toutes-structures}.</p>
+ * les processus où il est nommé (habilitations, UC-20), sauf portée {@code portee-toutes-structures}.</p>
  */
 public final class PermissionsPilotage {
 
