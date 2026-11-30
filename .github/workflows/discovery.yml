@@ -30,18 +30,26 @@ jobs:
         run: mvn clean install -pl discovery -am -DskipTests -Dcheckstyle.skip=true
 
       - name: Trigger Coolify Deployment
+        env:
+          WEBHOOK_URL: ${{ secrets.AMELIORATION_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
           echo "Calling Coolify webhook..."
 
-          # Ajout du header Authorization avec le token
-          response=$(curl -s -o response.txt -w "%{http_code}" \
-          -X GET "${{ secrets.DISCOVERY_WEBHOOK }}" \
-          -H "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}")
-          echo "HTTP Status: $response"
+          HTTP_STATUS=$(curl -sSL \
+            -o response.txt \
+            -w "%{http_code}" \
+            -X POST "$WEBHOOK_URL" \
+            -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            -H "Content-Type: application/json")
+
+          echo "HTTP Status: $HTTP_STATUS"
           echo "Response:"
           cat response.txt
-          if [ "$response" -ne 200 ]; then
+
+          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
             echo "Deployment webhook failed!"
             exit 1
           fi
+
           echo "Deployment triggered successfully!"
