@@ -66,7 +66,7 @@ class MoteurDeCalculTest {
         when(indicateurs.findById(indicateur.getId())).thenReturn(Optional.of(indicateur));
         when(reglages.findByDirectionId(direction)).thenReturn(Optional.empty());
         when(periodes.findAllByIndicateurIdOrderByDateDebutAsc(indicateur.getId())).thenReturn(List.of(janvier, fevrier, mars));
-        when(resultats.findAllByIndicateurIdInAndStatut(any(), any())).thenReturn(List.of(
+        when(resultats.findAllByIndicateurIdInAndStatutIn(any(), any())).thenReturn(List.of(
                 ResultatMesure.builder().periodeMesureId(janvier.getId()).valeur(new BigDecimal("99")).statut(StatutResultat.VALIDE).build(),
                 ResultatMesure.builder().periodeMesureId(mars.getId()).valeur(new BigDecimal("90")).statut(StatutResultat.VALIDE).build()));
 

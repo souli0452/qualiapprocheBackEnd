@@ -85,6 +85,14 @@ public class Indicateur extends AuditEntity {
     @Column(name = "preuve_obligatoire", nullable = false)
     private boolean preuveObligatoire;
 
+    /** Après le pilote, l'autorité de validation de l'indicateur confirme ses résultats (SG, DG…). */
+    @Column(name = "double_validation", nullable = false)
+    private boolean doubleValidation;
+
+    /** Utilisateur Keycloak qui confirme les résultats, à double validation ; vide sinon. */
+    @Column(name = "autorite_validation_id")
+    private String autoriteValidationId;
+
     /** Utilisateur Keycloak qui saisit les résultats de cet indicateur. */
     @Column(name = "responsable_mesure_id", nullable = false)
     private String responsableMesureId;
@@ -119,6 +127,8 @@ public class Indicateur extends AuditEntity {
         releve.put("seuilCritique", seuilCritique == null ? null : seuilCritique.stripTrailingZeros().toPlainString());
         releve.put("delaiSaisieJours", delaiSaisieJours);
         releve.put("preuveObligatoire", preuveObligatoire);
+        releve.put("doubleValidation", doubleValidation);
+        releve.put("autoriteValidationId", autoriteValidationId);
         releve.put("responsableMesureId", responsableMesureId);
         releve.put("dateActivation", dateActivation);
         return releve;

@@ -7,6 +7,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -21,13 +22,23 @@ public interface CircuitClient {
     @GetMapping("/api/v1/workflows/actif")
     WorkflowSummaryDto circuitAOuvrir(@RequestParam("famille") String famille);
 
-    /** Ouvre le circuit dans la structure du processus : c'est elle qui désigne le pilote qui décide. */
+    /**
+     * Ouvre le circuit dans la structure du processus, avec pour titulaire le pilote nommé : une étape
+     * réservée au titulaire ({@code @TITULAIRE}) n'admet que lui. Sans titulaire (transition), le
+     * circuit s'en tient à l'habilitation par rôle de l'étape.
+     */
     @PostMapping("/api/v1/workflows/initiate")
     Map<String, Object> ouvrir(@RequestParam("resourceId") UUID resourceId,
                                @RequestParam("resourceType") String resourceType,
                                @RequestParam("workflowId") UUID workflowId,
                                @RequestParam("reference") String reference,
-                               @RequestParam("structureId") String structureId);
+                               @RequestParam("structureId") String structureId,
+                               @RequestParam(value = "titulaireId", required = false) String titulaireId);
+
+    /** Change le titulaire d'un dossier ouvert. Réservé aux services : à appeler au nom du service. */
+    @PutMapping("/api/v1/workflows/instances/{resourceId}/titulaire")
+    void designerTitulaire(@PathVariable("resourceId") UUID resourceId,
+                           @RequestParam(value = "titulaireId", required = false) String titulaireId);
 
     @PostMapping("/api/v1/workflows/validate/{resourceId}")
     void valider(@PathVariable("resourceId") UUID resourceId, @RequestBody WorkflowValidationRequestDto decision);

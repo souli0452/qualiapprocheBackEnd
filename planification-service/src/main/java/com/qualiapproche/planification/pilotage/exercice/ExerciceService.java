@@ -65,7 +65,7 @@ public class ExerciceService {
     public ExerciceDto cloturer(UUID id, boolean confirme) {
         Exercice exercice = sienOuRien(id);
         exigerOuvert(exercice);
-        long enSuspens = resultats.compterDansLExercice(id, List.of(StatutResultat.BROUILLON, StatutResultat.SOUMIS));
+        long enSuspens = resultats.compterDansLExercice(id, List.of(StatutResultat.BROUILLON, StatutResultat.SOUMIS, StatutResultat.A_CONFIRMER));
         if (enSuspens > 0 && !confirme) {
             throw new BusinessException(enSuspens + " résultat(s) de l'exercice " + exercice.getAnnee()
                     + " sont encore en brouillon ou en attente de validation. Confirmez la clôture pour les figer en l'état.",

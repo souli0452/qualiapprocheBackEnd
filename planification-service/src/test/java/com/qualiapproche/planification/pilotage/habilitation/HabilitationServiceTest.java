@@ -8,6 +8,7 @@ import com.qualiapproche.planification.messagerie.MessageSortant;
 import com.qualiapproche.planification.pilotage.Connexion;
 import com.qualiapproche.planification.pilotage.journal.ActionJournal;
 import com.qualiapproche.planification.pilotage.journal.Journal;
+import com.qualiapproche.planification.pilotage.notification.Cloche;
 import com.qualiapproche.planification.pilotage.processus.AnnuaireClient;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
 import com.qualiapproche.planification.pilotage.processus.ReferentielClient;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 
@@ -54,8 +56,9 @@ class HabilitationServiceTest {
     private final Journal journal = mock(Journal.class);
     @SuppressWarnings("unchecked")
     private final BoiteDEnvoi<MessageSortant> boite = mock(BoiteDEnvoi.class);
-    private final HabilitationService service = new HabilitationService(depot, processus, referentiel, annuaire, journal, boite,
-            "https://app/pilotage/processus/{id}");
+    private final ApplicationEventPublisher evenements = mock(ApplicationEventPublisher.class);
+    private final HabilitationService service = new HabilitationService(depot, processus, referentiel, annuaire, journal,
+            new Cloche(boite, "https://app/pilotage/processus/{id}"), evenements);
 
     private static StructureDto structure(UUID id, String type, UUID direction, String libelle) {
         StructureDto s = StructureDto.builder().typeStructure(type).directionId(direction).libelleLong(libelle).build();
@@ -229,6 +232,30 @@ class HabilitationServiceTest {
         ordre.verify(depot).saveAndFlush(copilote);
         ordre.verify(depot).saveAndFlush(any(HabilitationProcessus.class));
         verify(journal, org.mockito.Mockito.times(2)).action(any(), eq(ActionJournal.DESACTIVATION), eq("motif"), any(), eq("REMPLACEMENT"));
+        verify(evenements).publishEvent(new PiloteChange(DIRECTION, GSI, "awa"));
+    }
+
+    @Test
+    @DisplayName("Les résultats en attente suivent le pilote : nommé, il devient leur titulaire ; parti, ils n'en ont plus")
+    void le_pilote_change() {
+        service.nommer(new NominationSaisie("awa", GSI, RoleSurLeProcessus.PILOTE));
+        verify(evenements).publishEvent(new PiloteChange(DIRECTION, GSI, "awa"));
+
+        HabilitationProcessus pilote = enCours("ali", RoleSurLeProcessus.PILOTE);
+        when(depot.findById(pilote.getId())).thenReturn(Optional.of(pilote));
+        service.clore(pilote.getId(), new ClotureSaisie(MotifFin.DEPART));
+        verify(evenements).publishEvent(new PiloteChange(DIRECTION, GSI, null));
+    }
+
+    @Test
+    @DisplayName("Nommer ou retirer un copilote ne touche pas au titulaire des résultats")
+    void le_copilote_ne_change_rien() {
+        service.nommer(new NominationSaisie("awa", GSI, RoleSurLeProcessus.COPILOTE));
+        HabilitationProcessus copilote = enCours("ali", RoleSurLeProcessus.COPILOTE);
+        when(depot.findById(copilote.getId())).thenReturn(Optional.of(copilote));
+        service.clore(copilote.getId(), new ClotureSaisie(MotifFin.DEPART));
+
+        verify(evenements, never()).publishEvent(any(Object.class));
     }
 
     @Test

@@ -142,8 +142,8 @@ public class MoteurDeCalcul {
         evaluations.supprimerDeLIndicateur(indicateur.getId());
         evaluations.flush();
 
-        Map<UUID, ResultatMesure> valides = resultats.findAllByIndicateurIdInAndStatut(List.of(indicateur.getId()),
-                        StatutResultat.VALIDE).stream()
+        Map<UUID, ResultatMesure> valides = resultats.findAllByIndicateurIdInAndStatutIn(List.of(indicateur.getId()),
+                        StatutResultat.COMPTES).stream()
                 .collect(Collectors.toMap(ResultatMesure::getPeriodeMesureId, Function.identity(), (a, b) -> b));
         List<PeriodeMesure> mesurees = periodes.findAllByIndicateurIdOrderByDateDebutAsc(indicateur.getId()).stream()
                 .filter(p -> valides.containsKey(p.getId()))

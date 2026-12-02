@@ -19,4 +19,6 @@ public interface IndicateurRepository extends JpaRepository<Indicateur, UUID> {
     List<Indicateur> findAllByDirectionIdAndStructureIdAndActifTrueOrderByCodeAsc(UUID directionId, UUID structureId);
 
     List<Indicateur> findAllByDirectionIdAndResponsableMesureIdAndActifTrueOrderByCodeAsc(UUID directionId, String responsableMesureId);
+
+    List<Indicateur> findAllByDirectionIdAndAutoriteValidationIdOrderByCodeAsc(UUID directionId, String autoriteValidationId);
 }

@@ -116,7 +116,7 @@ class AlertesDesIndicateursTest {
         assertThat(candidats()).singleElement().satisfies(c -> assertThat(c.niveauCode()).isNull());
 
         PeriodeMesure validee = periodeEchueLe(AUJOURDHUI.minusDays(3));
-        when(resultats.findAllByIndicateurIdInAndStatut(any(), eq(StatutResultat.VALIDE)))
+        when(resultats.findAllByIndicateurIdInAndStatutIn(any(), eq(StatutResultat.COMPTES)))
                 .thenReturn(List.of(ResultatMesure.builder().periodeMesureId(validee.getId()).build()));
         assertThat(candidats()).isEmpty();
     }
@@ -127,7 +127,7 @@ class AlertesDesIndicateursTest {
         ResultatMesure soumis = ResultatMesure.builder().indicateurId(indicateur.getId())
                 .dateSoumission(LocalDateTime.of(2026, 11, 17, 10, 0)).build();
         soumis.setId(UUID.randomUUID());
-        when(resultats.findAllByIndicateurIdInAndStatut(any(), eq(StatutResultat.SOUMIS))).thenReturn(List.of(soumis));
+        when(resultats.findAllByIndicateurIdInAndStatutIn(any(), eq(StatutResultat.EN_ATTENTE))).thenReturn(List.of(soumis));
 
         assertThat(candidats()).singleElement().satisfies(c -> {
             assertThat(c.typeCode()).isEqualTo("AL-09");

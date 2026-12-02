@@ -2,12 +2,14 @@ package com.qualiapproche.planification.pilotage.habilitation;
 
 import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.common.dto.DestinataireDto;
+import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.planification.pilotage.processus.AnnuaireClient;
 import com.qualiapproche.planification.pilotage.processus.RoleSurLeProcessus;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -89,6 +91,27 @@ public class Habilitations {
     /** Le pilote en cours d'un processus, s'il est nommé. */
     public Optional<HabilitationProcessus> piloteNomme(UUID processusId) {
         return depot.findByStructureIdAndRoleAndDateFinIsNull(processusId, RoleSurLeProcessus.PILOTE);
+    }
+
+    /**
+     * Qui décide des résultats soumis sur ce processus : l'identifiant de son pilote nommé, que le
+     * circuit tiendra pour titulaire du dossier.
+     *
+     * <p>Le module décide qui pilote ; le circuit vérifie seulement que celui qui décide est bien
+     * celui que le module a désigné. En transition, un processus sans équipe n'a pas de titulaire :
+     * le circuit s'en tient à son habilitation par rôle. Sans pilote nommé et hors transition,
+     * personne ne pourrait décider : la soumission est refusée plutôt que d'immobiliser le dossier.</p>
+     */
+    public Optional<String> titulaireDesDecisions(UUID processusId) {
+        Optional<HabilitationProcessus> pilote = piloteNomme(processusId);
+        if (pilote.isPresent()) {
+            return Optional.of(pilote.get().getUtilisateurId());
+        }
+        if (enRepli(processusId)) {
+            return Optional.empty();
+        }
+        throw new BusinessException("Le processus n'a pas de pilote nommé : personne ne pourrait valider ce résultat. "
+                + "Voyez avec le responsable qualité.", HttpStatus.CONFLICT);
     }
 
     /**

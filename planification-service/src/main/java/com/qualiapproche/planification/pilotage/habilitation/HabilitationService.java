@@ -1,22 +1,18 @@
 package com.qualiapproche.planification.pilotage.habilitation;
 
-import com.qualiapproche.common.dto.DepotNotificationDto;
 import com.qualiapproche.common.dto.StructureDto;
-import com.qualiapproche.common.enumeration.GraviteNotification;
 import com.qualiapproche.common.exception.BusinessException;
-import com.qualiapproche.common.messagerie.AdressesMessagerie;
-import com.qualiapproche.common.messagerie.BoiteDEnvoi;
 import com.qualiapproche.common.parametrage.DirectionCourante;
-import com.qualiapproche.planification.messagerie.MessageSortant;
 import com.qualiapproche.planification.pilotage.journal.ActionJournal;
 import com.qualiapproche.planification.pilotage.journal.Journal;
+import com.qualiapproche.planification.pilotage.notification.Cloche;
 import com.qualiapproche.planification.pilotage.processus.AnnuaireClient;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
 import com.qualiapproche.planification.pilotage.processus.ReferentielClient;
 import com.qualiapproche.planification.pilotage.processus.RoleSurLeProcessus;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -52,19 +48,18 @@ public class HabilitationService {
     private final ReferentielClient referentiel;
     private final AnnuaireClient annuaire;
     private final Journal journal;
-    private final BoiteDEnvoi<MessageSortant> boite;
-    private final String lienProcessus;
+    private final Cloche cloche;
+    private final ApplicationEventPublisher evenements;
 
     public HabilitationService(HabilitationProcessusRepository depot, ProcessusService processus, ReferentielClient referentiel,
-                               AnnuaireClient annuaire, Journal journal, BoiteDEnvoi<MessageSortant> boite,
-                               @Value("${qualisira.pilotage.lien-processus:}") String lienProcessus) {
+                               AnnuaireClient annuaire, Journal journal, Cloche cloche, ApplicationEventPublisher evenements) {
         this.depot = depot;
         this.processus = processus;
         this.referentiel = referentiel;
         this.annuaire = annuaire;
         this.journal = journal;
-        this.boite = boite;
-        this.lienProcessus = lienProcessus;
+        this.cloche = cloche;
+        this.evenements = evenements;
     }
 
     /** Les habilitations de la direction, ou d'un processus ; en cours seulement, ou avec l'historique. */
@@ -110,6 +105,9 @@ public class HabilitationService {
         HabilitationProcessus nommee = enregistrer(nouvelle(personne, leProcessus, saisie.role()));
         journal.creation(objet(nommee));
         prevenir(nommee);
+        if (nommee.getRole() == RoleSurLeProcessus.PILOTE) {
+            piloteChange(nommee.getDirectionId(), nommee.getStructureId(), nommee.getUtilisateurId());
+        }
         return HabilitationDto.de(nommee);
     }
 
@@ -139,6 +137,7 @@ public class HabilitationService {
         HabilitationProcessus nommee = enregistrer(nouvelle(personne, leProcessus, RoleSurLeProcessus.PILOTE));
         journal.creation(objet(nommee));
         prevenir(nommee);
+        piloteChange(nommee.getDirectionId(), nommee.getStructureId(), nommee.getUtilisateurId());
         return HabilitationDto.de(nommee);
     }
 
@@ -159,6 +158,9 @@ public class HabilitationService {
             throw conflit("Cette habilitation est déjà close depuis le " + habilitation.getDateFin() + ".");
         }
         clore(habilitation, LocalDate.now(), saisie.motif());
+        if (habilitation.getRole() == RoleSurLeProcessus.PILOTE) {
+            piloteChange(habilitation.getDirectionId(), habilitation.getStructureId(), null);
+        }
         return HabilitationDto.de(habilitation);
     }
 
@@ -169,6 +171,11 @@ public class HabilitationService {
         // Écrite tout de suite : la nomination qui suit ne passerait pas l'index « un pilote en cours ».
         depot.saveAndFlush(habilitation);
         journal.action(objet(habilitation), ActionJournal.DESACTIVATION, "motif", null, motif.name());
+    }
+
+    /** Les résultats en attente de décision suivront le pilote, une fois la transaction validée. */
+    private void piloteChange(UUID directionId, UUID processusId, String piloteId) {
+        evenements.publishEvent(new PiloteChange(directionId, processusId, piloteId));
     }
 
     private HabilitationProcessus enregistrer(HabilitationProcessus habilitation) {
@@ -222,8 +229,7 @@ public class HabilitationService {
         if (Boolean.FALSE.equals(fiche.get("enabled"))) {
             throw refus("Ce compte est désactivé : il ne peut pas être nommé.");
         }
-        UUID directionDeLaPersonne = directionDeLaStructure(texte(fiche.get("structure")));
-        if (!Objects.equals(directionDeLaPersonne, directionDuProcessus)) {
+        if (!Objects.equals(directionDeLaStructure(texte(fiche.get("structure"))), directionDuProcessus)) {
             throw refus("Cette personne n'est pas rattachée à la direction du processus.");
         }
         String email = texte(fiche.get("email"));
@@ -246,23 +252,12 @@ public class HabilitationService {
         }
     }
 
-    /** La cloche de la personne nommée. Déposée dans la boîte d'envoi : elle part avec la transaction, ou pas du tout. */
+    /** La cloche de la personne nommée : elle part avec la transaction, ou pas du tout. */
     private void prevenir(HabilitationProcessus h) {
-        String lien = lienProcessus == null || lienProcessus.isBlank() ? null : lienProcessus.replace("{id}", h.getStructureId().toString());
-        boite.deposer(AdressesMessagerie.DEPOTS_DE_NOTIFICATION, AdressesMessagerie.TYPE_DEPOT_DE_NOTIFICATION,
-                DepotNotificationDto.builder()
-                        .destinataireId(h.getUtilisateurId())
-                        .cleUnicite("PILOTAGE_HABILITATION:" + h.getId())
-                        .code("PILOTAGE_HABILITATION")
-                        .source("PILOTAGE")
-                        .titre("Vous êtes " + libelle(h.getRole()) + " du processus " + h.getStructureLibelle())
-                        .message("Vous pouvez désormais ouvrir son tableau de bord dans l'espace de pilotage.")
-                        .resourceId(h.getStructureId().toString())
-                        .resourceType("PROCESSUS")
-                        .lien(lien)
-                        .gravite(GraviteNotification.INFO)
-                        .reveiller(false)
-                        .build());
+        cloche.sonner(h.getUtilisateurId(), "PILOTAGE_HABILITATION:" + h.getId(), "PILOTAGE_HABILITATION",
+                "Vous êtes " + libelle(h.getRole()) + " du processus " + h.getStructureLibelle(),
+                "Vous pouvez désormais ouvrir son tableau de bord dans l'espace de pilotage.",
+                h.getStructureId(), h.getStructureId().toString(), "PROCESSUS");
     }
 
     private static Journal.Objet objet(HabilitationProcessus h) {

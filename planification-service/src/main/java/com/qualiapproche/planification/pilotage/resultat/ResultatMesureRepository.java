@@ -6,12 +6,12 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 public interface ResultatMesureRepository extends JpaRepository<ResultatMesure, UUID> {
 
-    Optional<ResultatMesure> findByPeriodeMesureId(UUID periodeMesureId);
+    /** Toutes les versions d'une période ; la courante se trouve par {@link ResultatMesure#estCourant()}. */
+    List<ResultatMesure> findAllByPeriodeMesureIdOrderByNumeroVersionAsc(UUID periodeMesureId);
 
     List<ResultatMesure> findAllByPeriodeMesureIdIn(Collection<UUID> periodeMesureIds);
 
@@ -19,10 +19,13 @@ public interface ResultatMesureRepository extends JpaRepository<ResultatMesure, 
 
     List<ResultatMesure> findAllByIndicateurIdInAndStatut(Collection<UUID> indicateurIds, StatutResultat statut);
 
+    /** Les résultats qui comptent dans les calculs : {@link StatutResultat#COMPTES}. */
+    List<ResultatMesure> findAllByIndicateurIdInAndStatutIn(Collection<UUID> indicateurIds, Collection<StatutResultat> statuts);
+
     List<ResultatMesure> findAllByDirectionIdAndStructureIdAndStatutInOrderByDateSaisieDesc(
             UUID directionId, UUID structureId, Collection<StatutResultat> statuts);
 
-    boolean existsByIndicateurIdAndStatut(UUID indicateurId, StatutResultat statut);
+    boolean existsByIndicateurIdAndStatutIn(UUID indicateurId, Collection<StatutResultat> statuts);
 
     /** Les résultats d'un exercice encore en suspens : brouillons ou soumis non décidés. */
     @Query("SELECT COUNT(r) FROM ResultatMesure r WHERE r.statut IN :statuts AND r.indicateurId IN "

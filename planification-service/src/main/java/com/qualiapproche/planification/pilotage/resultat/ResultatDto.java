@@ -26,5 +26,17 @@ public record ResultatDto(
         LocalDateTime dateValidation,
         String motifRejet,
         ApercuDto apercu,
-        long nbPieces) {
+        long nbPieces,
+        /* La version de la période : 1, puis une de plus par demande de rectification. */
+        int numeroVersion,
+        /* Pour une demande de rectification : la version qu'elle remplace. */
+        UUID rectifieId,
+        String motifRectification,
+        /* Validé par le pilote qui l'avait saisi : « auto-validé par » valideParNom. */
+        boolean autoValide,
+        /* Demande du pilote lui-même : le responsable qualité décide. */
+        boolean decisionQualite,
+        /* Double validation : l'autorité qui a confirmé, et quand. */
+        String confirmeParNom,
+        LocalDateTime dateConfirmation) {
 }

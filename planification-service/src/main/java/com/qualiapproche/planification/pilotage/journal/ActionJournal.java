@@ -7,5 +7,13 @@ public enum ActionJournal {
     DESACTIVATION,
     SOUMISSION,
     VALIDATION,
-    REJET
+    REJET,
+    /** Le pilote valide la valeur qu'il a saisie lui-même. */
+    AUTO_VALIDATION,
+    /** Une valeur validée remplacée par sa rectification acceptée. */
+    RECTIFICATION,
+    /** L'autorité de validation confirme la validation du pilote. */
+    CONFIRMATION,
+    /** L'autorité de validation renvoie le résultat au pilote. */
+    RENVOI
 }

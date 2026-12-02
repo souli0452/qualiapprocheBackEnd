@@ -33,5 +33,7 @@ public record IndicateurDto(
         boolean actif,
         LocalDate dateActivation,
         LocalDate dateDesactivation,
-        String motifDesactivation) {
+        String motifDesactivation,
+        boolean doubleValidation,
+        String autoriteValidationId) {
 }

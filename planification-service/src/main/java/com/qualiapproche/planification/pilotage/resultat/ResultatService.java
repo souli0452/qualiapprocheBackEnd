@@ -11,6 +11,7 @@ import com.qualiapproche.planification.pilotage.exercice.Exercice;
 import com.qualiapproche.planification.pilotage.exercice.ExerciceRepository;
 import com.qualiapproche.planification.pilotage.exercice.ExerciceService;
 import com.qualiapproche.planification.pilotage.exercice.StatutExercice;
+import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
 import com.qualiapproche.planification.pilotage.indicateur.Indicateur;
 import com.qualiapproche.planification.pilotage.indicateur.IndicateurRepository;
 import com.qualiapproche.planification.pilotage.indicateur.IndicateurService;
@@ -21,11 +22,13 @@ import com.qualiapproche.planification.pilotage.journal.ActionJournal;
 import com.qualiapproche.planification.pilotage.journal.Journal;
 import com.qualiapproche.planification.pilotage.journal.JournalDto;
 import com.qualiapproche.planification.pilotage.journal.JournalPilotageRepository;
+import com.qualiapproche.planification.pilotage.notification.Cloche;
 import com.qualiapproche.planification.pilotage.objectif.Objectif;
 import com.qualiapproche.planification.pilotage.objectif.ObjectifRepository;
 import com.qualiapproche.planification.pilotage.parametrage.UniteMesure;
 import com.qualiapproche.planification.pilotage.parametrage.UniteMesureRepository;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
+import com.qualiapproche.planification.pilotage.processus.RoleSurLeProcessus;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -58,8 +61,24 @@ import java.util.stream.Collectors;
  * de workflow-service, validés ou rejetés, corrigés après un rejet.
  *
  * <p><b>Qui fait quoi.</b> Saisir et soumettre : le pilote, le copilote du processus, ou le
- * responsable de la mesure de l'indicateur. Valider et rejeter : le pilote seul — le circuit,
- * ouvert dans la structure du processus, le vérifie de son côté.</p>
+ * responsable de la mesure de l'indicateur. Valider et rejeter : le pilote seul. Le module en
+ * décide, par les habilitations ; le circuit, ouvert avec le pilote nommé pour titulaire, vérifie
+ * seulement que celui qui décide est bien celui-là.</p>
+ *
+ * <p><b>Le pilote qui saisit lui-même</b> valide d'un geste, sans circuit : « Enregistrer et
+ * valider », le résultat portant la trace « auto-validé ». Le responsable qualité saisit comme le
+ * copilote : il soumet, le pilote décide.</p>
+ *
+ * <p><b>Une valeur validée ne se modifie pas</b> : on en demande la rectification, nouvelle version
+ * du résultat de la même période, qui suit le même circuit. Tant qu'elle n'est pas acceptée,
+ * l'ancienne valeur compte (EN_RECTIFICATION) ; acceptée, l'ancienne passe à RECTIFIE, conservée
+ * hors des calculs ; refusée, la demande reste au dossier et l'ancienne redevient VALIDE. Demandée
+ * par le pilote lui-même, c'est le responsable qualité qui en décide.</p>
+ *
+ * <p><b>La double validation</b>, quand l'indicateur la demande : validé par le pilote, le résultat
+ * attend la confirmation de l'autorité de validation choisie sur l'indicateur (A_CONFIRMER) et ne
+ * compte pas encore ; confirmé, il est VALIDE ; renvoyé, il revient au pilote, dans un nouveau
+ * circuit. La seconde validation est tenue ici : le circuit garde la décision du pilote.</p>
  *
  * <p><b>Deux chemins pour une décision.</b> Prise depuis l'espace de pilotage, elle est transmise
  * au circuit puis appliquée aussitôt ; prise depuis l'écran du circuit, elle revient par le
@@ -90,6 +109,9 @@ public class ResultatService {
     private final Journal journal;
     private final JournalPilotageRepository historique;
     private final MoteurDeCalcul moteur;
+    private final Habilitations habilitations;
+    private final TitulaireDesResultats titulaires;
+    private final Cloche cloche;
 
     // ------------------------------------------------------------------ saisie (UC-12, UC-15)
 
@@ -111,6 +133,38 @@ public class ResultatService {
      */
     @Transactional
     public ResultatDto saisir(UUID periodeId, ResultatSaisie saisie) {
+        Saisi saisi = enregistrer(periodeId, saisie);
+        return versDto(saisi.resultat(), saisi.indicateur(), saisi.periode());
+    }
+
+    /**
+     * Le pilote saisit et valide d'un geste, sans circuit (note « Circuit de validation en cas de
+     * modification », question 2). La preuve reste exigée : jointe au brouillon, s'il le faut,
+     * avant ce geste. Le résultat porte la trace « auto-validé par » son pilote.
+     */
+    @Transactional
+    public ResultatDto enregistrerEtValider(UUID periodeId, ResultatSaisie saisie) {
+        PeriodeMesure periode = periodeOuRien(periodeId);
+        Indicateur indicateur = indicateurs.deLaDirection(periode.getIndicateurId());
+        processus.exigerPilote(indicateur.getStructureId());
+        Saisi saisi = enregistrer(periodeId, saisie);
+        ResultatMesure resultat = saisi.resultat();
+        exigerPreuve(indicateur, resultat.getId());
+        resultat.setDateSoumission(LocalDateTime.now());
+        resultat.setAutoValide(true);
+        noterLaValidation(resultat, SecurityUtils.getAuteurId(), SecurityUtils.getAuteurNom());
+        if (indicateur.isDoubleValidation()) {
+            attendreLaConfirmation(resultat, indicateur, ActionJournal.AUTO_VALIDATION, StatutResultat.BROUILLON);
+        } else {
+            finaliser(resultat, ActionJournal.AUTO_VALIDATION, StatutResultat.BROUILLON);
+        }
+        return versDto(resultat, indicateur, periode);
+    }
+
+    private record Saisi(ResultatMesure resultat, Indicateur indicateur, PeriodeMesure periode) {
+    }
+
+    private Saisi enregistrer(UUID periodeId, ResultatSaisie saisie) {
         PeriodeMesure periode = periodeOuRien(periodeId);
         Indicateur indicateur = indicateurs.deLaDirection(periode.getIndicateurId());
         exigerSaisie(indicateur);
@@ -130,13 +184,14 @@ public class ResultatService {
         }
         verifierBornes(indicateur, saisie.valeur());
 
-        ResultatMesure resultat = depot.findByPeriodeMesureId(periodeId).orElse(null);
+        ResultatMesure resultat = courant(periodeId).orElse(null);
         BigDecimal ancienne = null;
         if (resultat == null) {
             resultat = new ResultatMesure();
             resultat.setPeriodeMesureId(periodeId);
             resultat.setIndicateurId(indicateur.getId());
             resultat.setStructureId(indicateur.getStructureId());
+            resultat.setNumeroVersion(1);
         } else {
             exigerModifiable(resultat);
             ancienne = resultat.getValeur();
@@ -156,7 +211,67 @@ public class ResultatService {
             journal.action(objet(enregistre, indicateur), ActionJournal.MODIFICATION, "valeur",
                     texte(ancienne), texte(saisie.valeur()));
         }
-        return versDto(enregistre, indicateur, periode);
+        return new Saisi(enregistre, indicateur, periode);
+    }
+
+    // ------------------------------------------------------------------ rectification
+
+    /**
+     * Demande la rectification d'un résultat validé, ou reprend la demande pas encore soumise : une
+     * nouvelle version en brouillon, à laquelle joindre la nouvelle preuve, puis à soumettre. La
+     * version validée n'est pas touchée et compte toujours.
+     */
+    @Transactional
+    public ResultatDto demanderRectification(UUID id, RectificationSaisie saisie) {
+        ResultatMesure validee = resultatOuRien(id);
+        Indicateur indicateur = indicateurs.deLaDirection(validee.getIndicateurId());
+        exigerDemandeur(indicateur);
+        if (validee.getStatut() == StatutResultat.EN_RECTIFICATION) {
+            throw conflit("Une demande de rectification de ce résultat est déjà soumise : attendez la décision.");
+        }
+        if (validee.getStatut() != StatutResultat.VALIDE) {
+            throw conflit("Seul un résultat validé se rectifie ; avant la validation, il se corrige.");
+        }
+        exigerExerciceOuvert(indicateur);
+        String motif = saisie == null ? null : texteOuRien(saisie.motif());
+        if (motif == null) {
+            throw refus("Le motif de la rectification est obligatoire.");
+        }
+        if (saisie.valeur() == null) {
+            throw refus("La nouvelle valeur est obligatoire.");
+        }
+        verifierBornes(indicateur, saisie.valeur());
+
+        List<ResultatMesure> versions = depot.findAllByPeriodeMesureIdOrderByNumeroVersionAsc(validee.getPeriodeMesureId());
+        ResultatMesure demande = versions.stream()
+                .filter(r -> id.equals(r.getRectifieId()) && r.getStatut() == StatutResultat.BROUILLON)
+                .findFirst().orElse(null);
+        BigDecimal ancienne = null;
+        if (demande == null) {
+            demande = new ResultatMesure();
+            demande.setPeriodeMesureId(validee.getPeriodeMesureId());
+            demande.setIndicateurId(validee.getIndicateurId());
+            demande.setStructureId(validee.getStructureId());
+            demande.setRectifieId(id);
+            demande.setNumeroVersion(Math.max(1, versions.stream().mapToInt(ResultatMesure::getNumeroVersion).max().orElse(1)) + 1);
+        } else {
+            ancienne = demande.getValeur();
+        }
+        demande.setValeur(saisie.valeur());
+        demande.setMotifRectification(motif);
+        demande.setCommentaire(texteOuRien(saisie.commentaire()));
+        demande.setFacteursContribution(texteOuRien(saisie.facteursContribution()));
+        demande.setStatut(StatutResultat.BROUILLON);
+        demande.setSaisiParId(SecurityUtils.getAuteurId());
+        demande.setSaisiParNom(SecurityUtils.getAuteurNom());
+        demande.setDateSaisie(LocalDateTime.now());
+        ResultatMesure enregistree = depot.save(demande);
+        if (ancienne == null) {
+            journal.action(objet(enregistree, indicateur), ActionJournal.CREATION, "motif", null, motif);
+        } else if (ancienne.compareTo(saisie.valeur()) != 0) {
+            journal.action(objet(enregistree, indicateur), ActionJournal.MODIFICATION, "valeur", texte(ancienne), texte(saisie.valeur()));
+        }
+        return versDto(enregistree, indicateur, periodeOuRien(validee.getPeriodeMesureId()));
     }
 
     // ------------------------------------------------------------------ soumission (UC-13)
@@ -167,17 +282,30 @@ public class ResultatService {
         ResultatMesure resultat = resultatOuRien(id);
         Indicateur indicateur = indicateurs.deLaDirection(resultat.getIndicateurId());
         PeriodeMesure periode = periodeOuRien(resultat.getPeriodeMesureId());
-        exigerSaisie(indicateur);
+        if (resultat.estUneRectification()) {
+            exigerDemandeur(indicateur);
+        } else {
+            exigerSaisie(indicateur);
+        }
         exigerModifiable(resultat);
         exigerExerciceOuvert(indicateur);
-        if (indicateur.isPreuveObligatoire() && piecesLues.countByResultatMesureId(id) == 0) {
-            throw refus("Une pièce justificative est obligatoire pour cet indicateur.");
-        }
+        exigerPreuve(indicateur, id);
 
+        // Le pilote ne décide pas de la rectification qu'il demande : le responsable qualité en décide,
+        // et se désigne titulaire au moment de décider.
+        boolean decisionQualite = resultat.estUneRectification() && habilitations.monRoleSur(indicateur.getStructureId())
+                .filter(RoleSurLeProcessus.PILOTE::equals).isPresent();
+        String titulaire = decisionQualite ? null : habilitations.titulaireDesDecisions(indicateur.getStructureId()).orElse(null);
         WorkflowSummaryDto circuitOuvrable = appelerLeCircuit(() -> circuit.circuitAOuvrir(FAMILLE));
         appelerLeCircuit(() -> circuit.ouvrir(id, FAMILLE, circuitOuvrable.getId(),
-                indicateur.getCode() + " · " + periode.getLibelle(), indicateur.getStructureId().toString()));
+                reference(resultat, indicateur, periode), indicateur.getStructureId().toString(), titulaire));
 
+        if (resultat.estUneRectification()) {
+            ResultatMesure remplacee = versionRemplacee(resultat);
+            remplacee.setStatut(StatutResultat.EN_RECTIFICATION);
+            depot.save(remplacee);
+        }
+        resultat.setDecisionQualite(decisionQualite);
         resultat.setStatut(StatutResultat.SOUMIS);
         resultat.setDateSoumission(LocalDateTime.now());
         ResultatMesure soumis = depot.save(resultat);
@@ -191,11 +319,9 @@ public class ResultatService {
     public ResultatDto valider(UUID id, DecisionSaisie decision) {
         ResultatMesure resultat = aDecider(id);
         String commentaire = decision == null ? null : texteOuRien(decision.commentaire());
-        appelerLeCircuit(() -> {
-            circuit.valider(id, WorkflowValidationRequestDto.builder().comments(commentaire).build());
-            return null;
-        });
-        appliquerValidation(resultat, SecurityUtils.getAuteurId(), SecurityUtils.getAuteurNom());
+        appelerLeCircuit(() -> decider(resultat,
+                () -> circuit.valider(id, WorkflowValidationRequestDto.builder().comments(commentaire).build())));
+        accepter(resultat, SecurityUtils.getAuteurId(), SecurityUtils.getAuteurNom());
         return versDto(resultat);
     }
 
@@ -206,12 +332,65 @@ public class ResultatService {
             throw refus("Le motif du rejet est obligatoire.");
         }
         ResultatMesure resultat = aDecider(id);
-        appelerLeCircuit(() -> {
-            circuit.rejeter(id, WorkflowValidationRequestDto.builder().comments(motif).build());
-            return null;
-        });
-        appliquerRejet(resultat, motif);
+        appelerLeCircuit(() -> decider(resultat,
+                () -> circuit.rejeter(id, WorkflowValidationRequestDto.builder().comments(motif).build())));
+        refuser(resultat, motif);
         return versDto(resultat);
+    }
+
+    // ------------------------------------------------------------------ double validation
+
+    /** L'autorité de validation confirme la validation du pilote : le résultat compte. */
+    @Transactional
+    public ResultatDto confirmer(UUID id, DecisionSaisie decision) {
+        ResultatMesure resultat = aConfirmer(id);
+        resultat.setConfirmeParId(SecurityUtils.getAuteurId());
+        resultat.setConfirmeParNom(SecurityUtils.getAuteurNom());
+        resultat.setDateConfirmation(LocalDateTime.now());
+        String commentaire = decision == null ? null : texteOuRien(decision.commentaire());
+        if (commentaire != null) {
+            resultat.setCommentaire(resultat.getCommentaire() == null ? commentaire : resultat.getCommentaire() + "\n" + commentaire);
+        }
+        finaliser(resultat, ActionJournal.CONFIRMATION, StatutResultat.A_CONFIRMER);
+        return versDto(resultat);
+    }
+
+    /**
+     * L'autorité de validation renvoie le résultat au pilote, avec son motif : la validation du pilote
+     * est défaite, un nouveau circuit s'ouvre chez lui. Il valide de nouveau, ou rejette vers l'auteur.
+     */
+    @Transactional
+    public ResultatDto renvoyerAuPilote(UUID id, DecisionSaisie decision) {
+        String motif = decision == null ? null : texteOuRien(decision.commentaire());
+        if (motif == null) {
+            throw refus("Le motif du renvoi est obligatoire.");
+        }
+        ResultatMesure resultat = aConfirmer(id);
+        Indicateur indicateur = indicateurs.deLaDirection(resultat.getIndicateurId());
+        PeriodeMesure periode = periodeOuRien(resultat.getPeriodeMesureId());
+        String titulaire = resultat.isDecisionQualite() ? null
+                : habilitations.titulaireDesDecisions(indicateur.getStructureId()).orElse(null);
+        WorkflowSummaryDto circuitOuvrable = appelerLeCircuit(() -> circuit.circuitAOuvrir(FAMILLE));
+        appelerLeCircuit(() -> circuit.ouvrir(id, FAMILLE, circuitOuvrable.getId(),
+                reference(resultat, indicateur, periode) + " · renvoyé par l'autorité", indicateur.getStructureId().toString(), titulaire));
+
+        String piloteQuiAvaitValide = resultat.getValideParId();
+        resultat.setStatut(StatutResultat.SOUMIS);
+        resultat.setMotifRejet(motif);
+        resultat.setValideParId(null);
+        resultat.setValideParNom(null);
+        resultat.setDateValidation(null);
+        resultat.setAutoValide(false);
+        resultat.setDateSoumission(LocalDateTime.now());
+        ResultatMesure renvoye = depot.save(resultat);
+        journal.action(objet(renvoye, indicateur), ActionJournal.RENVOI, "motif", null, motif);
+        if (piloteQuiAvaitValide != null) {
+            cloche.sonner(piloteQuiAvaitValide, "PILOTAGE_RESULTAT_RENVOYE:" + id + ":" + renvoye.getDateSoumission(),
+                    "PILOTAGE_RESULTAT_RENVOYE", "Résultat renvoyé : " + reference(resultat, indicateur, periode),
+                    "L'autorité de validation ne l'a pas confirmé : " + motif, indicateur.getStructureId(), id.toString(),
+                    "RESULTAT_MESURE");
+        }
+        return versDto(renvoye, indicateur, periode);
     }
 
     /**
@@ -232,9 +411,9 @@ public class ResultatService {
             return;
         }
         if ("APPROVED".equalsIgnoreCase(issue)) {
-            appliquerValidation(resultat, auteurId, auteurNom);
+            accepter(resultat, auteurId, auteurNom);
         } else if ("REJECTED".equalsIgnoreCase(issue)) {
-            appliquerRejet(resultat, commentaire != null && !commentaire.isBlank() ? commentaire.strip() : "Rejeté depuis le circuit");
+            refuser(resultat, commentaire != null && !commentaire.isBlank() ? commentaire.strip() : "Rejeté depuis le circuit");
         }
     }
 
@@ -276,7 +455,9 @@ public class ResultatService {
         exigerLecture(indicateurs.deLaDirection(resultat.getIndicateurId()));
         return new ResultatDetailDto(versDto(resultat),
                 pieces.de(id).stream().map(PieceDto::de).toList(),
-                historique.findAllByEntiteIdOrderByCreatedAtAsc(id).stream().map(JournalDto::de).toList());
+                historique.findAllByEntiteIdOrderByCreatedAtAsc(id).stream().map(JournalDto::de).toList(),
+                depot.findAllByPeriodeMesureIdOrderByNumeroVersionAsc(resultat.getPeriodeMesureId()).stream()
+                        .map(this::versDto).toList());
     }
 
     /** Les résultats du processus dans ces états : l'onglet « À valider » lit les SOUMIS. */
@@ -296,6 +477,7 @@ public class ResultatService {
         Map<UUID, PeriodeMesure> parId = periodes.findAllByIndicateurIdOrderByDateDebutAsc(indicateurId).stream()
                 .collect(Collectors.toMap(PeriodeMesure::getId, Function.identity()));
         return depot.findAllByIndicateurIdOrderByDateSaisieAsc(indicateurId).stream()
+                .filter(ResultatMesure::estCourant)
                 .filter(r -> parId.containsKey(r.getPeriodeMesureId()))
                 .sorted(Comparator.comparing(r -> parId.get(r.getPeriodeMesureId()).getDateDebut()))
                 .map(r -> versDto(r, indicateur, parId.get(r.getPeriodeMesureId())))
@@ -312,11 +494,31 @@ public class ResultatService {
         processus.exigerAcces(processusId);
         List<Indicateur> suivis = indicateursLus.findAllByDirectionIdAndStructureIdAndActifTrueOrderByCodeAsc(
                 DirectionCourante.exiger(), processusId);
-        if (!processus.estPiloteOuCopilote(processusId)) {
+        if (!processus.estPiloteOuCopilote(processusId) && !processus.porteeGlobale()) {
             String moi = SecurityUtils.getAuteurId();
             suivis = suivis.stream().filter(i -> Objects.equals(moi, i.getResponsableMesureId())).toList();
         }
         return periodesASaisir(suivis);
+    }
+
+    /** Les résultats qui attendent la confirmation de l'appelant, autorité de validation de leur indicateur. */
+    @Transactional(readOnly = true)
+    public List<ResultatDto> mesConfirmations() {
+        String moi = SecurityUtils.getCurrentUserId();
+        if (moi == null) {
+            return List.of();
+        }
+        Map<UUID, Indicateur> parId = indicateursLus.findAllByDirectionIdAndAutoriteValidationIdOrderByCodeAsc(
+                        DirectionCourante.exiger(), moi).stream()
+                .filter(Indicateur::isDoubleValidation)
+                .collect(Collectors.toMap(Indicateur::getId, Function.identity()));
+        if (parId.isEmpty()) {
+            return List.of();
+        }
+        return depot.findAllByIndicateurIdInAndStatutIn(parId.keySet(), List.of(StatutResultat.A_CONFIRMER)).stream()
+                .sorted(Comparator.comparing(ResultatMesure::getDateValidation, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(this::versDto)
+                .toList();
     }
 
     /** Les périodes à saisir de tous les indicateurs dont l'appelant est responsable de la mesure. */
@@ -328,31 +530,96 @@ public class ResultatService {
 
     // ------------------------------------------------------------------ règles
 
-    /** Saisir : pilote ou copilote du processus, ou responsable de la mesure de l'indicateur. */
+    /**
+     * Saisir : pilote ou copilote du processus, responsable de la mesure de l'indicateur, ou
+     * responsable qualité — qui soumet alors au pilote, n'étant pas propriétaire du processus.
+     */
     boolean peutSaisir(Indicateur indicateur) {
+        return peutDemanderRectification(indicateur) || processus.porteeGlobale();
+    }
+
+    /** Demander une rectification : le pilote, le copilote ou le responsable de la mesure. */
+    boolean peutDemanderRectification(Indicateur indicateur) {
         return processus.estPiloteOuCopilote(indicateur.getStructureId())
                 || Objects.equals(SecurityUtils.getAuteurId(), indicateur.getResponsableMesureId());
     }
 
     private void exigerSaisie(Indicateur indicateur) {
         if (!peutSaisir(indicateur)) {
-            throw new BusinessException("La saisie de cet indicateur est réservée au pilote, au copilote du processus"
-                    + " et au responsable de la mesure.", HttpStatus.FORBIDDEN);
+            throw new BusinessException("La saisie de cet indicateur est réservée au pilote, au copilote du processus,"
+                    + " au responsable de la mesure et au responsable qualité.", HttpStatus.FORBIDDEN);
         }
     }
 
-    /** Lire : qui peut ouvrir le processus, ou le responsable de la mesure. */
+    private void exigerDemandeur(Indicateur indicateur) {
+        if (!peutDemanderRectification(indicateur)) {
+            throw new BusinessException("La rectification d'un résultat se demande par le pilote, le copilote du processus"
+                    + " ou le responsable de la mesure.", HttpStatus.FORBIDDEN);
+        }
+    }
+
+    /** La preuve est exigée à toute validation, auto-validation comprise. */
+    private void exigerPreuve(Indicateur indicateur, UUID resultatId) {
+        if (indicateur.isPreuveObligatoire() && piecesLues.countByResultatMesureId(resultatId) == 0) {
+            throw refus("Une pièce justificative est obligatoire pour cet indicateur.");
+        }
+    }
+
+    /** Le résultat qui attend la confirmation de l'appelant, autorité de validation de son indicateur. */
+    private ResultatMesure aConfirmer(UUID id) {
+        ResultatMesure resultat = resultatOuRien(id);
+        Indicateur indicateur = indicateurs.deLaDirection(resultat.getIndicateurId());
+        if (!estAutorite(indicateur)) {
+            throw new BusinessException("La confirmation revient à l'autorité de validation choisie sur l'indicateur.",
+                    HttpStatus.FORBIDDEN);
+        }
+        if (resultat.getStatut() != StatutResultat.A_CONFIRMER) {
+            throw conflit("Seul un résultat validé par le pilote et en attente de confirmation se confirme ou se renvoie.");
+        }
+        if (Objects.equals(SecurityUtils.getCurrentUserId(), resultat.getValideParId())) {
+            throw new BusinessException("Vous avez validé ce résultat comme pilote : sa confirmation revient à une autre personne.",
+                    HttpStatus.FORBIDDEN);
+        }
+        return resultat;
+    }
+
+    /** Ce que le circuit et la cloche citent : « IND-GSI-01 · Oct. 2026 », et la version d'une rectification. */
+    private static String reference(ResultatMesure resultat, Indicateur indicateur, PeriodeMesure periode) {
+        return (indicateur == null ? "" : indicateur.getCode()) + (periode == null ? "" : " · " + periode.getLibelle())
+                + (resultat.estUneRectification() ? " · rectification v" + resultat.getNumeroVersion() : "");
+    }
+
+    /** La version courante d'une période, s'il y en a une. */
+    private Optional<ResultatMesure> courant(UUID periodeId) {
+        return depot.findAllByPeriodeMesureIdOrderByNumeroVersionAsc(periodeId).stream()
+                .filter(ResultatMesure::estCourant).findFirst();
+    }
+
+    private ResultatMesure versionRemplacee(ResultatMesure demande) {
+        return depot.findById(demande.getRectifieId())
+                .orElseThrow(() -> conflit("La version que cette demande rectifie est introuvable."));
+    }
+
+    /** L'appelant est-il l'autorité qui confirme les résultats de cet indicateur ? */
+    private static boolean estAutorite(Indicateur indicateur) {
+        String moi = SecurityUtils.getCurrentUserId();
+        return moi != null && indicateur.isDoubleValidation() && moi.equals(indicateur.getAutoriteValidationId());
+    }
+
+    /** Lire : qui peut ouvrir le processus, le responsable de la mesure, ou l'autorité de validation de l'indicateur. */
     private void exigerLecture(Indicateur indicateur) {
-        if (!Objects.equals(SecurityUtils.getAuteurId(), indicateur.getResponsableMesureId())) {
+        if (!Objects.equals(SecurityUtils.getAuteurId(), indicateur.getResponsableMesureId()) && !estAutorite(indicateur)) {
             processus.exigerAcces(indicateur.getStructureId());
         }
     }
 
     private static void exigerModifiable(ResultatMesure resultat) {
         if (!MODIFIABLES.contains(resultat.getStatut())) {
-            throw conflit(resultat.getStatut() == StatutResultat.SOUMIS
-                    ? "Le résultat est soumis au pilote : il ne se modifie plus avant sa décision."
-                    : "Le résultat est validé : il ne se modifie plus.");
+            throw conflit(switch (resultat.getStatut()) {
+                case SOUMIS -> "Le résultat est soumis : il ne se modifie plus avant la décision.";
+                case VALIDE, EN_RECTIFICATION -> "Le résultat est validé : il ne se modifie plus ; demandez sa rectification.";
+                default -> "Cette version du résultat n'est plus en cours : elle ne se modifie plus.";
+            });
         }
     }
 
@@ -362,12 +629,26 @@ public class ResultatService {
         exercices.ouvert(objectif.getExerciceId());
     }
 
-    /** Le résultat soumis d'un processus dont l'appelant est le pilote. */
+    /**
+     * Le résultat soumis sur lequel l'appelant décide : le pilote du processus ; pour la rectification
+     * que le pilote a demandée, le responsable qualité, qui se désigne alors titulaire du dossier.
+     */
     private ResultatMesure aDecider(UUID id) {
         ResultatMesure resultat = resultatOuRien(id);
-        processus.exigerPilote(resultat.getStructureId());
+        if (resultat.isDecisionQualite()) {
+            String moi = SecurityUtils.getCurrentUserId();
+            if (!processus.porteeGlobale() || Objects.equals(moi, resultat.getSaisiParId())) {
+                throw new BusinessException("Cette rectification a été demandée par le pilote : elle revient au responsable qualité.",
+                        HttpStatus.FORBIDDEN);
+            }
+        } else {
+            processus.exigerPilote(resultat.getStructureId());
+        }
         if (resultat.getStatut() != StatutResultat.SOUMIS) {
             throw conflit("Seul un résultat soumis se valide ou se rejette.");
+        }
+        if (resultat.isDecisionQualite()) {
+            titulaires.designer(id, SecurityUtils.getCurrentUserId());
         }
         return resultat;
     }
@@ -384,23 +665,80 @@ public class ResultatService {
         }
     }
 
-    private void appliquerValidation(ResultatMesure resultat, String auteurId, String auteurNom) {
-        resultat.setStatut(StatutResultat.VALIDE);
+    /**
+     * La décision favorable du pilote : une première saisie est validée, une demande de rectification
+     * remplace l'ancienne version ; à double validation, l'une et l'autre attendent d'abord l'autorité.
+     */
+    private void accepter(ResultatMesure resultat, String auteurId, String auteurNom) {
+        noterLaValidation(resultat, auteurId, auteurNom);
+        Indicateur indicateur = indicateursLus.findById(resultat.getIndicateurId()).orElse(null);
+        if (indicateur != null && indicateur.isDoubleValidation()) {
+            attendreLaConfirmation(resultat, indicateur, ActionJournal.VALIDATION, StatutResultat.SOUMIS);
+        } else {
+            finaliser(resultat, ActionJournal.VALIDATION, StatutResultat.SOUMIS);
+        }
+    }
+
+    private static void noterLaValidation(ResultatMesure resultat, String auteurId, String auteurNom) {
         resultat.setValideParId(auteurId);
         resultat.setValideParNom(auteurNom);
         resultat.setDateValidation(LocalDateTime.now());
+    }
+
+    /** Validé par le pilote, le résultat attend l'autorité de validation, qu'on prévient ; il ne compte pas encore. */
+    private void attendreLaConfirmation(ResultatMesure resultat, Indicateur indicateur, ActionJournal action, StatutResultat avant) {
+        resultat.setStatut(StatutResultat.A_CONFIRMER);
+        resultat.setMotifRejet(null);
+        ResultatMesure aConfirmer = depot.save(resultat);
+        journal.action(objet(aConfirmer, indicateur), action, "statut", avant, StatutResultat.A_CONFIRMER);
+        String autorite = indicateur.getAutoriteValidationId();
+        if (autorite == null) {
+            // L'indicateur porte toujours son autorité à double validation (contrainte de la base) : garde-fou.
+            log.warn("Résultat {} à confirmer : l'indicateur {} n'a pas d'autorité de validation.",
+                    resultat.getId(), indicateur.getCode());
+            return;
+        }
+        PeriodeMesure periode = periodes.findById(resultat.getPeriodeMesureId()).orElse(null);
+        cloche.sonner(autorite, "PILOTAGE_RESULTAT_A_CONFIRMER:" + resultat.getId() + ":"
+                        + resultat.getDateValidation(), "PILOTAGE_RESULTAT_A_CONFIRMER",
+                "Résultat à confirmer : " + reference(resultat, indicateur, periode),
+                "Validé par " + resultat.getValideParNom() + " ; il attend votre confirmation pour être pris en compte.",
+                resultat.getStructureId(), resultat.getId().toString(), "RESULTAT_MESURE");
+    }
+
+    /** Le résultat compte : une demande de rectification remplace l'ancienne version ; le calcul est relancé. */
+    private void finaliser(ResultatMesure resultat, ActionJournal action, StatutResultat avant) {
+        if (resultat.estUneRectification()) {
+            ResultatMesure remplacee = versionRemplacee(resultat);
+            remplacee.setStatut(StatutResultat.RECTIFIE);
+            // Écrite d'abord : la demande, validée, devient la version courante de la période.
+            depot.saveAndFlush(remplacee);
+            journal.action(objet(remplacee), ActionJournal.RECTIFICATION, "valeur", texte(remplacee.getValeur()),
+                    texte(resultat.getValeur()));
+        }
+        resultat.setStatut(StatutResultat.VALIDE);
         resultat.setMotifRejet(null);
         ResultatMesure valide = depot.save(resultat);
-        journal.action(objet(valide), ActionJournal.VALIDATION, "statut", StatutResultat.SOUMIS, StatutResultat.VALIDE);
-        // Seul un résultat validé compte : le tableau de bord du processus est recalculé (UC-14, étape 3).
+        journal.action(objet(valide), action, "statut", avant, StatutResultat.VALIDE);
+        // Seul un résultat validé compte : le tableau de bord du processus est recalculé, ses alertes
+        // réévaluées (UC-14, étape 3 ; UC-23).
         moteur.recalculerIndicateur(valide.getIndicateurId());
     }
 
-    private void appliquerRejet(ResultatMesure resultat, String motif) {
-        resultat.setStatut(StatutResultat.REJETE);
+    /** La décision défavorable : une première saisie revient à son auteur ; une demande refusée laisse l'ancienne valeur validée. */
+    private void refuser(ResultatMesure resultat, String motif) {
         resultat.setMotifRejet(motif);
-        ResultatMesure rejete = depot.save(resultat);
-        journal.action(objet(rejete), ActionJournal.REJET, "motif", null, motif);
+        if (resultat.estUneRectification()) {
+            resultat.setStatut(StatutResultat.RECTIFICATION_REFUSEE);
+            depot.save(resultat);
+            ResultatMesure remplacee = versionRemplacee(resultat);
+            remplacee.setStatut(StatutResultat.VALIDE);
+            depot.save(remplacee);
+        } else {
+            resultat.setStatut(StatutResultat.REJETE);
+            depot.save(resultat);
+        }
+        journal.action(objet(resultat), ActionJournal.REJET, "motif", null, motif);
     }
 
     private List<PeriodeASaisirDto> periodesASaisir(List<Indicateur> suivis) {
@@ -416,6 +754,7 @@ public class ResultatService {
                     .toList();
             Map<UUID, ResultatMesure> resultats = depot.findAllByPeriodeMesureIdIn(
                             echues.stream().map(PeriodeMesure::getId).toList()).stream()
+                    .filter(ResultatMesure::estCourant)
                     .collect(Collectors.toMap(ResultatMesure::getPeriodeMesureId, Function.identity()));
             String symbole = unites.findById(indicateur.getUniteMesureId()).map(UniteMesure::getSymbole).orElse(null);
             BigDecimal precedente = null;
@@ -429,7 +768,7 @@ public class ResultatService {
                             resultat == null ? null : resultat.getId(), resultat == null ? null : resultat.getStatut(),
                             resultat == null ? null : resultat.getMotifRejet()));
                 }
-                if (resultat != null && resultat.getStatut() == StatutResultat.VALIDE) {
+                if (resultat != null && StatutResultat.COMPTES.contains(resultat.getStatut())) {
                     precedente = resultat.getValeur();
                 }
             }
@@ -444,6 +783,27 @@ public class ResultatService {
                 .map(Exercice::getStatut)
                 .map(statut -> statut == StatutExercice.OUVERT)
                 .orElse(false));
+    }
+
+    /**
+     * Transmet la décision au circuit. Refusée alors que l'appelant est le pilote nommé, c'est que
+     * le dossier n'a pas suivi un changement de pilote (circuit injoignable à ce moment-là) : le
+     * titulaire est reporté, puis la décision transmise une seconde fois.
+     */
+    private Void decider(ResultatMesure resultat, Runnable decision) {
+        try {
+            decision.run();
+            return null;
+        } catch (FeignException.Forbidden refus) {
+            String moi = SecurityUtils.getCurrentUserId();
+            boolean piloteNomme = moi != null && habilitations.piloteNomme(resultat.getStructureId())
+                    .map(p -> moi.equals(p.getUtilisateurId())).orElse(false);
+            if (!piloteNomme || !titulaires.designer(resultat.getId(), moi)) {
+                throw refus;
+            }
+        }
+        decision.run();
+        return null;
     }
 
     /**
@@ -508,7 +868,9 @@ public class ResultatService {
                 r.getStatut(), r.getSaisiParId(), r.getSaisiParNom(), r.getDateSaisie(), r.getDateSoumission(),
                 r.getValideParId(), r.getValideParNom(), r.getDateValidation(), r.getMotifRejet(),
                 r.getValeur() == null ? null : apercu(i, r.getValeur()),
-                r.getId() == null ? 0 : piecesLues.countByResultatMesureId(r.getId()));
+                r.getId() == null ? 0 : piecesLues.countByResultatMesureId(r.getId()),
+                r.getNumeroVersion(), r.getRectifieId(), r.getMotifRectification(), r.isAutoValide(), r.isDecisionQualite(),
+                r.getConfirmeParNom(), r.getDateConfirmation());
     }
 
     private Journal.Objet objet(ResultatMesure r) {

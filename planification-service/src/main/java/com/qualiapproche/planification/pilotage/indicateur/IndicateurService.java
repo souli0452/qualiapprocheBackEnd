@@ -2,6 +2,7 @@ package com.qualiapproche.planification.pilotage.indicateur;
 
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.planification.pilotage.calcul.MoteurDeCalcul;
 import com.qualiapproche.planification.pilotage.exercice.Exercice;
 import com.qualiapproche.planification.pilotage.exercice.ExerciceService;
@@ -142,8 +143,8 @@ public class IndicateurService {
         if (saisie == null || saisie.motif() == null || saisie.motif().isBlank()) {
             throw refus("Le motif de l'arrêt du suivi est obligatoire.");
         }
-        if (resultats.existsByIndicateurIdAndStatut(indicateur.getId(), StatutResultat.SOUMIS)) {
-            throw new BusinessException("Un résultat de l'indicateur attend la décision du pilote : le suivi s'arrêtera"
+        if (resultats.existsByIndicateurIdAndStatutIn(indicateur.getId(), StatutResultat.EN_ATTENTE)) {
+            throw new BusinessException("Un résultat de l'indicateur attend une décision : le suivi s'arrêtera"
                     + " une fois ce résultat validé ou rejeté.", HttpStatus.CONFLICT);
         }
         LocalDate dateArret = saisie.dateArret() != null ? saisie.dateArret() : LocalDate.now();
@@ -238,6 +239,22 @@ public class IndicateurService {
         cible.setSeuilCritique(saisie.seuilCritique());
         cible.setDelaiSaisieJours(saisie.delaiSaisieJours());
         cible.setPreuveObligatoire(saisie.preuveObligatoire());
+        boolean doubleValidation = Boolean.TRUE.equals(saisie.doubleValidation());
+        String autorite = null;
+        if (doubleValidation) {
+            autorite = texteObligatoire(saisie.autoriteValidationId(),
+                    "La double validation demande la personne qui confirmera les résultats.");
+            if (autorite.equals(SecurityUtils.getCurrentUserId())) {
+                throw refus("Le pilote ne confirme pas ses propres validations : choisissez une autre personne.");
+            }
+        }
+        if (cible.getId() != null && cible.isDoubleValidation() && !doubleValidation
+                && resultats.existsByIndicateurIdAndStatutIn(cible.getId(), List.of(StatutResultat.A_CONFIRMER))) {
+            throw new BusinessException("Des résultats de l'indicateur " + cible.getCode() + " attendent leur confirmation :"
+                    + " qu'ils soient confirmés ou renvoyés avant de retirer la double validation.", HttpStatus.CONFLICT);
+        }
+        cible.setDoubleValidation(doubleValidation);
+        cible.setAutoriteValidationId(autorite);
         cible.setResponsableMesureId(responsable);
         cible.setDateActivation(activation);
     }
@@ -290,7 +307,8 @@ public class IndicateurService {
                 i.getSourceDonnees(), i.getObjectifId(), objectif, i.getStructureId(), i.getUniteMesureId(), symbole,
                 i.getSens(), i.getFrequence(), i.getPoids(), i.getOrigine(), i.getCible(), i.getSeuilCritique(),
                 i.getDelaiSaisieJours(), i.isPreuveObligatoire(), i.getResponsableMesureId(), i.isActif(),
-                i.getDateActivation(), i.getDateDesactivation(), i.getMotifDesactivation());
+                i.getDateActivation(), i.getDateDesactivation(), i.getMotifDesactivation(), i.isDoubleValidation(),
+                i.getAutoriteValidationId());
     }
 
     private static String texteObligatoire(String valeur, String message) {

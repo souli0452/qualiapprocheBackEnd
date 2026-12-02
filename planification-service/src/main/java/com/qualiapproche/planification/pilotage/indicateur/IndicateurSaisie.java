@@ -35,5 +35,11 @@ public record IndicateurSaisie(
         @Schema(description = "Responsable de la mesure : identifiant Keycloak.")
         String responsableMesureId,
         @Schema(description = "Mise en suivi, dans l'exercice ; vide, le début de l'exercice.")
-        LocalDate dateActivation) {
+        LocalDate dateActivation,
+        @Schema(description = "Double validation : après le pilote, une autorité de validation confirme les résultats. "
+                + "Vide : non.")
+        Boolean doubleValidation,
+        @Schema(description = "À double validation, la personne qui confirme les résultats (SG, DG…) : identifiant Keycloak. "
+                + "Obligatoire si double validation ; ignoré sinon. Ne peut pas être le pilote.")
+        String autoriteValidationId) {
 }

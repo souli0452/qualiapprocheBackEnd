@@ -18,6 +18,7 @@ import com.qualiapproche.planification.pilotage.resultat.StatutResultat;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -75,7 +76,7 @@ public class AlertesDesIndicateurs implements SourceDAlertes {
                 .collect(Collectors.toMap(EvaluationIndicateur::getIndicateurId, Function.identity(), (a, b) -> b));
         Map<UUID, List<PeriodeMesure>> periodesParIndicateur = periodes.findAllByIndicateurIdInOrderByDateDebutAsc(ids).stream()
                 .collect(Collectors.groupingBy(PeriodeMesure::getIndicateurId));
-        Set<UUID> validees = resultats.findAllByIndicateurIdInAndStatut(ids, StatutResultat.VALIDE).stream()
+        Set<UUID> validees = resultats.findAllByIndicateurIdInAndStatutIn(ids, StatutResultat.COMPTES).stream()
                 .map(ResultatMesure::getPeriodeMesureId).collect(Collectors.toSet());
 
         for (Indicateur indicateur : suivis) {
@@ -103,12 +104,15 @@ public class AlertesDesIndicateurs implements SourceDAlertes {
 
         if (c.active(AL_09)) {
             Map<UUID, Indicateur> parId = suivis.stream().collect(Collectors.toMap(Indicateur::getId, Function.identity()));
-            for (ResultatMesure r : resultats.findAllByIndicateurIdInAndStatut(ids, StatutResultat.SOUMIS)) {
-                long attente = r.getDateSoumission() == null ? 0
-                        : ChronoUnit.DAYS.between(r.getDateSoumission().toLocalDate(), c.aujourdhui());
+            for (ResultatMesure r : resultats.findAllByIndicateurIdInAndStatutIn(ids, StatutResultat.EN_ATTENTE)) {
+                // Double validation : l'attente de l'autorité court depuis la validation du pilote.
+                boolean aConfirmer = r.getStatut() == StatutResultat.A_CONFIRMER;
+                LocalDateTime depuis = aConfirmer ? r.getDateValidation() : r.getDateSoumission();
+                long attente = depuis == null ? 0 : ChronoUnit.DAYS.between(depuis.toLocalDate(), c.aujourdhui());
                 if (attente >= c.seuil(AL_09)) {
                     candidats.add(new Candidat(AL_09, ObjetCible.RESULTAT_MESURE, r.getId(),
-                            "Résultat de " + parId.get(r.getIndicateurId()).getCode() + " en attente de validation"
+                            "Résultat de " + parId.get(r.getIndicateurId()).getCode()
+                                    + (aConfirmer ? " en attente de confirmation" : " en attente de validation")
                                     + (attente > 0 ? " depuis " + jours(attente) : "") + "."));
                 }
             }

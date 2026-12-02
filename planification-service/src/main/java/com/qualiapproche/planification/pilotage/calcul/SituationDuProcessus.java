@@ -91,7 +91,7 @@ public class SituationDuProcessus {
                 : evaluations.findAllByIndicateurIdInOrderByDateDebutAsc(ids).stream()
                 .collect(Collectors.toMap(EvaluationIndicateur::getPeriodeMesureId, Function.identity(), (a, b) -> b));
         Set<UUID> validees = ids.isEmpty() ? Set.of()
-                : resultats.findAllByIndicateurIdInAndStatut(ids, StatutResultat.VALIDE).stream()
+                : resultats.findAllByIndicateurIdInAndStatutIn(ids, StatutResultat.COMPTES).stream()
                 .map(ResultatMesure::getPeriodeMesureId).collect(Collectors.toSet());
 
         int couverture = reglages.findByDirectionId(directionId)

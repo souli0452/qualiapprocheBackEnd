@@ -48,7 +48,7 @@ public class ResultatMesure extends AuditEntity {
     private String facteursContribution;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "statut", nullable = false, length = 10)
+    @Column(name = "statut", nullable = false, length = 25)
     private StatutResultat statut;
 
     @Column(name = "saisi_par_id", nullable = false)
@@ -75,6 +75,52 @@ public class ResultatMesure extends AuditEntity {
     /** Le motif du dernier rejet. */
     @Column(name = "motif_rejet", columnDefinition = "text")
     private String motifRejet;
+
+    /** La version de la période : 1 à la première saisie, une de plus par demande de rectification. */
+    @Column(name = "numero_version", nullable = false)
+    private int numeroVersion;
+
+    /** Pour une demande de rectification : la version qu'elle remplace. */
+    @Column(name = "rectifie_id")
+    private UUID rectifieId;
+
+    @Column(name = "motif_rectification", columnDefinition = "text")
+    private String motifRectification;
+
+    /** Validé par le pilote qui l'avait saisi lui-même. */
+    @Column(name = "auto_valide", nullable = false)
+    private boolean autoValide;
+
+    /** Demande de rectification du pilote lui-même : c'est le responsable qualité qui décide. */
+    @Column(name = "decision_qualite", nullable = false)
+    private boolean decisionQualite;
+
+    /** Double validation : l'autorité qui a confirmé la validation du pilote. */
+    @Column(name = "confirme_par_id")
+    private String confirmeParId;
+
+    @Column(name = "confirme_par_nom")
+    private String confirmeParNom;
+
+    @Column(name = "date_confirmation")
+    private LocalDateTime dateConfirmation;
+
+    /** Une demande de rectification, en cours ou décidée. */
+    public boolean estUneRectification() {
+        return rectifieId != null;
+    }
+
+    /**
+     * La version courante de sa période : celle qui compte, ou celle qu'on saisit encore. Une
+     * demande de rectification en cours ne l'est pas — l'ancienne valeur compte jusqu'à la décision.
+     */
+    public boolean estCourant() {
+        return switch (statut) {
+            case VALIDE, EN_RECTIFICATION -> true;
+            case BROUILLON, SOUMIS, A_CONFIRMER, REJETE -> rectifieId == null;
+            case RECTIFIE, RECTIFICATION_REFUSEE -> false;
+        };
+    }
 
     /** Une décision prise à l'écran et son rappel par le courtier ne s'écrasent pas l'un l'autre. */
     @Version

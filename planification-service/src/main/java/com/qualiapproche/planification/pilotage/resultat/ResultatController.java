@@ -66,6 +66,14 @@ public class ResultatController {
         return ResponseEntity.ok(ApiResponse.success(service.mesSaisies()));
     }
 
+    @Operation(summary = "Mes confirmations", description = "Les résultats validés par le pilote qui attendent ma confirmation, "
+            + "comme autorité de validation de leur indicateur.")
+    @PreAuthorize("@perm.canRead(this)")
+    @GetMapping("/mes-confirmations")
+    public ResponseEntity<ApiResponse<List<ResultatDto>>> mesConfirmations() {
+        return ResponseEntity.ok(ApiResponse.success(service.mesConfirmations()));
+    }
+
     @Operation(summary = "Résultats du processus", description = "Filtrés par statut : SOUMIS pour l'onglet « À valider ».")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/processus/{processusId}/resultats")
@@ -112,12 +120,50 @@ public class ResultatController {
         return ResponseEntity.ok(service.soumettre(id));
     }
 
+    @Operation(summary = "Enregistrer et valider",
+            description = "Le pilote saisit et valide d'un geste, sans circuit ; le résultat porte la trace « auto-validé ». "
+                    + "La preuve reste obligatoire : à joindre au brouillon avant ce geste.")
+    @PreAuthorize("@perm.canUpdate(this) and @perm.canValidate(this)")
+    @PostMapping("/periodes/{periodeId}/resultat/valider")
+    public ResponseEntity<ResultatDto> enregistrerEtValider(@PathVariable("periodeId") UUID periodeId,
+                                                            @RequestBody ResultatSaisie saisie) {
+        return ResponseEntity.ok(service.enregistrerEtValider(periodeId, saisie));
+    }
+
+    @Operation(summary = "Demander la rectification d'un résultat validé",
+            description = "Crée, ou reprend, la nouvelle version en brouillon : y joindre la nouvelle preuve, puis la soumettre. "
+                    + "L'ancienne valeur compte jusqu'à la décision ; demandée par le pilote, la décision revient au responsable qualité.")
+    @PreAuthorize("@perm.canUpdate(this)")
+    @PostMapping("/resultats/{id}/rectification")
+    public ResponseEntity<ResultatDto> demanderRectification(@PathVariable("id") UUID id,
+                                                             @RequestBody RectificationSaisie saisie) {
+        return ResponseEntity.ok(service.demanderRectification(id, saisie));
+    }
+
     @Operation(summary = "Valider le résultat", description = "Réservé au pilote du processus.")
     @PreAuthorize("@perm.canValidate(this)")
     @PostMapping("/resultats/{id}/valider")
     public ResponseEntity<ResultatDto> valider(@PathVariable("id") UUID id,
                                                @RequestBody(required = false) DecisionSaisie decision) {
         return ResponseEntity.ok(service.valider(id, decision));
+    }
+
+    @Operation(summary = "Confirmer le résultat",
+            description = "Double validation : l'autorité de validation du processus confirme la validation du pilote ; le résultat compte.")
+    @PreAuthorize("@perm.canValidate(this)")
+    @PostMapping("/resultats/{id}/confirmer")
+    public ResponseEntity<ResultatDto> confirmer(@PathVariable("id") UUID id,
+                                                 @RequestBody(required = false) DecisionSaisie decision) {
+        return ResponseEntity.ok(service.confirmer(id, decision));
+    }
+
+    @Operation(summary = "Renvoyer le résultat au pilote",
+            description = "Double validation : l'autorité ne confirme pas ; le motif est obligatoire. Le résultat revient au pilote,"
+                    + " dans un nouveau circuit.")
+    @PreAuthorize("@perm.canValidate(this)")
+    @PostMapping("/resultats/{id}/renvoyer")
+    public ResponseEntity<ResultatDto> renvoyerAuPilote(@PathVariable("id") UUID id, @RequestBody DecisionSaisie decision) {
+        return ResponseEntity.ok(service.renvoyerAuPilote(id, decision));
     }
 
     @Operation(summary = "Rejeter le résultat", description = "Réservé au pilote du processus ; le motif est obligatoire.")

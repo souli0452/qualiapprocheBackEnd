@@ -96,6 +96,11 @@ public class ProcessusService {
         return habilitations.monRoleSur(processusId).isPresent();
     }
 
+    /** L'appelant voit-il tous les processus de sa direction : le responsable qualité, l'administration ? */
+    public boolean porteeGlobale() {
+        return perm.detient(PermissionsPortee.TOUTES_STRUCTURES);
+    }
+
     /** L'identification du processus (bandeau Z1), à titre de quoi l'appelant l'ouvre. */
     public ProcessusPiloteDto identite(UUID processusId) {
         exigerAcces(processusId);

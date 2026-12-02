@@ -19,17 +19,22 @@ import com.qualiapproche.planification.pilotage.indicateur.SensPerformance;
 import com.qualiapproche.planification.pilotage.journal.ActionJournal;
 import com.qualiapproche.planification.pilotage.journal.Journal;
 import com.qualiapproche.planification.pilotage.journal.JournalPilotageRepository;
+import com.qualiapproche.planification.pilotage.notification.Cloche;
 import com.qualiapproche.planification.pilotage.objectif.Objectif;
 import com.qualiapproche.planification.pilotage.objectif.ObjectifRepository;
 import com.qualiapproche.planification.pilotage.parametrage.CodesPilotage;
 import com.qualiapproche.planification.pilotage.parametrage.UniteMesure;
 import com.qualiapproche.planification.pilotage.parametrage.UniteMesureRepository;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
+import com.qualiapproche.planification.pilotage.processus.RoleSurLeProcessus;
+import com.qualiapproche.planification.pilotage.habilitation.HabilitationProcessus;
+import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
 import feign.FeignException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
@@ -39,12 +44,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -74,8 +82,12 @@ class ResultatServiceTest {
     private final Journal journal = mock(Journal.class);
     private final JournalPilotageRepository historique = mock(JournalPilotageRepository.class);
     private final MoteurDeCalcul moteur = mock(MoteurDeCalcul.class);
+    private final Habilitations habilitations = mock(Habilitations.class);
+    private final TitulaireDesResultats titulaires = mock(TitulaireDesResultats.class);
+    private final Cloche cloche = mock(Cloche.class);
     private final ResultatService service = new ResultatService(depot, periodes, indicateursLus, indicateurs, objectifs,
-            exercicesLus, exercices, unites, piecesLues, pieces, circuit, processus, journal, historique, moteur);
+            exercicesLus, exercices, unites, piecesLues, pieces, circuit, processus, journal, historique, moteur,
+            habilitations, titulaires, cloche);
 
     private Indicateur indicateur;
     private PeriodeMesure periodeEchue;
@@ -109,7 +121,7 @@ class ResultatServiceTest {
         when(exercices.ouvert(exercice.getId())).thenReturn(exercice);
         when(unites.findById(pourcent.getId())).thenReturn(Optional.of(pourcent));
         when(processus.estPiloteOuCopilote(PROCESSUS)).thenReturn(true);
-        when(depot.findByPeriodeMesureId(any())).thenReturn(Optional.empty());
+        when(depot.findAllByPeriodeMesureIdOrderByNumeroVersionAsc(any())).thenReturn(List.of());
         when(depot.save(any(ResultatMesure.class))).thenAnswer(i -> {
             ResultatMesure r = i.getArgument(0);
             if (r.getId() == null) {
@@ -136,11 +148,11 @@ class ResultatServiceTest {
 
     private ResultatMesure resultat(StatutResultat statut, String valeur) {
         ResultatMesure r = ResultatMesure.builder().periodeMesureId(periodeEchue.getId()).indicateurId(indicateur.getId())
-                .structureId(PROCESSUS).valeur(new BigDecimal(valeur)).statut(statut).saisiParId("utilisateur").build();
+                .structureId(PROCESSUS).valeur(new BigDecimal(valeur)).statut(statut).saisiParId("utilisateur").numeroVersion(1).build();
         r.setId(UUID.randomUUID());
         r.setDirectionId(DIRECTION);
         when(depot.findById(r.getId())).thenReturn(Optional.of(r));
-        when(depot.findByPeriodeMesureId(periodeEchue.getId())).thenReturn(Optional.of(r));
+        when(depot.findAllByPeriodeMesureIdOrderByNumeroVersionAsc(periodeEchue.getId())).thenReturn(List.of(r));
         return r;
     }
 
@@ -225,7 +237,7 @@ class ResultatServiceTest {
         ResultatMesure brouillon = resultat(StatutResultat.BROUILLON, "96");
 
         assertThatThrownBy(() -> service.soumettre(brouillon.getId())).hasMessageContaining("pièce justificative");
-        verify(circuit, never()).ouvrir(any(), anyString(), any(), anyString(), anyString());
+        verify(circuit, never()).ouvrir(any(), anyString(), any(), anyString(), anyString(), any());
     }
 
     @Test
@@ -235,13 +247,55 @@ class ResultatServiceTest {
         WorkflowSummaryDto resume = new WorkflowSummaryDto();
         resume.setId(UUID.randomUUID());
         when(circuit.circuitAOuvrir("RESULTAT_MESURE")).thenReturn(resume);
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.of("pilote-nomme"));
 
         ResultatDto soumis = service.soumettre(brouillon.getId());
 
         assertThat(soumis.statut()).isEqualTo(StatutResultat.SOUMIS);
         verify(circuit).ouvrir(brouillon.getId(), "RESULTAT_MESURE", resume.getId(), "IND-GSI-01 · Mois passé",
-                PROCESSUS.toString());
+                PROCESSUS.toString(), "pilote-nomme");
         verify(journal).action(any(), eq(ActionJournal.SOUMISSION), eq("valeur"), any(), eq("96"));
+    }
+
+    @Test
+    @DisplayName("Un agent responsable de la mesure soumet : le dossier va à son pilote, et non à lui")
+    void l_agent_soumet_pour_son_pilote() {
+        when(processus.estPiloteOuCopilote(PROCESSUS)).thenReturn(false);
+        indicateur.setResponsableMesureId("utilisateur");
+        ResultatMesure brouillon = resultat(StatutResultat.BROUILLON, "96");
+        WorkflowSummaryDto resume = new WorkflowSummaryDto();
+        resume.setId(UUID.randomUUID());
+        when(circuit.circuitAOuvrir("RESULTAT_MESURE")).thenReturn(resume);
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.of("pilote-nomme"));
+
+        assertThat(service.soumettre(brouillon.getId()).statut()).isEqualTo(StatutResultat.SOUMIS);
+        verify(circuit).ouvrir(eq(brouillon.getId()), any(), any(), any(), eq(PROCESSUS.toString()), eq("pilote-nomme"));
+    }
+
+    @Test
+    @DisplayName("En transition, un processus sans équipe ouvre son circuit sans titulaire")
+    void soumettre_en_transition() {
+        ResultatMesure brouillon = resultat(StatutResultat.BROUILLON, "96");
+        WorkflowSummaryDto resume = new WorkflowSummaryDto();
+        resume.setId(UUID.randomUUID());
+        when(circuit.circuitAOuvrir("RESULTAT_MESURE")).thenReturn(resume);
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.empty());
+
+        service.soumettre(brouillon.getId());
+
+        verify(circuit).ouvrir(eq(brouillon.getId()), any(), any(), any(), any(), eq(null));
+    }
+
+    @Test
+    @DisplayName("Sans pilote nommé hors transition, rien n'est soumis : personne ne pourrait décider")
+    void soumettre_sans_pilote() {
+        ResultatMesure brouillon = resultat(StatutResultat.BROUILLON, "96");
+        when(habilitations.titulaireDesDecisions(PROCESSUS))
+                .thenThrow(new BusinessException("pas de pilote nommé", HttpStatus.CONFLICT));
+
+        assertThatThrownBy(() -> service.soumettre(brouillon.getId())).hasMessageContaining("pilote nommé");
+        verify(circuit, never()).ouvrir(any(), any(), any(), any(), any(), any());
+        assertThat(brouillon.getStatut()).isEqualTo(StatutResultat.BROUILLON);
     }
 
     @Test
@@ -269,6 +323,352 @@ class ResultatServiceTest {
         assertThat(soumis.getValideParId()).isEqualTo("utilisateur");
         verify(journal).action(any(), eq(ActionJournal.VALIDATION), eq("statut"), any(), any());
         verify(moteur).recalculerIndicateur(indicateur.getId());
+    }
+
+    @Test
+    @DisplayName("Dossier en retard d'un changement de pilote : le titulaire est reporté, puis la décision passe")
+    void valider_apres_un_report_manque() {
+        ResultatMesure soumis = resultat(StatutResultat.SOUMIS, "96");
+        HabilitationProcessus moi = HabilitationProcessus.builder().utilisateurId("utilisateur").build();
+        when(habilitations.piloteNomme(PROCESSUS)).thenReturn(Optional.of(moi));
+        when(titulaires.designer(soumis.getId(), "utilisateur")).thenReturn(true);
+        doThrow(mock(FeignException.Forbidden.class)).doNothing().when(circuit).valider(eq(soumis.getId()), any());
+
+        ResultatDto valide = service.valider(soumis.getId(), null);
+
+        verify(titulaires).designer(soumis.getId(), "utilisateur");
+        verify(circuit, times(2)).valider(eq(soumis.getId()), any());
+        assertThat(valide.statut()).isEqualTo(StatutResultat.VALIDE);
+    }
+
+    @Test
+    @DisplayName("Refus du circuit pour qui n'est pas le pilote nommé : rien n'est reporté, le refus est dit")
+    void refus_du_circuit_sans_report() {
+        ResultatMesure soumis = resultat(StatutResultat.SOUMIS, "96");
+        when(habilitations.piloteNomme(PROCESSUS)).thenReturn(Optional.empty());
+        doThrow(mock(FeignException.Forbidden.class)).when(circuit).valider(eq(soumis.getId()), any());
+
+        assertThatThrownBy(() -> service.valider(soumis.getId(), null))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+        verify(titulaires, never()).designer(any(), any());
+        assertThat(soumis.getStatut()).isEqualTo(StatutResultat.SOUMIS);
+    }
+
+    private WorkflowSummaryDto circuitOuvrable() {
+        WorkflowSummaryDto resume = new WorkflowSummaryDto();
+        resume.setId(UUID.randomUUID());
+        when(circuit.circuitAOuvrir("RESULTAT_MESURE")).thenReturn(resume);
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.of("utilisateur"));
+        return resume;
+    }
+
+    // ------------------------------------------------------------------ auto-validation (note, question 2)
+
+    @Test
+    @DisplayName("Le pilote enregistre et valide d'un geste : VALIDE sans circuit, trace « auto-validé », calcul relancé")
+    void enregistrer_et_valider() {
+        ResultatDto valide = service.enregistrerEtValider(periodeEchue.getId(), new ResultatSaisie(new BigDecimal("97"), null, null));
+
+        assertThat(valide.statut()).isEqualTo(StatutResultat.VALIDE);
+        assertThat(valide.autoValide()).isTrue();
+        assertThat(valide.valideParId()).isEqualTo("utilisateur");
+        verify(processus).exigerPilote(PROCESSUS);
+        verify(journal).action(any(), eq(ActionJournal.AUTO_VALIDATION), eq("statut"), any(), eq(StatutResultat.VALIDE));
+        verify(moteur).recalculerIndicateur(indicateur.getId());
+        verify(circuit, never()).ouvrir(any(), any(), any(), any(), any(), any());
+        verify(circuit, never()).valider(any(), any());
+    }
+
+    @Test
+    @DisplayName("Auto-validation : la preuve reste obligatoire")
+    void enregistrer_et_valider_sans_preuve() {
+        indicateur.setPreuveObligatoire(true);
+
+        assertThatThrownBy(() -> service.enregistrerEtValider(periodeEchue.getId(), new ResultatSaisie(BigDecimal.TEN, null, null)))
+                .hasMessageContaining("pièce justificative");
+        verify(moteur, never()).recalculerIndicateur(any());
+    }
+
+    @Test
+    @DisplayName("Enregistrer et valider est réservé au pilote : le copilote soumet")
+    void enregistrer_et_valider_reserve_au_pilote() {
+        doThrow(new BusinessException("réservé", HttpStatus.FORBIDDEN)).when(processus).exigerPilote(PROCESSUS);
+
+        assertThatThrownBy(() -> service.enregistrerEtValider(periodeEchue.getId(), new ResultatSaisie(BigDecimal.TEN, null, null)))
+                .isInstanceOf(BusinessException.class);
+        verify(depot, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Le responsable qualité saisit sans être pilote ; il soumet, le pilote décide")
+    void le_responsable_qualite_saisit() {
+        when(processus.estPiloteOuCopilote(PROCESSUS)).thenReturn(false);
+        when(processus.porteeGlobale()).thenReturn(true);
+
+        assertThat(service.saisir(periodeEchue.getId(), new ResultatSaisie(BigDecimal.TEN, null, null)).statut())
+                .isEqualTo(StatutResultat.BROUILLON);
+    }
+
+    // ------------------------------------------------------------------ rectification (note, question 1)
+
+    private ResultatMesure demande(ResultatMesure remplacee, StatutResultat statut) {
+        ResultatMesure d = ResultatMesure.builder().periodeMesureId(remplacee.getPeriodeMesureId())
+                .indicateurId(remplacee.getIndicateurId()).structureId(PROCESSUS).valeur(new BigDecimal("93")).statut(statut)
+                .saisiParId("demandeur").rectifieId(remplacee.getId()).motifRectification("Erreur de report").numeroVersion(2).build();
+        d.setId(UUID.randomUUID());
+        d.setDirectionId(DIRECTION);
+        when(depot.findById(d.getId())).thenReturn(Optional.of(d));
+        return d;
+    }
+
+    @Test
+    @DisplayName("Demander une rectification : une version 2 en brouillon ; la valeur validée n'est pas touchée et compte encore")
+    void demander_une_rectification() {
+        ResultatMesure v1 = resultat(StatutResultat.VALIDE, "96");
+
+        ResultatDto demande = service.demanderRectification(v1.getId(), new RectificationSaisie(new BigDecimal("93"), "Erreur de report", null, null));
+
+        assertThat(demande.statut()).isEqualTo(StatutResultat.BROUILLON);
+        assertThat(demande.numeroVersion()).isEqualTo(2);
+        assertThat(demande.rectifieId()).isEqualTo(v1.getId());
+        assertThat(demande.motifRectification()).isEqualTo("Erreur de report");
+        assertThat(v1.getStatut()).isEqualTo(StatutResultat.VALIDE);
+        assertThat(v1.getValeur()).isEqualByComparingTo("96");
+        verify(moteur, never()).recalculerIndicateur(any());
+    }
+
+    @Test
+    @DisplayName("La rectification exige son motif, et ne porte que sur un résultat validé")
+    void rectification_refusee() {
+        ResultatMesure v1 = resultat(StatutResultat.VALIDE, "96");
+        assertThatThrownBy(() -> service.demanderRectification(v1.getId(), new RectificationSaisie(BigDecimal.ONE, " ", null, null)))
+                .hasMessageContaining("motif");
+
+        ResultatMesure soumis = resultat(StatutResultat.SOUMIS, "96");
+        assertThatThrownBy(() -> service.demanderRectification(soumis.getId(), new RectificationSaisie(BigDecimal.ONE, "x", null, null)))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    @DisplayName("Une valeur validée ne se ressaisit pas : on demande sa rectification")
+    void valide_ne_se_ressaisit_pas() {
+        resultat(StatutResultat.VALIDE, "96");
+
+        assertThatThrownBy(() -> service.saisir(periodeEchue.getId(), new ResultatSaisie(BigDecimal.TEN, null, null)))
+                .hasMessageContaining("rectification");
+    }
+
+    @Test
+    @DisplayName("Soumise par le copilote, la demande va au pilote ; l'ancienne version passe EN_RECTIFICATION")
+    void soumettre_une_rectification() {
+        ResultatMesure v1 = resultat(StatutResultat.VALIDE, "96");
+        ResultatMesure v2 = demande(v1, StatutResultat.BROUILLON);
+        circuitOuvrable();
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.of("pilote-nomme"));
+
+        ResultatDto soumise = service.soumettre(v2.getId());
+
+        assertThat(soumise.statut()).isEqualTo(StatutResultat.SOUMIS);
+        assertThat(soumise.decisionQualite()).isFalse();
+        assertThat(v1.getStatut()).isEqualTo(StatutResultat.EN_RECTIFICATION);
+        verify(circuit).ouvrir(eq(v2.getId()), any(), any(), eq("IND-GSI-01 · Mois passé · rectification v2"), any(), eq("pilote-nomme"));
+    }
+
+    @Test
+    @DisplayName("Soumise par le pilote, la demande revient au responsable qualité : pas de titulaire à l'ouverture")
+    void le_pilote_demande() {
+        ResultatMesure v1 = resultat(StatutResultat.VALIDE, "96");
+        ResultatMesure v2 = demande(v1, StatutResultat.BROUILLON);
+        circuitOuvrable();
+        when(habilitations.monRoleSur(PROCESSUS)).thenReturn(Optional.of(RoleSurLeProcessus.PILOTE));
+
+        assertThat(service.soumettre(v2.getId()).decisionQualite()).isTrue();
+        verify(circuit).ouvrir(eq(v2.getId()), any(), any(), any(), any(), eq(null));
+    }
+
+    @Test
+    @DisplayName("Acceptée : la demande devient la version validée, l'ancienne passe à RECTIFIE, le calcul est relancé")
+    void accepter_une_rectification() {
+        ResultatMesure v1 = resultat(StatutResultat.EN_RECTIFICATION, "96");
+        ResultatMesure v2 = demande(v1, StatutResultat.SOUMIS);
+
+        ResultatDto validee = service.valider(v2.getId(), null);
+
+        assertThat(validee.statut()).isEqualTo(StatutResultat.VALIDE);
+        assertThat(v1.getStatut()).isEqualTo(StatutResultat.RECTIFIE);
+        InOrder ordre = inOrder(depot);
+        ordre.verify(depot).saveAndFlush(v1);
+        ordre.verify(depot).save(v2);
+        verify(journal).action(any(), eq(ActionJournal.RECTIFICATION), eq("valeur"), eq("96"), eq("93"));
+        verify(moteur).recalculerIndicateur(indicateur.getId());
+    }
+
+    @Test
+    @DisplayName("Refusée : l'ancienne version redevient VALIDE, la demande reste au dossier avec son motif")
+    void refuser_une_rectification() {
+        ResultatMesure v1 = resultat(StatutResultat.EN_RECTIFICATION, "96");
+        ResultatMesure v2 = demande(v1, StatutResultat.SOUMIS);
+
+        service.rejeter(v2.getId(), new DecisionSaisie("Valeur d'origine confirmée par la GMAO"));
+
+        assertThat(v1.getStatut()).isEqualTo(StatutResultat.VALIDE);
+        assertThat(v2.getStatut()).isEqualTo(StatutResultat.RECTIFICATION_REFUSEE);
+        assertThat(v2.getMotifRejet()).isEqualTo("Valeur d'origine confirmée par la GMAO");
+        verify(moteur, never()).recalculerIndicateur(any());
+    }
+
+    @Test
+    @DisplayName("Demandée par le pilote : le pilote n'en décide pas, le responsable qualité si, et se désigne titulaire")
+    void decision_qualite() {
+        ResultatMesure v1 = resultat(StatutResultat.EN_RECTIFICATION, "96");
+        ResultatMesure v2 = demande(v1, StatutResultat.SOUMIS);
+        v2.setDecisionQualite(true);
+
+        assertThatThrownBy(() -> service.valider(v2.getId(), null))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+        verify(circuit, never()).valider(any(), any());
+
+        when(processus.porteeGlobale()).thenReturn(true);
+        assertThat(service.valider(v2.getId(), null).statut()).isEqualTo(StatutResultat.VALIDE);
+        verify(titulaires).designer(v2.getId(), "utilisateur");
+        verify(processus, never()).exigerPilote(any());
+    }
+
+    @Test
+    @DisplayName("Le responsable qualité ne décide pas d'une rectification qu'il aurait lui-même demandée")
+    void pas_juge_et_partie() {
+        ResultatMesure v1 = resultat(StatutResultat.EN_RECTIFICATION, "96");
+        ResultatMesure v2 = demande(v1, StatutResultat.SOUMIS);
+        v2.setDecisionQualite(true);
+        v2.setSaisiParId("utilisateur");
+        when(processus.porteeGlobale()).thenReturn(true);
+
+        assertThatThrownBy(() -> service.valider(v2.getId(), null)).isInstanceOf(BusinessException.class);
+    }
+
+    // ------------------------------------------------------------------ double validation
+
+    private void doubleValidation() {
+        indicateur.setDoubleValidation(true);
+        indicateur.setAutoriteValidationId("dg");
+    }
+
+    /** L'appelant (« utilisateur ») est l'autorité choisie sur l'indicateur. */
+    private void jeSuisLAutorite() {
+        indicateur.setDoubleValidation(true);
+        indicateur.setAutoriteValidationId("utilisateur");
+    }
+
+    @Test
+    @DisplayName("Double validation : validé par le pilote, le résultat attend l'autorité, qu'on prévient ; il ne compte pas encore")
+    void double_validation_le_pilote_valide() {
+        doubleValidation();
+        ResultatMesure soumis = resultat(StatutResultat.SOUMIS, "96");
+
+        ResultatDto apres = service.valider(soumis.getId(), null);
+
+        assertThat(apres.statut()).isEqualTo(StatutResultat.A_CONFIRMER);
+        assertThat(apres.valideParId()).isEqualTo("utilisateur");
+        verify(moteur, never()).recalculerIndicateur(any());
+        verify(cloche).sonner(eq("dg"), anyString(), eq("PILOTAGE_RESULTAT_A_CONFIRMER"), anyString(), anyString(), eq(PROCESSUS),
+                eq(soumis.getId().toString()), eq("RESULTAT_MESURE"));
+    }
+
+    @Test
+    @DisplayName("L'autorité confirme : le résultat compte, avec le nom de qui a confirmé")
+    void confirmer() {
+        jeSuisLAutorite();
+        ResultatMesure aConfirmer = resultat(StatutResultat.A_CONFIRMER, "96");
+        aConfirmer.setValideParId("pilote");
+
+        ResultatDto confirme = service.confirmer(aConfirmer.getId(), null);
+
+        assertThat(confirme.statut()).isEqualTo(StatutResultat.VALIDE);
+        assertThat(confirme.valideParId()).isEqualTo("pilote");
+        assertThat(aConfirmer.getConfirmeParId()).isEqualTo("utilisateur");
+        verify(journal).action(any(), eq(ActionJournal.CONFIRMATION), eq("statut"), eq(StatutResultat.A_CONFIRMER), eq(StatutResultat.VALIDE));
+        verify(moteur).recalculerIndicateur(indicateur.getId());
+    }
+
+    @Test
+    @DisplayName("Seule l'autorité choisie sur l'indicateur confirme ; et pas le pilote qui a validé")
+    void confirmer_reserve_a_l_autorite() {
+        doubleValidation();
+        ResultatMesure aConfirmer = resultat(StatutResultat.A_CONFIRMER, "96");
+        aConfirmer.setValideParId("utilisateur");
+
+        assertThatThrownBy(() -> service.confirmer(aConfirmer.getId(), null))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+        jeSuisLAutorite();
+        assertThatThrownBy(() -> service.confirmer(aConfirmer.getId(), null)).hasMessageContaining("comme pilote");
+        verify(moteur, never()).recalculerIndicateur(any());
+    }
+
+    @Test
+    @DisplayName("L'autorité retrouve les résultats qui attendent sa confirmation, et peut les lire sans être du processus")
+    void mes_confirmations() {
+        jeSuisLAutorite();
+        ResultatMesure aConfirmer = resultat(StatutResultat.A_CONFIRMER, "96");
+        when(indicateursLus.findAllByDirectionIdAndAutoriteValidationIdOrderByCodeAsc(DIRECTION, "utilisateur"))
+                .thenReturn(List.of(indicateur));
+        when(depot.findAllByIndicateurIdInAndStatutIn(any(), any())).thenReturn(List.of(aConfirmer));
+        doThrow(new BusinessException("réservé", HttpStatus.FORBIDDEN)).when(processus).exigerAcces(PROCESSUS);
+
+        assertThat(service.mesConfirmations()).extracting(ResultatDto::id).containsExactly(aConfirmer.getId());
+        assertThatCode(() -> service.lire(aConfirmer.getId())).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("L'autorité renvoie au pilote : motif exigé, validation défaite, nouveau circuit chez le pilote, pilote prévenu")
+    void renvoyer_au_pilote() {
+        jeSuisLAutorite();
+        ResultatMesure aConfirmer = resultat(StatutResultat.A_CONFIRMER, "96");
+        aConfirmer.setValideParId("pilote");
+        circuitOuvrable();
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.of("pilote"));
+
+        assertThatThrownBy(() -> service.renvoyerAuPilote(aConfirmer.getId(), new DecisionSaisie(" "))).hasMessageContaining("motif");
+
+        ResultatDto renvoye = service.renvoyerAuPilote(aConfirmer.getId(), new DecisionSaisie("Valeur à justifier"));
+
+        assertThat(renvoye.statut()).isEqualTo(StatutResultat.SOUMIS);
+        assertThat(renvoye.motifRejet()).isEqualTo("Valeur à justifier");
+        assertThat(renvoye.valideParId()).isNull();
+        verify(circuit).ouvrir(eq(aConfirmer.getId()), any(), any(), anyString(), any(), eq("pilote"));
+        verify(journal).action(any(), eq(ActionJournal.RENVOI), eq("motif"), any(), eq("Valeur à justifier"));
+        verify(cloche).sonner(eq("pilote"), anyString(), eq("PILOTAGE_RESULTAT_RENVOYE"), anyString(), anyString(), any(), any(), any());
+        verify(moteur, never()).recalculerIndicateur(any());
+    }
+
+    @Test
+    @DisplayName("Double validation : « Enregistrer et valider » du pilote vaut sa validation, puis l'autorité confirme")
+    void double_validation_auto_validation() {
+        doubleValidation();
+
+        ResultatDto apres = service.enregistrerEtValider(periodeEchue.getId(), new ResultatSaisie(new BigDecimal("97"), null, null));
+
+        assertThat(apres.statut()).isEqualTo(StatutResultat.A_CONFIRMER);
+        assertThat(apres.autoValide()).isTrue();
+        verify(moteur, never()).recalculerIndicateur(any());
+    }
+
+    @Test
+    @DisplayName("Double validation d'une rectification : l'ancienne valeur compte jusqu'à la confirmation, puis est remplacée")
+    void double_validation_rectification() {
+        doubleValidation();
+        ResultatMesure v1 = resultat(StatutResultat.EN_RECTIFICATION, "96");
+        ResultatMesure v2 = demande(v1, StatutResultat.SOUMIS);
+
+        service.valider(v2.getId(), null);
+        assertThat(v2.getStatut()).isEqualTo(StatutResultat.A_CONFIRMER);
+        assertThat(v1.getStatut()).isEqualTo(StatutResultat.EN_RECTIFICATION);
+        assertThat(v2.estCourant()).isFalse();
+
+        v2.setValideParId("pilote");  // l'autorité est une autre personne que le pilote
+        jeSuisLAutorite();
+        service.confirmer(v2.getId(), null);
+        assertThat(v1.getStatut()).isEqualTo(StatutResultat.RECTIFIE);
+        assertThat(v2.getStatut()).isEqualTo(StatutResultat.VALIDE);
     }
 
     @Test

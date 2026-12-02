@@ -100,7 +100,14 @@ class IndicateurServiceTest {
     private IndicateurSaisie saisie(SensPerformance sens, String cible, String seuil) {
         return new IndicateurSaisie("Taux de disponibilité", "Disponibilité des applications", "H dispo / H ouvrées",
                 null, null, pourcent.getId(), sens, FrequenceMesure.MENSUELLE, 2, OrigineDonnee.MANUELLE,
-                new BigDecimal(cible), new BigDecimal(seuil), null, true, "resp-mesure", null);
+                new BigDecimal(cible), new BigDecimal(seuil), null, true, "resp-mesure", null, null, null);
+    }
+
+    private IndicateurSaisie aDoubleValidation(String autorite) {
+        IndicateurSaisie s = saisie(SensPerformance.MAXIMISER, "98", "95");
+        return new IndicateurSaisie(s.intitule(), s.definition(), s.modeCalcul(), null, null, s.uniteMesureId(), s.sens(),
+                s.frequence(), 2, s.origine(), s.cible(), s.seuilCritique(), null, true, s.responsableMesureId(), null,
+                true, autorite);
     }
 
     @Test
@@ -137,12 +144,42 @@ class IndicateurServiceTest {
     }
 
     @Test
+    @DisplayName("Double validation : la personne qui confirme est choisie sur l'indicateur, et ce n'est pas le pilote")
+    void double_validation_choisit_son_autorite() {
+        assertThatThrownBy(() -> service.creer(objectif.getId(), aDoubleValidation(" "))).hasMessageContaining("confirmera");
+        assertThatThrownBy(() -> service.creer(objectif.getId(), aDoubleValidation("utilisateur")))
+                .hasMessageContaining("propres validations");
+
+        IndicateurDto cree = service.creer(objectif.getId(), aDoubleValidation("dg"));
+
+        assertThat(cree.doubleValidation()).isTrue();
+        assertThat(cree.autoriteValidationId()).isEqualTo("dg");
+    }
+
+    @Test
+    @DisplayName("Sans double validation, l'autorité saisie est ignorée ; on ne la retire pas tant qu'un résultat attend sa confirmation")
+    void retirer_la_double_validation() {
+        Indicateur indicateur = suivi();
+        indicateur.setDoubleValidation(true);
+        indicateur.setAutoriteValidationId("dg");
+        when(resultats.existsByIndicateurIdAndStatutIn(eq(indicateur.getId()), any())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.modifier(indicateur.getId(), saisie(SensPerformance.MAXIMISER, "98", "95")))
+                .hasMessageContaining("attendent leur confirmation");
+
+        when(resultats.existsByIndicateurIdAndStatutIn(eq(indicateur.getId()), any())).thenReturn(false);
+        IndicateurDto modifie = service.modifier(indicateur.getId(), saisie(SensPerformance.MAXIMISER, "98", "95"));
+        assertThat(modifie.doubleValidation()).isFalse();
+        assertThat(modifie.autoriteValidationId()).isNull();
+    }
+
+    @Test
     @DisplayName("Une pondération hors 1–3 est refusée")
     void ponderation_hors_bornes() {
         IndicateurSaisie s = saisie(SensPerformance.MAXIMISER, "98", "95");
         IndicateurSaisie lourde = new IndicateurSaisie(s.intitule(), s.definition(), s.modeCalcul(), null, null,
                 s.uniteMesureId(), s.sens(), s.frequence(), 4, s.origine(), s.cible(), s.seuilCritique(), null, false,
-                s.responsableMesureId(), null);
+                s.responsableMesureId(), null, null, null);
 
         assertThatThrownBy(() -> service.creer(objectif.getId(), lourde)).hasMessageContaining("pondération");
         verify(depot, never()).save(any());
@@ -172,7 +209,7 @@ class IndicateurServiceTest {
         IndicateurSaisie s = saisie(SensPerformance.MAXIMISER, "99", "95");
         service.modifier(indicateur.getId(), new IndicateurSaisie(s.intitule(), s.definition(), s.modeCalcul(), null,
                 null, s.uniteMesureId(), s.sens(), FrequenceMesure.TRIMESTRIELLE, 2, s.origine(), s.cible(),
-                s.seuilCritique(), null, true, s.responsableMesureId(), null));
+                s.seuilCritique(), null, true, s.responsableMesureId(), null, null, null));
         verify(periodes).regenerer(indicateur, exercice);
         verify(moteur, atLeastOnce()).recalculerIndicateur(indicateur.getId());
     }
@@ -198,10 +235,10 @@ class IndicateurServiceTest {
     @DisplayName("Un résultat en attente de décision retient l'arrêt du suivi")
     void desactivation_refusee_si_resultat_soumis() {
         Indicateur indicateur = suivi();
-        when(resultats.existsByIndicateurIdAndStatut(indicateur.getId(), StatutResultat.SOUMIS)).thenReturn(true);
+        when(resultats.existsByIndicateurIdAndStatutIn(indicateur.getId(), StatutResultat.EN_ATTENTE)).thenReturn(true);
 
         assertThatThrownBy(() -> service.desactiver(indicateur.getId(), new DesactivationSaisie(null, "Refonte")))
-                .isInstanceOf(BusinessException.class).hasMessageContaining("décision du pilote");
+                .isInstanceOf(BusinessException.class).hasMessageContaining("attend une décision");
         assertThat(indicateur.isActif()).isTrue();
     }
 
