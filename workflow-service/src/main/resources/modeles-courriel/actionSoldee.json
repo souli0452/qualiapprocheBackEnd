@@ -1,0 +1,19 @@
+{
+  "ton": "SUCCESS",
+  "module": "Non-Conformité",
+  "kicker": "Action soldée",
+  "titre": "Une action est reconnue efficace et soldée",
+  "paragraphes": [
+    "Une action relative à la non-conformité[ {numeroNc}] a été reconnue efficace et se trouve soldée.",
+    "Elle ne retient plus la clôture du dossier. Celui-ci pourra être clos dès que toutes ses actions auront été menées, vérifiées et reconnues efficaces."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Consulter l'action",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

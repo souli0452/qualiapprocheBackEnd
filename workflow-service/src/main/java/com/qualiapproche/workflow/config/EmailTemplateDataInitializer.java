@@ -2,6 +2,7 @@ package com.qualiapproche.workflow.config;
 
 import com.qualiapproche.workflow.model.EmailTemplate;
 import com.qualiapproche.workflow.repository.EmailTemplateRepository;
+import com.qualiapproche.workflow.service.ContenusLivres;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +23,7 @@ import java.util.Optional;
 public class EmailTemplateDataInitializer implements CommandLineRunner {
 
     private final EmailTemplateRepository emailTemplateRepository;
+    private final ContenusLivres contenusLivres;
 
     /**
      * Réécrit en base les gabarits livrés, au lieu de se contenter d'ajouter les manquants.
@@ -53,10 +55,28 @@ public class EmailTemplateDataInitializer implements CommandLineRunner {
         initializeTemplates();
     }
 
-    private void initializeTemplates() {
-        // {numeroNc} dans l'objet : la même syntaxe {variable} que le corps, substituée à l'envoi.
-        // Une référence absente s'efface avec son séparateur — l'objet reste propre.
-        List<TemplateDef> definitions = List.of(
+    /** Le modèle livré sous ce code — objet et description —, ou rien. */
+    public static Optional<TemplateDef> definition(String code) {
+        return DEFINITIONS.stream().filter(d -> d.code.equals(code)).findFirst();
+    }
+
+    /** Le corps HTML livré sous ce code ({@code templates/<code>.html}), ou rien. */
+    public static Optional<String> corpsLivre(String code) {
+        ClassPathResource resource = new ClassPathResource("templates/" + code + ".html");
+        if (!resource.exists()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(StreamUtils.copyToString(resource.getInputStream(), StandardCharsets.UTF_8));
+        } catch (java.io.IOException e) {
+            log.error("Gabarit livré « {} » illisible : {}", code, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    // {numeroNc} dans l'objet : la même syntaxe {variable} que le corps, substituée à l'envoi.
+    // Une référence absente s'efface avec son séparateur — l'objet reste propre.
+    private static final List<TemplateDef> DEFINITIONS = List.of(
             // Un gabarit par étape du circuit des non-conformités, et un par étape du circuit d'une
             // action corrective. Une poignée de modèles génériques servait jusqu'ici l'ensemble du
             // parcours, et disait donc à peu près n'importe quoi : l'agent dont la déclaration
@@ -130,13 +150,20 @@ public class EmailTemplateDataInitializer implements CommandLineRunner {
             new TemplateDef("alerteLastDay", "Alerte : dernier jour échéance", "Alerte dernier jour avant échéance"),
             new TemplateDef("alerteEpuise", "Alerte : délai épuisé", "Alerte délai plan d'action épuisé"),
             new TemplateDef("rejectPlanAction", "Rejet d'un plan d'action – {numeroNc}", "Rejet d'un plan d'action")
-        );
+    );
+
+    private void initializeTemplates() {
+        List<TemplateDef> definitions = DEFINITIONS;
 
         int crees = 0;
         int rafraichis = 0;
+        int repris = 0;
         for (TemplateDef def : definitions) {
             Optional<EmailTemplate> existant = emailTemplateRepository.findByCode(def.code);
             if (existant.isPresent() && !rafraichirAuDemarrage) {
+                if (reprendre(existant.get())) {
+                    repris++;
+                }
                 continue;
             }
             try {
@@ -158,6 +185,7 @@ public class EmailTemplateDataInitializer implements CommandLineRunner {
                         .code(def.code)
                         .subject(def.subject)
                         .body(body)
+                        .contenu(contenusLivres.pour(def.code).orElse(null))
                         .description(def.description)
                         .build();
 
@@ -172,6 +200,40 @@ public class EmailTemplateDataInitializer implements CommandLineRunner {
         }
 
         journaliser(crees, rafraichis, definitions.size());
+        if (repris > 0) {
+            log.info("Modèles d'e-mail : {} modèle(s) jamais retouché(s) passent au gabarit maître QualiSira.", repris);
+        }
+    }
+
+    /**
+     * Fait passer au gabarit maître un modèle déjà en base qui n'a jamais été retouché : son corps
+     * est encore celui livré, et le produit livre un contenu pour lui.
+     *
+     * <p>Un modèle retouché depuis l'écran d'administration garde son corps HTML, et part tel que
+     * l'administrateur l'a écrit : son travail ne doit pas disparaître à une mise à jour. Il pourra
+     * passer au gabarit maître en rétablissant la version livrée.</p>
+     *
+     * @return vrai si le modèle a été repris
+     */
+    boolean reprendre(EmailTemplate enBase) {
+        if (enBase.getContenu() != null) {
+            return false;
+        }
+        Optional<com.qualiapproche.common.messagerie.courriel.ContenuDeCourriel> contenu =
+                contenusLivres.pour(enBase.getCode());
+        Optional<String> livre = corpsLivre(enBase.getCode());
+        if (contenu.isEmpty() || livre.isEmpty() || enBase.getBody() == null
+                || !normaliser(enBase.getBody()).equals(normaliser(livre.get()))) {
+            return false;
+        }
+        enBase.setContenu(contenu.get());
+        emailTemplateRepository.save(enBase);
+        return true;
+    }
+
+    /** Fins de ligne et blancs d'extrémité ne comptent pas : une base restaurée sous Windows n'est pas une retouche. */
+    private static String normaliser(String corps) {
+        return corps.replace("\r\n", "\n").strip();
     }
 
     /**
@@ -183,13 +245,16 @@ public class EmailTemplateDataInitializer implements CommandLineRunner {
      * @return {@code true} si la ligne a effectivement changé
      */
     private boolean rafraichir(EmailTemplate enBase, TemplateDef def, String body) {
+        var contenu = contenusLivres.pour(def.code).orElse(null);
         if (Objects.equals(enBase.getBody(), body)
                 && Objects.equals(enBase.getSubject(), def.subject)
-                && Objects.equals(enBase.getDescription(), def.description)) {
+                && Objects.equals(enBase.getDescription(), def.description)
+                && Objects.equals(enBase.getContenu(), contenu)) {
             return false;
         }
         enBase.setSubject(def.subject);
         enBase.setBody(body);
+        enBase.setContenu(contenu);
         enBase.setDescription(def.description);
         emailTemplateRepository.save(enBase);
         log.warn("Modèle d'e-mail « {} » rétabli dans sa version livrée : toute retouche faite "
@@ -212,10 +277,23 @@ public class EmailTemplateDataInitializer implements CommandLineRunner {
         }
     }
 
-    private static class TemplateDef {
+    /** Un modèle livré : son code, son objet, sa description. */
+    public static final class TemplateDef {
         private final String code;
         private final String subject;
         private final String description;
+
+        public String code() {
+            return code;
+        }
+
+        public String subject() {
+            return subject;
+        }
+
+        public String description() {
+            return description;
+        }
 
         TemplateDef(String code, String subject, String description) {
             this.code = code;

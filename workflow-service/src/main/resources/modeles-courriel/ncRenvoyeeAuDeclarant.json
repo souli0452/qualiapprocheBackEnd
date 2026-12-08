@@ -1,0 +1,24 @@
+{
+  "ton": "WARNING",
+  "module": "Non-Conformité",
+  "kicker": "Dossier renvoyé",
+  "titre": "Votre non-conformité vous est renvoyée pour correction",
+  "paragraphes": [
+    "La non-conformité[ {numeroNc}] que vous avez déclarée vous est renvoyée pour correction.",
+    "Merci de compléter ou de rectifier votre description, puis de la soumettre à nouveau."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [
+    {
+      "libelle": "Motif invoqué",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Corriger et soumettre à nouveau",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

@@ -70,6 +70,12 @@ public class KcUserService {
      * un utilisateur créé sous ce nom passerait pour un service.
      */
     static final String PREFIXE_COMPTE_DE_SERVICE = "service-account-";
+
+    /** Noms du rôle d'administration totale, comme à l'ouverture de session. */
+    private static final java.util.Set<String> NOMS_SUPER_ADMIN = java.util.Set.of("SUPER_ADMIN", "SUPERADMIN");
+
+    /** Permissions qui font d'un rôle un rôle d'administration : gérer les comptes, gérer les rôles. */
+    private static final java.util.Set<String> PERMISSIONS_D_ADMINISTRATION = java.util.Set.of("MANAGE_USER", "ROLE_MANAGE");
     @Value("${frontend.url}")
     private String frontendUrl;
 
@@ -747,6 +753,39 @@ public class KcUserService {
                 .map(userId -> destinataire(userId, structureExigee))
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Le rôle désigné — par identifiant ou par nom — est-il un rôle d'administration ?
+     *
+     * <p>Administration au sens de ce qu'il permet, non de son nom : le SUPER_ADMIN, et tout rôle
+     * qui gère les comptes ({@code MANAGE_USER}) ou les rôles ({@code ROLE_MANAGE}). Leurs porteurs
+     * sont les cibles d'une prise de compte ; leur liste n'a pas à être servie à n'importe quel
+     * agent connecté.</p>
+     *
+     * <p>Lu sur les affectations : un rôle que personne ne porte n'a rien à révéler.</p>
+     */
+    public boolean designeUnRoleDAdministration(String role) {
+        if (role == null || role.isBlank()) {
+            return false;
+        }
+        String designe = role.trim();
+        if (NOMS_SUPER_ADMIN.contains(designe.toUpperCase(java.util.Locale.ROOT))) {
+            return true;
+        }
+        return affectationsDuRole(designe).stream()
+                .map(UserRoleAssignment::getRole)
+                .filter(java.util.Objects::nonNull)
+                .anyMatch(KcUserService::estUnRoleDAdministration);
+    }
+
+    private static boolean estUnRoleDAdministration(AppRole role) {
+        if (GardeDesHabilitations.estSuperAdmin(List.of(role))) {
+            return true;
+        }
+        List<String> permissions = role.getPermissions();
+        return permissions != null
+                && permissions.stream().anyMatch(PERMISSIONS_D_ADMINISTRATION::contains);
     }
 
     /**

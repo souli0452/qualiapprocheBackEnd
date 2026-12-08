@@ -1,6 +1,7 @@
 package com.qualiapproche.amelioration.utils;
 
 import com.qualiapproche.common.messagerie.Courriels;
+import com.qualiapproche.common.messagerie.courriel.CourrielsDeCompte;
 import com.qualiapproche.common.service.SendMailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,32 +33,28 @@ public class SendMailServiceImpl implements SendMailService {
     private final Courriels courriels;
     private final ReglagesOrganisation reglagesOrganisation;
 
+    /**
+     * Les courriels de compte portent un mot de passe ou un lien à jeton : ils partent en
+     * confidentiel, mis en page dans le gabarit maître, et leur contenu est effacé de la boîte
+     * d'envoi dès sa publication.
+     */
     @Override
     public void sendVerificationEmail(String recipientEmail, String firstName, String lastName, String password,
             String url) {
-        Map<String, Object> variables = new HashMap<>();
-        variables.put("firstName", firstName);
-        variables.put("lastName", lastName);
-        variables.put("temporaryPassword", password);
-        variables.put("verificationLink", url);
-        deposer(recipientEmail, null, "Vérification de votre compte", "verificationEmailTemplate.html", variables);
+        courriels.envoyerGabaritConfidentiel(recipientEmail, "Vérification de votre compte",
+                CourrielsDeCompte.activation(firstName, lastName, password, url), "verificationEmailTemplate");
     }
 
     @Override
     public void sendReinitializePasswordEmail(String recipientEmail, String resetUrl) {
-        Map<String, Object> variables = new HashMap<>();
-        variables.put("resetLink", resetUrl);
-        deposer(recipientEmail, null, "Réinitialisation de votre mot de passe",
-                "reinitializePasswordEmailTemplate.html", variables);
+        courriels.envoyerGabaritConfidentiel(recipientEmail, "Réinitialisation de votre mot de passe",
+                CourrielsDeCompte.reinitialisation(resetUrl), "reinitializePasswordEmailTemplate");
     }
 
     @Override
     public void sendResetPasswordEmail(String recipientEmail, String temporaryPassword, String url) {
-        Map<String, Object> variables = new HashMap<>();
-        variables.put("temporaryPassword", temporaryPassword);
-        variables.put("url", url);
-        deposer(recipientEmail, null, "Votre nouveau mot de passe temporaire", "resetPasswordEmailTemplate.html",
-                variables);
+        courriels.envoyerGabaritConfidentiel(recipientEmail, "Votre nouveau mot de passe temporaire",
+                CourrielsDeCompte.nouveauMotDePasse(temporaryPassword, url), "resetPasswordEmailTemplate");
     }
 
     /** Le responsable qualité est en copie : c'est lui qui pilote le traitement des non-conformités. */

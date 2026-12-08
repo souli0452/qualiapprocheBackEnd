@@ -34,6 +34,13 @@ import java.util.UUID;
  * fichiers tient lieu de preuve : la référence contient le chemin
  * {@code pieces-etape/<famille>/<dossier>/}. Sans l'un ou l'autre, le point d'entrée rendrait
  * n'importe quel objet du serveur de fichiers à qui sait lire un document.</p>
+ *
+ * <p><b>Le dossier lui-même doit être à portée de l'appelant.</b> Vérifier que la pièce relève du
+ * dossier de l'URL ne disait rien de l'appelant : quiconque lisait <i>un</i> document pouvait
+ * déposer sur — ou relire les pièces de — n'importe quel autre, d'une autre structure ou d'un
+ * niveau de confidentialité qui l'exclut, pour peu qu'il en connût l'identifiant. Le contrôle
+ * d'accès du document (resp. de la demande) s'applique donc avant le dépôt comme avant la
+ * relecture — la même règle que pour sa consultation.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -43,8 +50,16 @@ public class FichiersDEtapeService {
     /** Racine commune : ces pièces ne sont ni des versions de document, ni des pièces de demande. */
     private static final String RACINE = "pieces-etape";
 
+    /** Famille des pièces d'étape posées sur un document qualité. */
+    public static final String FAMILLE_DOCUMENTS = "documents";
+
+    /** Famille des pièces d'étape posées sur une demande de modification ou de suppression. */
+    public static final String FAMILLE_DEMANDES = "demandes";
+
     private final StorageService storageService;
     private final PieceJointeEtapeRepository pieceRepository;
+    private final QmsDocumentService documentService;
+    private final DemandeDocumentService demandeService;
 
     /**
      * Dépose une pièce et rend sa référence.
@@ -60,6 +75,7 @@ public class FichiersDEtapeService {
             throw new BusinessException("Aucun fichier reçu : la pièce n'a pas été déposée.",
                     HttpStatus.BAD_REQUEST);
         }
+        exigerAccesAuDossier(famille, dossier);
         // Taille et type bornés avant tout rangement : la limite multipart du serveur (1 Go) n'est
         // pas une règle métier, et rien n'excluait un exécutable.
         try {
@@ -73,9 +89,12 @@ public class FichiersDEtapeService {
             reference = storageService.uploadFile(fichier, RACINE, famille, dossier.toString());
         } catch (Exception e) {
             // Le serveur de fichiers est indisponible ou refuse : la décision ne doit pas paraître
-            // avoir été prise avec sa pièce.
+            // avoir été prise avec sa pièce. Le détail reste au journal : la réponse du serveur de
+            // fichiers décrit l'infrastructure, elle n'a rien à apprendre à l'utilisateur.
+            log.warn("Dépôt de la pièce d'étape pour {} {} en échec : {}", famille, dossier, e.getMessage());
             throw new BusinessException(
-                    "Le dépôt de la pièce a échoué : " + e.getMessage(), HttpStatus.BAD_GATEWAY);
+                    "Le dépôt de la pièce a échoué : le serveur de fichiers ne l'a pas acceptée. "
+                            + "Réessayez dans un instant.", HttpStatus.BAD_GATEWAY);
         }
 
         pieceRepository.save(PieceJointeEtape.builder()
@@ -98,12 +117,35 @@ public class FichiersDEtapeService {
      * @throws BusinessException en 403 si la pièce ne relève pas du dossier demandé
      */
     public InputStream contenu(String famille, UUID dossier, String reference) {
+        exigerAccesAuDossier(famille, dossier);
         exigerQuElleAppartienneAuDossier(famille, dossier, reference);
         try {
             return storageService.downloadFile(reference);
         } catch (Exception e) {
-            throw new BusinessException(
-                    "Pièce introuvable ou illisible : " + e.getMessage(), HttpStatus.NOT_FOUND);
+            log.warn("Pièce d'étape {} illisible : {}", reference, e.getMessage());
+            throw new BusinessException("Pièce introuvable ou illisible.", HttpStatus.NOT_FOUND);
+        }
+    }
+
+    /**
+     * L'appelant peut-il voir le dossier ?
+     *
+     * <p>Le contrôle est celui de la consultation, et non celui de la modification : une étape peut
+     * réclamer une pièce à qui ne fait que relire le document — un vérificateur, un approbateur
+     * d'une autre structure à qui le document est partagé. Exiger l'écriture rendrait l'étape
+     * indécidable pour son responsable. Un dossier hors de portée lève l'erreur « introuvable » du
+     * service concerné, sans confirmer qu'il existe.</p>
+     *
+     * <p>Une famille inconnue est refusée : aucune pièce ne se dépose sans qu'une règle d'accès
+     * en garde le dossier.</p>
+     */
+    private void exigerAccesAuDossier(String famille, UUID dossier) {
+        if (FAMILLE_DOCUMENTS.equals(famille)) {
+            documentService.getDocumentById(dossier);
+        } else if (FAMILLE_DEMANDES.equals(famille)) {
+            demandeService.exigerAccesALaDemande(dossier);
+        } else {
+            throw refus();
         }
     }
 

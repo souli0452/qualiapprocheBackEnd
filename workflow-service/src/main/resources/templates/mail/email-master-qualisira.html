@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="x-apple-disable-message-reformatting" />
+  <title th:text="${title} ?: 'Notification QualiSira'">Notification QualiSira</title>
+  <style type="text/css">
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
+    body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: #eef2f6; }
+    @media only screen and (max-width: 620px) {
+      .qs-container { width: 100% !important; max-width: 100% !important; }
+      .qs-pad-header { padding: 16px 18px !important; }
+      .qs-pad-body { padding: 22px 18px 20px 18px !important; }
+      .qs-pad-footer { padding: 14px 18px !important; }
+      .qs-title { font-size: 18px !important; }
+      .qs-cta-btn { display: block !important; width: 100% !important; text-align: center !important; box-sizing: border-box !important; }
+      .qs-meta-label { width: 42% !important; }
+    }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:#eef2f6; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#334155;">
+
+  <!-- Préheader invisible (aperçu dans la boîte de réception) -->
+  <div th:if="${preheader != null and !#strings.isEmpty(preheader)}"
+       th:text="${preheader}"
+       style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#eef2f6;">
+    Notification QualiSira
+  </div>
+
+  <!-- Enveloppe pleine largeur -->
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#eef2f6;">
+    <tr>
+      <td align="center" style="padding:28px 12px;">
+
+        <!-- Carte centrale 600px -->
+        <table role="presentation" class="qs-container" width="600" cellpadding="0" cellspacing="0" border="0"
+               style="width:600px; max-width:600px; background-color:#ffffff; border:1px solid #dde3ec; border-radius:8px; overflow:hidden; border-collapse:separate;">
+
+          <!-- 1. EN-TÊTE UNIFIÉ QUALISIRA -->
+          <tr>
+            <td class="qs-pad-header" style="background-color:#0f294a; padding:18px 28px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="left" valign="middle">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <!-- Logo PNG inline (cid:logo-qualisira) ou monogramme fallback QS -->
+                        <td valign="middle" style="padding-right:10px;">
+                          <table role="presentation" width="32" height="32" cellpadding="0" cellspacing="0" border="0"
+                                 style="width:32px; height:32px; background-color:#ffffff; border-radius:6px;">
+                            <tr>
+                              <td align="center" valign="middle">
+                                <img th:if="${hasLogo == true}"
+                                     src="cid:logo-qualisira"
+                                     alt="QS"
+                                     width="22"
+                                     height="19"
+                                     style="display:block; width:22px; height:19px;" />
+                                <span th:unless="${hasLogo == true}"
+                                      style="font-size:13px; font-weight:800; color:#044d8a; letter-spacing:-0.5px;">QS</span>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                        <td valign="middle">
+                          <div style="font-size:16px; font-weight:800; color:#ffffff; letter-spacing:0.3px; line-height:1.15;">
+                            QualiSira
+                          </div>
+                          <div style="font-size:10px; font-weight:600; color:#93c5fd; text-transform:uppercase; letter-spacing:1.1px; margin-top:2px;">
+                            Management de la Qualité
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+
+                  <!-- Badge module optionnel (Pilotage, Non-Conformité, Audit, Compte...) -->
+                  <td th:if="${module != null and !#strings.isEmpty(module)}" align="right" valign="middle">
+                    <span th:text="${module}"
+                          style="display:inline-block; font-size:11px; font-weight:600; color:#e2e8f0; background-color:#1e3a5f; border:1px solid #35547a; padding:4px 10px; border-radius:999px; white-space:nowrap;">
+                      Pilotage
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 2. BARRE D'ACCENT SÉMANTIQUE (4px) -->
+          <tr>
+            <td th:style="'height:4px; line-height:4px; font-size:1px; background-color:' + ${palette.accent} + ';'"
+                style="height:4px; line-height:4px; font-size:1px; background-color:#0084ca;">&nbsp;</td>
+          </tr>
+
+          <!-- 3. CORPS DU MESSAGE -->
+          <tr>
+            <td class="qs-pad-body" style="padding:28px 28px 24px 28px;">
+
+              <!-- Pilule catégorie + code -->
+              <table th:if="${kicker != null and !#strings.isEmpty(kicker)}" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:12px;">
+                <tr>
+                  <td th:style="'background-color:' + ${palette.kickerBg} + '; border:1px solid ' + ${palette.kickerBorder} + '; color:' + ${palette.kickerText} + '; border-radius:4px; padding:4px 10px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px;'"
+                      style="background-color:#f0f9ff; border:1px solid #bae6fd; color:#0369a1; border-radius:4px; padding:4px 10px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px;">
+                    <span th:text="${kicker}">NOTIFICATION</span>
+                    <span th:if="${code != null and !#strings.isEmpty(code)}" th:text="' · ' + ${code}"></span>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Titre principal -->
+              <h1 class="qs-title" th:text="${title}"
+                  style="margin:0 0 18px 0; font-size:20px; line-height:1.3; font-weight:800; color:#0f172a;">
+                Titre de la notification
+              </h1>
+
+              <!-- Salutation -->
+              <p th:if="${recipientName != null and !#strings.isEmpty(recipientName)}"
+                 style="margin:0 0 12px 0; font-size:14px; line-height:1.6; color:#334155;">
+                Bonjour <span th:text="${recipientName}">utilisateur</span>,
+              </p>
+
+              <!-- Paragraphes d'introduction -->
+              <th:block th:each="para : ${paragraphs}">
+                <p th:text="${para}"
+                   style="margin:0 0 16px 0; font-size:14px; line-height:1.6; color:#334155;">
+                  Contenu du message.
+                </p>
+              </th:block>
+
+              <!-- 4. BLOC RÉCAPITULATIF ADAPTATIF (Highlight + Métadonnées + Action proposée) -->
+              <table th:if="${highlight != null or (metadata != null and !#lists.isEmpty(metadata)) or (recommendedAction != null and !#strings.isEmpty(recommendedAction))}"
+                     role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="width:100%; background-color:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; border-collapse:separate; margin:4px 0 22px 0; overflow:hidden;">
+
+                <!-- 4a. Highlight CALLOUT (alerte / retard) -->
+                <tr th:if="${highlight != null and highlight.type.name() == 'CALLOUT'}">
+                  <td colspan="2"
+                      th:style="'padding:14px 16px; background-color:' + ${palette.calloutBg} + '; border-left:4px solid ' + ${palette.accent} + ';'"
+                      style="padding:14px 16px; background-color:#f0f9ff; border-left:4px solid #0084ca;">
+                    <div th:if="${highlight.label != null}" th:text="${highlight.label}"
+                         th:style="'font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:' + ${palette.kickerText} + '; margin-bottom:4px;'"
+                         style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:#0369a1; margin-bottom:4px;">
+                      Détail
+                    </div>
+                    <div th:text="${highlight.value}"
+                         style="font-size:14px; font-weight:700; line-height:1.45; color:#0f172a;">
+                      Message mis en exergue
+                    </div>
+                    <div th:if="${highlight.hint != null and !#strings.isEmpty(highlight.hint)}"
+                         th:text="${highlight.hint}"
+                         style="font-size:12px; color:#64748b; margin-top:4px;">
+                      Précision complémentaire
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- 4b. Highlight REFERENCE ou SECRET (référence NC / mot de passe temporaire) -->
+                <tr th:if="${highlight != null and (highlight.type.name() == 'REFERENCE' or highlight.type.name() == 'SECRET')}">
+                  <td colspan="2" style="padding:16px 18px; background-color:#f8fafc;">
+                    <div th:if="${highlight.label != null}" th:text="${highlight.label}"
+                         style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.9px; color:#64748b; margin-bottom:6px;">
+                      Référence
+                    </div>
+                    <div th:text="${highlight.value}"
+                         style="font-family:Consolas, 'Courier New', monospace; font-size:18px; font-weight:800; letter-spacing:1px; color:#0f294a;">
+                      REF-00001
+                    </div>
+                    <div th:if="${highlight.hint != null and !#strings.isEmpty(highlight.hint)}"
+                         th:text="${highlight.hint}"
+                         style="font-size:12px; color:#64748b; margin-top:6px;">
+                      Information utile
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- 4c. Lignes de métadonnées clé / valeur -->
+                <th:block th:if="${metadata != null and !#lists.isEmpty(metadata)}">
+                  <tr th:each="item : ${metadata}">
+                    <td class="qs-meta-label" valign="top"
+                        th:text="${item.label}"
+                        style="width:38%; padding:10px 16px; border-top:1px solid #e2e8f0; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; color:#64748b;">
+                      Processus
+                    </td>
+                    <td valign="top"
+                        th:text="${item.value}"
+                        style="padding:10px 16px; border-top:1px solid #e2e8f0; font-size:13px; font-weight:600; color:#0f172a;">
+                      Valeur
+                    </td>
+                  </tr>
+                </th:block>
+
+                <!-- 4d. Action recommandée -->
+                <tr th:if="${recommendedAction != null and !#strings.isEmpty(recommendedAction)}">
+                  <td class="qs-meta-label" valign="top"
+                      style="width:38%; padding:10px 16px; border-top:1px solid #e2e8f0; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; color:#64748b;">
+                    Action proposée
+                  </td>
+                  <td valign="top"
+                      th:text="${recommendedAction}"
+                      style="padding:10px 16px; border-top:1px solid #e2e8f0; font-size:13px; font-weight:600; color:#0f172a;">
+                    Action attendue
+                  </td>
+                </tr>
+
+              </table>
+
+              <!-- 5. BOUTON D'ACTION PRINCIPAL UNIQUE (toujours sous le bloc récapitulatif) -->
+              <table th:if="${cta != null and cta.url != null and !#strings.isEmpty(cta.url)}"
+                     role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 6px 0;">
+                <tr>
+                  <td align="left">
+                    <a class="qs-cta-btn"
+                       th:href="${cta.url}"
+                       th:text="${cta.label}"
+                       th:style="'display:inline-block; background-color:' + ${palette.ctaBg} + '; color:#ffffff; text-decoration:none; font-size:14px; font-weight:700; padding:12px 22px; border-radius:6px;'"
+                       style="display:inline-block; background-color:#0084ca; color:#ffffff; text-decoration:none; font-size:14px; font-weight:700; padding:12px 22px; border-radius:6px;">
+                      Ouvrir dans QualiSira
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- 6. LIEN DE SECOURS COPIABLE (ex: activation de compte / réinitialisation) -->
+              <div th:if="${fallbackUrl != null and !#strings.isEmpty(fallbackUrl)}"
+                   style="margin-top:18px; padding-top:14px; border-top:1px dashed #e2e8f0; font-size:11.5px; line-height:1.5; color:#64748b; word-break:break-all;">
+                Si le bouton ne s'ouvre pas, copiez cette adresse dans votre navigateur :<br />
+                <a th:href="${fallbackUrl}" th:text="${fallbackUrl}" style="color:#0084ca; text-decoration:underline;">https://app.qualisira.com/...</a>
+              </div>
+
+            </td>
+          </tr>
+
+          <!-- 7. PIED DE PAGE LÉGAL UNIFIÉ -->
+          <tr>
+            <td class="qs-pad-footer" style="background-color:#f8fafc; border-top:1px solid #e2e8f0; padding:16px 28px; font-size:11.5px; line-height:1.55; color:#64748b;">
+              <div th:if="${reason != null and !#strings.isEmpty(reason)}"
+                   th:text="${reason}"
+                   style="color:#475569; font-weight:600; margin-bottom:6px;">
+                Motif de réception
+              </div>
+              <!-- Signature de l'organisation (réglages), si renseignée -->
+              <div th:if="${signature != null}" style="margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #e2e8f0;">
+                <div th:if="${signature.organisation != null}" th:text="${signature.organisation}"
+                     style="color:#334155; font-weight:700;">Organisation</div>
+                <div th:if="${signature.adresse != null}" th:text="${signature.adresse}"
+                     style="white-space:pre-line;">Adresse</div>
+                <div th:if="${signature.contact != null}" th:text="${signature.contact}">Contact</div>
+              </div>
+              <div>
+                Message automatique émis par la plateforme <strong style="color:#334155;">QualiSira</strong>. Merci de ne pas répondre à cette adresse.
+              </div>
+              <div style="margin-top:3px;">
+                Ce message est destiné au seul destinataire désigné. S'il ne vous concerne pas, merci de le signaler à votre responsable qualité et de le supprimer.
+              </div>
+            </td>
+          </tr>
+
+        </table>
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

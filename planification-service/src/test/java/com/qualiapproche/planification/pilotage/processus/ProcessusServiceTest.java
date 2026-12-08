@@ -175,6 +175,26 @@ class ProcessusServiceTest {
     }
 
     @Nested
+    @DisplayName("Compte rattaché à aucune structure ni direction (super admin)")
+    class SansRattachement {
+
+        @Test
+        @DisplayName("Même avec la portée globale, la liste est refusée en 403, sans interroger le référentiel")
+        void super_admin_sans_direction() {
+            Connexion.sansRattachement("SUPER_ADMIN");
+            when(perm.detient(PermissionsPortee.TOUTES_STRUCTURES)).thenReturn(true);
+
+            assertThatThrownBy(service::mesProcessus)
+                    .isInstanceOfSatisfying(BusinessException.class, e -> {
+                        assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
+                        assertThat(e.getMessage()).contains("rattaché à aucune direction");
+                    });
+            verify(referentiel, never()).structures(anyString(), any(), anyInt());
+            verify(nommes, never()).findAllByDirectionIdAndUtilisateurIdAndDateFinIsNull(any(), anyString());
+        }
+    }
+
+    @Nested
     @DisplayName("En transition, sans équipe nommée : l'ancienne règle")
     class EnTransition {
 

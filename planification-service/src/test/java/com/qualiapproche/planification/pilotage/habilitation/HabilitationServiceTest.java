@@ -57,7 +57,8 @@ class HabilitationServiceTest {
     @SuppressWarnings("unchecked")
     private final BoiteDEnvoi<MessageSortant> boite = mock(BoiteDEnvoi.class);
     private final ApplicationEventPublisher evenements = mock(ApplicationEventPublisher.class);
-    private final HabilitationService service = new HabilitationService(depot, processus, referentiel, annuaire, journal,
+    private final HabilitationService service = new HabilitationService(depot, processus,
+            new PersonnesDeLaDirection(annuaire, referentiel, processus), journal,
             new Cloche(boite, "https://app/pilotage/processus/{id}"), evenements);
 
     private static StructureDto structure(UUID id, String type, UUID direction, String libelle) {

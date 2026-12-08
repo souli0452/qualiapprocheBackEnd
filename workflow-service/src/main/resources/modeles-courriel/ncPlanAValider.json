@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Non-Conformité",
+  "kicker": "Validation attendue",
+  "titre": "Un plan d'action est soumis à votre validation",
+  "paragraphes": [
+    "Un plan d'action relatif à la non-conformité[ {numeroNc}] vient de vous être soumis[ par {auteur}].",
+    "Merci de vous connecter à la plateforme afin de l'examiner et de le valider. Chaque action doit avoir un responsable désigné : le dossier ne pourra pas avancer tant qu'une action n'en aura pas."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Examiner le plan d'action",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

@@ -1,11 +1,15 @@
 package com.qualiapproche.planification.pilotage.indicateur;
 
+import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.planification.pilotage.Connexion;
+import com.qualiapproche.planification.pilotage.PermissionsPilotage;
 import com.qualiapproche.planification.pilotage.calcul.MoteurDeCalcul;
 import com.qualiapproche.planification.pilotage.exercice.Exercice;
 import com.qualiapproche.planification.pilotage.exercice.ExerciceService;
 import com.qualiapproche.planification.pilotage.exercice.StatutExercice;
+import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
+import com.qualiapproche.planification.pilotage.habilitation.PersonnesDeLaDirection;
 import com.qualiapproche.planification.pilotage.journal.ActionJournal;
 import com.qualiapproche.planification.pilotage.journal.Journal;
 import com.qualiapproche.planification.pilotage.numerotation.NumerotationDuPilotage;
@@ -15,12 +19,14 @@ import com.qualiapproche.planification.pilotage.objectif.ObjectifService;
 import com.qualiapproche.planification.pilotage.parametrage.UniteMesure;
 import com.qualiapproche.planification.pilotage.parametrage.UniteMesureRepository;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
+import com.qualiapproche.planification.pilotage.processus.RoleSurLeProcessus;
 import com.qualiapproche.planification.pilotage.resultat.ResultatMesureRepository;
 import com.qualiapproche.planification.pilotage.resultat.StatutResultat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -56,8 +62,11 @@ class IndicateurServiceTest {
     private final ResultatMesureRepository resultats = mock(ResultatMesureRepository.class);
     private final Journal journal = mock(Journal.class);
     private final MoteurDeCalcul moteur = mock(MoteurDeCalcul.class);
+    private final PermissionChecker perm = mock(PermissionChecker.class);
+    private final Habilitations habilitations = mock(Habilitations.class);
+    private final PersonnesDeLaDirection personnes = mock(PersonnesDeLaDirection.class);
     private final IndicateurService service = new IndicateurService(depot, objectifsLus, objectifs, unites, exercices,
-            processus, numerotation, periodes, resultats, journal, moteur);
+            processus, numerotation, periodes, resultats, journal, moteur, perm, habilitations, personnes);
 
     private Exercice exercice;
     private Objectif objectif;
@@ -82,6 +91,8 @@ class IndicateurServiceTest {
         when(unites.findById(pourcent.getId())).thenReturn(Optional.of(pourcent));
         when(processus.sigle(PROCESSUS)).thenReturn("GSI");
         when(numerotation.indicateur(PROCESSUS, "GSI", DIRECTION)).thenReturn("IND-GSI-01");
+        when(processus.maDirection()).thenReturn(DIRECTION);
+        jeParametre(true);
         when(depot.save(any(Indicateur.class))).thenAnswer(i -> {
             Indicateur ind = i.getArgument(0);
             if (ind.getId() == null) {
@@ -141,6 +152,11 @@ class IndicateurServiceTest {
         verify(processus).exigerPilote(PROCESSUS);
         verify(periodes).generer(any(Indicateur.class), eq(exercice));
         verify(journal).creation(any());
+    }
+
+    /** L'appelant détient-il la permission de paramétrage du pilotage ? */
+    private void jeParametre(boolean oui) {
+        when(perm.detient(PermissionsPilotage.PARAMETRAGE, PermissionsPilotage.CONFIG_GESTION)).thenReturn(oui);
     }
 
     @Test
@@ -250,5 +266,44 @@ class IndicateurServiceTest {
 
         assertThatThrownBy(() -> service.modifier(indicateur.getId(), saisie(SensPerformance.MAXIMISER, "98", "95")))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("plus suivi");
+    }
+
+    @Test
+    @DisplayName("Double validation : sans la permission de paramétrage, le pilote ne l'active, ne la retire ni ne change d'autorité")
+    void double_validation_reservee_au_parametrage() {
+        jeParametre(false);
+        assertThatThrownBy(() -> service.creer(objectif.getId(), aDoubleValidation("dg")))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        Indicateur indicateur = suivi();
+        indicateur.setDoubleValidation(true);
+        indicateur.setAutoriteValidationId("dg");
+        // La retirer le temps de valider seul, puis la remettre : refusé.
+        assertThatThrownBy(() -> service.modifier(indicateur.getId(), saisie(SensPerformance.MAXIMISER, "98", "95")))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> service.modifier(indicateur.getId(), aDoubleValidation("copain")))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThat(indicateur.isDoubleValidation()).isTrue();
+        assertThat(indicateur.getAutoriteValidationId()).isEqualTo("dg");
+
+        // Le formulaire qui la renvoie inchangée passe sans la permission.
+        assertThat(service.modifier(indicateur.getId(), aDoubleValidation("dg")).autoriteValidationId()).isEqualTo("dg");
+    }
+
+    @Test
+    @DisplayName("Double validation : l'autorité n'est ni pilote ni copilote du processus, et c'est une personne active de la direction")
+    void autorite_hors_de_l_equipe_et_de_la_direction() {
+        when(habilitations.roleDe(PROCESSUS, "copilote")).thenReturn(Optional.of(RoleSurLeProcessus.COPILOTE));
+        when(habilitations.roleDe(PROCESSUS, "pilote")).thenReturn(Optional.of(RoleSurLeProcessus.PILOTE));
+        when(personnes.exiger("inconnu", DIRECTION))
+                .thenThrow(new BusinessException("Aucun utilisateur ne porte cet identifiant : inconnu", HttpStatus.BAD_REQUEST));
+
+        assertThatThrownBy(() -> service.creer(objectif.getId(), aDoubleValidation("copilote"))).hasMessageContaining("ni le pilote");
+        assertThatThrownBy(() -> service.creer(objectif.getId(), aDoubleValidation("pilote"))).hasMessageContaining("ni le pilote");
+        assertThatThrownBy(() -> service.creer(objectif.getId(), aDoubleValidation("inconnu"))).hasMessageContaining("Aucun utilisateur");
+        verify(depot, never()).save(any());
+
+        assertThat(service.creer(objectif.getId(), aDoubleValidation("dg")).autoriteValidationId()).isEqualTo("dg");
+        verify(personnes).exiger("dg", DIRECTION);
     }
 }

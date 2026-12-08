@@ -6,12 +6,8 @@ import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.planification.pilotage.journal.ActionJournal;
 import com.qualiapproche.planification.pilotage.journal.Journal;
 import com.qualiapproche.planification.pilotage.notification.Cloche;
-import com.qualiapproche.planification.pilotage.processus.AnnuaireClient;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
-import com.qualiapproche.planification.pilotage.processus.ReferentielClient;
 import com.qualiapproche.planification.pilotage.processus.RoleSurLeProcessus;
-import feign.FeignException;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -20,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -37,7 +32,6 @@ import java.util.UUID;
  *       les deux, la seconde est refusée en 409.</li>
  * </ul>
  */
-@Slf4j
 @Service
 public class HabilitationService {
 
@@ -45,18 +39,16 @@ public class HabilitationService {
 
     private final HabilitationProcessusRepository depot;
     private final ProcessusService processus;
-    private final ReferentielClient referentiel;
-    private final AnnuaireClient annuaire;
+    private final PersonnesDeLaDirection personnes;
     private final Journal journal;
     private final Cloche cloche;
     private final ApplicationEventPublisher evenements;
 
-    public HabilitationService(HabilitationProcessusRepository depot, ProcessusService processus, ReferentielClient referentiel,
-                               AnnuaireClient annuaire, Journal journal, Cloche cloche, ApplicationEventPublisher evenements) {
+    public HabilitationService(HabilitationProcessusRepository depot, ProcessusService processus, PersonnesDeLaDirection personnes,
+                               Journal journal, Cloche cloche, ApplicationEventPublisher evenements) {
         this.depot = depot;
         this.processus = processus;
-        this.referentiel = referentiel;
-        this.annuaire = annuaire;
+        this.personnes = personnes;
         this.journal = journal;
         this.cloche = cloche;
         this.evenements = evenements;
@@ -91,7 +83,7 @@ public class HabilitationService {
             throw refus("Le rôle est PILOTE ou COPILOTE : la consultation ne se nomme pas, elle vient de la portée.");
         }
         StructureDto leProcessus = processusDeMaDirection(saisie.structureId());
-        Personne personne = personneDeLaDirection(saisie.utilisateurId().strip(), processus.directionDe(leProcessus));
+        PersonnesDeLaDirection.Personne personne = personnes.exiger(saisie.utilisateurId().strip(), processus.directionDe(leProcessus));
 
         depot.findByStructureIdAndUtilisateurIdAndDateFinIsNull(leProcessus.getId(), personne.id()).ifPresent(deja -> {
             throw conflit(personne.nom() + " est déjà " + libelle(deja.getRole()) + " de ce processus.");
@@ -122,7 +114,7 @@ public class HabilitationService {
             throw refus("Le processus et le nouveau pilote sont obligatoires.");
         }
         StructureDto leProcessus = processusDeMaDirection(structureId);
-        Personne personne = personneDeLaDirection(saisie.utilisateurId().strip(), processus.directionDe(leProcessus));
+        PersonnesDeLaDirection.Personne personne = personnes.exiger(saisie.utilisateurId().strip(), processus.directionDe(leProcessus));
         LocalDate aujourdhui = LocalDate.now();
 
         depot.findByStructureIdAndRoleAndDateFinIsNull(structureId, RoleSurLeProcessus.PILOTE).ifPresent(ancien -> {
@@ -186,7 +178,7 @@ public class HabilitationService {
         }
     }
 
-    private static HabilitationProcessus nouvelle(Personne personne, StructureDto leProcessus, RoleSurLeProcessus role) {
+    private static HabilitationProcessus nouvelle(PersonnesDeLaDirection.Personne personne, StructureDto leProcessus, RoleSurLeProcessus role) {
         return HabilitationProcessus.builder()
                 .utilisateurId(personne.id())
                 .utilisateurNom(personne.nom())
@@ -207,51 +199,6 @@ public class HabilitationService {
         return leProcessus;
     }
 
-    private record Personne(String id, String nom, String email) {
-    }
-
-    /** La personne, si l'annuaire la connaît, active, et rattachée à la direction du processus. */
-    private Personne personneDeLaDirection(String utilisateurId, UUID directionDuProcessus) {
-        Map<?, ?> fiche;
-        try {
-            Map<String, Object> reponse = annuaire.utilisateur(utilisateurId);
-            Object donnees = reponse == null ? null : reponse.getOrDefault("data", reponse);
-            fiche = donnees instanceof Map<?, ?> m ? m : null;
-        } catch (FeignException.NotFound e) {
-            fiche = null;
-        } catch (FeignException e) {
-            log.warn("Annuaire illisible pour l'utilisateur {} : {}", utilisateurId, e.getMessage());
-            throw new BusinessException("L'annuaire des utilisateurs est momentanément indisponible.", HttpStatus.SERVICE_UNAVAILABLE);
-        }
-        if (fiche == null || fiche.get("userId") == null) {
-            throw refus("Aucun utilisateur ne porte cet identifiant : " + utilisateurId);
-        }
-        if (Boolean.FALSE.equals(fiche.get("enabled"))) {
-            throw refus("Ce compte est désactivé : il ne peut pas être nommé.");
-        }
-        if (!Objects.equals(directionDeLaStructure(texte(fiche.get("structure"))), directionDuProcessus)) {
-            throw refus("Cette personne n'est pas rattachée à la direction du processus.");
-        }
-        String email = texte(fiche.get("email"));
-        String nom = String.join(" ", List.of(texte(fiche.get("firstName")), texte(fiche.get("lastName")))
-                .stream().filter(t -> !t.isBlank()).toList());
-        return new Personne(utilisateurId, nom.isBlank() ? email : nom, email.isBlank() ? null : email);
-    }
-
-    private UUID directionDeLaStructure(String structureId) {
-        if (structureId.isBlank()) {
-            return null;
-        }
-        try {
-            StructureDto structure = referentiel.structure(UUID.fromString(structureId));
-            return structure == null ? null : processus.directionDe(structure);
-        } catch (IllegalArgumentException | FeignException.NotFound e) {
-            return null;
-        } catch (FeignException e) {
-            throw new BusinessException("Le référentiel des processus est momentanément indisponible.", HttpStatus.SERVICE_UNAVAILABLE);
-        }
-    }
-
     /** La cloche de la personne nommée : elle part avec la transaction, ou pas du tout. */
     private void prevenir(HabilitationProcessus h) {
         cloche.sonner(h.getUtilisateurId(), "PILOTAGE_HABILITATION:" + h.getId(), "PILOTAGE_HABILITATION",
@@ -266,10 +213,6 @@ public class HabilitationService {
 
     private static String libelle(RoleSurLeProcessus role) {
         return role == RoleSurLeProcessus.PILOTE ? "pilote" : "copilote";
-    }
-
-    private static String texte(Object valeur) {
-        return valeur == null ? "" : valeur.toString().strip();
     }
 
     private static BusinessException refus(String message) {

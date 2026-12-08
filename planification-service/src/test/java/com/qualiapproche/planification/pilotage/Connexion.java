@@ -32,6 +32,14 @@ public final class Connexion {
                 Arrays.stream(autorites).map(SimpleGrantedAuthority::new).toList()));
     }
 
+    /** Un jeton sans {@code direction_id} ni {@code structure_id} : un compte rattaché à rien, le super admin par exemple. */
+    public static void sansRattachement(String... autorites) {
+        Jwt jeton = Jwt.withTokenValue("jeton").header("alg", "none").subject("utilisateur")
+                .claim("preferred_username", "superadmin").build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jeton,
+                Arrays.stream(autorites).map(SimpleGrantedAuthority::new).toList()));
+    }
+
     public static void fermer() {
         SecurityContextHolder.clearContext();
     }

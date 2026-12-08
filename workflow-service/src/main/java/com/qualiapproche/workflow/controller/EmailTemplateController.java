@@ -70,6 +70,20 @@ public class EmailTemplateController {
         return ResponseEntity.ok(emailTemplateService.updateTemplate(id, dto));
     }
 
+    /** Aperçu d'un modèle, enregistré ou en cours de rédaction, rendu avec des valeurs d'exemple. */
+    @PostMapping("/apercu")
+    @PreAuthorize("@perm.canRead(this)")
+    public ResponseEntity<com.qualiapproche.common.dto.ApercuDeCourrielDto> apercu(@RequestBody EmailTemplateDto dto) {
+        return ResponseEntity.ok(emailTemplateService.apercu(dto));
+    }
+
+    /** Rétablit un modèle livré dans sa version d'origine : objet, contenu et corps. */
+    @PostMapping("/{id}/retablir")
+    @PreAuthorize("@perm.canUpdate(this)")
+    public ResponseEntity<EmailTemplateDto> retablir(@PathVariable UUID id) {
+        return ResponseEntity.ok(emailTemplateService.retablir(id));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("@perm.canDelete(this)")
     public ResponseEntity<Void> deleteTemplate(@PathVariable UUID id) {

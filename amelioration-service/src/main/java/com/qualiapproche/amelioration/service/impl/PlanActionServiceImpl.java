@@ -67,6 +67,7 @@ public class PlanActionServiceImpl implements PlanActionService {
     private final WorkflowClient workflowClient;
     private final com.qualiapproche.amelioration.messagerie.MessagesAuMoteur messagesAuMoteur;
     private final PermissionChecker permissionChecker;
+    private final com.qualiapproche.amelioration.messagerie.RappelsDEcheanceParCourriel rappelsDEcheance;
 
     /**
      * Repère stable de l'alerte d'échéance, partagé avec la cloche.
@@ -561,20 +562,8 @@ public class PlanActionServiceImpl implements PlanActionService {
                 continue;
             }
 
-            if (joursRestants >= 1) {
-                sendMailService.sendMailToUserAfterDemandImputed(action.getResponsableEmail(), subject, link,
-                        "alertePlanAction", action.getResponsableNomComplet(), action.getNumeroNc(),
-                        String.valueOf(joursRestants));
-            } else if (joursRestants == 0) {
-                sendMailService.sendMailToUserAfterDemandImputed(action.getResponsableEmail(), subject, link,
-                        "alerteLastDay", action.getResponsableNomComplet(), action.getNumeroNc(),
-                        String.valueOf(joursRestants));
-            } else {
-
-                sendMailService.sendMailToUserAfterDemandImputed(action.getResponsableEmail(), subject, link,
-                        "alerteEpuise", action.getResponsableNomComplet(), action.getNumeroNc(),
-                        String.valueOf(joursRestants));
-            }
+            // À venir, dernier jour ou dépassée : le contenu suit le délai, mis en page par le gabarit maître.
+            rappelsDEcheance.envoyer(action, joursRestants, subject, link);
 
             deposerLAlerte(action, joursRestants, link);
         }

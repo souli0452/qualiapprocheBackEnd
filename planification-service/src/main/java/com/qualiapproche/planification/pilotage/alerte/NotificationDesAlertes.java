@@ -7,6 +7,11 @@ import com.qualiapproche.common.enumeration.GraviteNotification;
 import com.qualiapproche.common.messagerie.AdressesMessagerie;
 import com.qualiapproche.common.messagerie.BoiteDEnvoi;
 import com.qualiapproche.common.messagerie.Courriels;
+import com.qualiapproche.common.messagerie.courriel.EmailCta;
+import com.qualiapproche.common.messagerie.courriel.EmailHighlight;
+import com.qualiapproche.common.messagerie.courriel.EmailMetaItem;
+import com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload;
+import com.qualiapproche.common.messagerie.courriel.EmailTone;
 import com.qualiapproche.planification.messagerie.MessageSortant;
 import com.qualiapproche.planification.pilotage.parametrage.CodesPilotage;
 import com.qualiapproche.planification.pilotage.parametrage.NiveauAlerte;
@@ -16,8 +21,6 @@ import com.qualiapproche.planification.pilotage.processus.ReferentielClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.Context;
 
 import java.util.List;
 import java.util.UUID;
@@ -29,29 +32,29 @@ import java.util.UUID;
  * <p>Tout passe par la boîte d'envoi, publiée après la transaction et rejouée si le courtier est
  * injoignable. Si l'annuaire l'est, rien ne part et l'alerte reste « non notifiée » : la ronde du
  * lendemain la reprend (UC-24, exception 3a).</p>
+ *
+ * <p>Le courriel est décrit, pas rendu : workflow-service le met en page dans le gabarit maître
+ * QualiSira, à la couleur de la gravité de l'alerte.</p>
  */
 @Slf4j
 @Component
 public class NotificationDesAlertes {
 
-    static final String GABARIT = "courriel/alertePilotage";
     static final String SOURCE = "PILOTAGE";
 
     private final Habilitations habilitations;
     private final ReferentielClient referentiel;
     private final BoiteDEnvoi<MessageSortant> boite;
     private final Courriels courriels;
-    private final TemplateEngine gabarits;
     private final String lienProcessus;
 
     public NotificationDesAlertes(Habilitations habilitations, ReferentielClient referentiel, BoiteDEnvoi<MessageSortant> boite,
-                                  Courriels courriels, TemplateEngine gabarits,
+                                  Courriels courriels,
                                   @Value("${qualisira.pilotage.lien-processus:}") String lienProcessus) {
         this.habilitations = habilitations;
         this.referentiel = referentiel;
         this.boite = boite;
         this.courriels = courriels;
-        this.gabarits = gabarits;
         this.lienProcessus = lienProcessus;
     }
 
@@ -93,20 +96,44 @@ public class NotificationDesAlertes {
                                 .build());
             }
             if (niveau.isNotifierEmail() && d.getEmail() != null && !d.getEmail().isBlank()) {
-                Context contexte = new Context();
-                contexte.setVariable("nomComplet", d.getNomComplet() == null ? "" : d.getNomComplet());
-                contexte.setVariable("niveau", niveau.getLibelle());
-                contexte.setVariable("couleur", niveau.getCouleur());
-                contexte.setVariable("regle", regle.getCode());
-                contexte.setVariable("processus", processus);
-                contexte.setVariable("message", alerte.getMessage());
-                contexte.setVariable("action", regle.getActionRecommandee());
-                contexte.setVariable("lien", lien);
-                courriels.envoyer(d.getEmail(), null, "Alerte " + niveau.getLibelle() + " — " + processus,
-                        gabarits.process(GABARIT, contexte), "pilotage-alerte");
+                courriels.envoyerGabarit(d.getEmail(), null, "Alerte " + niveau.getLibelle() + " — " + processus,
+                        courriel(alerte, regle, niveau, processus, lien, d.getNomComplet()), "pilotage-alerte");
             }
         }
         return true;
+    }
+
+    /** Le contenu du courriel d'alerte, à mettre en page dans le gabarit maître. */
+    static EmailTemplatePayload courriel(AlertePilotage alerte, TypeAlerte regle, NiveauAlerte niveau, String processus,
+                                         String lien, String nomComplet) {
+        return EmailTemplatePayload.builder()
+                .tone(ton(niveau))
+                .module("Pilotage")
+                .kicker("Alerte " + niveau.getLibelle())
+                .code(regle.getCode())
+                .title("Le pilotage du processus signale une alerte")
+                .preheader(alerte.getMessage() + " — " + processus)
+                .recipientName(nomComplet)
+                .paragraphs(List.of("Le dispositif de pilotage du processus « " + processus
+                        + " » a détecté une situation qui demande votre attention."))
+                .highlight(EmailHighlight.callout("Détail de l'alerte", alerte.getMessage(), null))
+                .metadata(List.of(
+                        new EmailMetaItem("Processus", processus),
+                        new EmailMetaItem("Niveau", regle.getCode() == null ? niveau.getLibelle()
+                                : niveau.getLibelle() + " (" + regle.getCode() + ")")))
+                .recommendedAction(regle.getActionRecommandee())
+                .cta(lien == null ? null : new EmailCta("Ouvrir le tableau de bord du processus", lien))
+                .reason("Vous recevez ce message en tant que pilote ou copilote du processus.")
+                .build();
+    }
+
+    /** Même échelle que la cloche : critique en rouge, élevé en orange, le reste en information. */
+    static EmailTone ton(NiveauAlerte niveau) {
+        return switch (gravite(niveau)) {
+            case URGENT -> EmailTone.DANGER;
+            case ATTENTION -> EmailTone.WARNING;
+            default -> EmailTone.INFO;
+        };
     }
 
     /** Le pilote et les copilotes du processus, une fois chacun : son équipe nommée (UC-20). */

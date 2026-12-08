@@ -2,6 +2,12 @@ package com.qualiapproche.planification.pilotage.exercice;
 
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.planification.pilotage.calcul.MoteurDeCalcul;
+import com.qualiapproche.planification.pilotage.indicateur.Indicateur;
+import com.qualiapproche.planification.pilotage.indicateur.IndicateurRepository;
+import com.qualiapproche.planification.pilotage.indicateur.PeriodesDeMesure;
+import com.qualiapproche.planification.pilotage.objectif.Objectif;
+import com.qualiapproche.planification.pilotage.objectif.ObjectifRepository;
 import com.qualiapproche.planification.pilotage.resultat.ResultatMesureRepository;
 import com.qualiapproche.planification.pilotage.resultat.StatutResultat;
 import lombok.RequiredArgsConstructor;
@@ -10,7 +16,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -28,6 +36,10 @@ public class ExerciceService {
 
     private final ExerciceRepository depot;
     private final ResultatMesureRepository resultats;
+    private final ObjectifRepository objectifs;
+    private final IndicateurRepository indicateurs;
+    private final PeriodesDeMesure periodes;
+    private final MoteurDeCalcul moteur;
 
     @Transactional(readOnly = true)
     public List<ExerciceDto> lister() {
@@ -49,12 +61,53 @@ public class ExerciceService {
         return ExerciceDto.de(depot.save(exercice));
     }
 
+    /**
+     * Modifie l'exercice. Ses dates (et son année, qui nomme les périodes) découpent les périodes de
+     * mesure de tous ses indicateurs : les changer les redécoupe, puis relance le calcul de ses
+     * processus — sans quoi saisie, retards et tableau de bord suivraient l'ancien calendrier.
+     *
+     * <p>Refusé dès qu'un résultat, même en brouillon, est saisi sur une période de l'exercice : la
+     * période qui le porte ne se redécoupe pas, et l'ancien calendrier côtoierait le nouveau.</p>
+     */
     @Transactional
     public ExerciceDto modifier(UUID id, ExerciceDto saisie) {
         Exercice exercice = sienOuRien(id);
         exigerOuvert(exercice);
+        int anneeAvant = exercice.getAnnee();
+        LocalDate debutAvant = exercice.getDateDebut();
+        LocalDate finAvant = exercice.getDateFin();
         recopier(saisie, exercice, exercice.getDirectionId());
-        return ExerciceDto.de(depot.save(exercice));
+        boolean calendrierChange = anneeAvant != exercice.getAnnee() || !Objects.equals(debutAvant, exercice.getDateDebut())
+                || !Objects.equals(finAvant, exercice.getDateFin());
+        if (!calendrierChange) {
+            return ExerciceDto.de(depot.save(exercice));
+        }
+        long saisis = resultats.compterDansLExercice(id, EnumSet.allOf(StatutResultat.class));
+        if (saisis > 0) {
+            throw new BusinessException("Des résultats sont déjà saisis sur l'exercice " + anneeAvant + " (" + saisis
+                    + ") : ses dates ne se changent plus, ses périodes de mesure ne pouvant plus être redécoupées.",
+                    HttpStatus.CONFLICT);
+        }
+        Exercice modifie = depot.save(exercice);
+        redecouper(modifie);
+        return ExerciceDto.de(modifie);
+    }
+
+    /** Redécoupe les périodes de tous les indicateurs de l'exercice, puis recalcule ses processus. */
+    private void redecouper(Exercice exercice) {
+        List<Objectif> sesObjectifs = objectifs.findAllByExerciceIdOrderByCodeAsc(exercice.getId());
+        if (sesObjectifs.isEmpty()) {
+            return;
+        }
+        for (Indicateur indicateur : indicateurs.findAllByObjectifIdInOrderByCodeAsc(sesObjectifs.stream().map(Objectif::getId).toList())) {
+            periodes.regenerer(indicateur, exercice);
+            if (!indicateur.isActif() && indicateur.getDateDesactivation() != null) {
+                // Un suivi arrêté n'attend rien après son arrêt : le nouveau découpage non plus.
+                periodes.arreter(indicateur, indicateur.getDateDesactivation());
+            }
+        }
+        sesObjectifs.stream().map(Objectif::getStructureId).distinct()
+                .forEach(processus -> moteur.recalculerProcessus(processus, exercice.getId(), exercice.getDirectionId()));
     }
 
     /**

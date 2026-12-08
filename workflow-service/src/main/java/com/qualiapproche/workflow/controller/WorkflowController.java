@@ -65,9 +65,39 @@ import com.qualiapproche.workflow.model.TypeRessource;
                 "nc-read", "nc-write", "nc-validate", "NC_READ", "CONSULTATION_NC",
                 "document-read", "document-write", "DOC_READ",
                 "demande-document-read", "demande-document-write",
-                "plan-action-read", "plan-action-write", "TRAITEMENT_PLAN"}
+                "plan-action-read", "plan-action-write", "TRAITEMENT_PLAN",
+                // Les résultats du pilotage passent eux aussi par un circuit.
+                "pilotage-read", "pilotage-write", "pilotage-validate"}
 )
 public class WorkflowController {
+
+    /**
+     * Garde de la lecture des instances : un service, ou un porteur de l'une des permissions de
+     * lecture déclarées sur ce contrôleur.
+     *
+     * <p>Pourquoi cette permission-là, et pas {@code workflow-read} seule : ces points d'entrée
+     * servent les écrans de chaque module — la liste des documents ({@code /instances/states},
+     * appelé du navigateur), le détail d'une non-conformité ou d'un plan d'action (relayés par
+     * amelioration-service sous le jeton de l'utilisateur), les compteurs des tableaux de bord
+     * ({@code /instances/avancement}). Les rôles qui les ouvrent — AGENT, PILOTE, COPILOTE,
+     * RESPONSABLE_QUALITE — détiennent tous l'une de ces permissions ({@code workflow-read},
+     * {@code nc-read}…), pas forcément {@code workflow-read} : le copilote ne l'a pas. La garde ne
+     * retire donc rien à un utilisateur métier ; elle ferme la porte au compte qui n'a aucun droit
+     * dans aucun module suivi par un circuit.</p>
+     *
+     * <p>Ce n'est pas un contrôle par dossier : le circuit ne connaît ni la confidentialité d'un
+     * document ni ses partages, qui appartiennent au module. Celui-ci reste seul juge de ce qu'il
+     * affiche.</p>
+     */
+    static final String GARDE_DE_LECTURE = "@perm.appelDeService() or @perm.canRead(this)";
+
+    /**
+     * En-têtes que la passerelle ajoute à toute requête qu'elle relaie, et qu'un appel Feign entre
+     * services ne porte pas : {@code RelaisDeLUtilisateur} ne transmet que le jeton et les
+     * permissions signées.
+     */
+    private static final List<String> EN_TETES_DE_LA_PASSERELLE =
+            List.of("X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Prefix", "Forwarded");
 
     private final WorkflowService workflowService;
     private final NotificationsUtilisateurService notificationsUtilisateurService;
@@ -148,12 +178,23 @@ public class WorkflowController {
         return ResponseEntity.ok(workflowService.getWorkflowById(workflowId));
     }
 
+    /**
+     * Dernière instance de circuit d'une ressource.
+     *
+     * <p>Gardée comme l'historique : elle porte les valeurs saisies à chaque étape, leur auteur et
+     * leur date. Ouverte jusqu'ici à quiconque était authentifié, elle livrait ces saisies pour
+     * n'importe quel identifiant de dossier — y compris à un compte sans aucun droit métier. Voir
+     * {@link #GARDE_DE_LECTURE}.</p>
+     */
+    @PreAuthorize(GARDE_DE_LECTURE)
     @GetMapping("/instances/{resourceId}")
     public ResponseEntity<WorkflowInstanceDto> getLastValidationInstance(@PathVariable UUID resourceId) {
         WorkflowInstanceDto instance = workflowService.getLastValidationInstance(resourceId);
         return instance != null ? ResponseEntity.ok(instance) : ResponseEntity.notFound().build();
     }
 
+    /** État complet d'une ressource, saisies comprises : même garde que l'historique. */
+    @PreAuthorize(GARDE_DE_LECTURE)
     @GetMapping("/instances/{resourceId}/state")
     public ResponseEntity<WorkflowStateDto> getWorkflowState(@PathVariable UUID resourceId) {
         WorkflowStateDto state = workflowService.getWorkflowStateForResource(resourceId);
@@ -167,8 +208,10 @@ public class WorkflowController {
 
     /**
      * États de plusieurs ressources en un seul appel, pour l'affichage d'une liste : sans cela,
-     * une page de N documents déclenchait N requêtes.
+     * une page de N documents déclenchait N requêtes. Même garde que l'état d'une seule ressource :
+     * le lot ne doit pas être le moyen de contourner celle-ci.
      */
+    @PreAuthorize(GARDE_DE_LECTURE)
     @PostMapping("/instances/states")
     public ResponseEntity<java.util.Map<UUID, WorkflowStateDto>> getWorkflowStates(
             @RequestBody List<UUID> resourceIds) {
@@ -184,7 +227,11 @@ public class WorkflowController {
      *
      * <p>C'est ce qui permet à un module de compter ses dossiers clos ou jamais soumis sans nommer
      * d'étape : la règle reste au circuit, elle ne se recopie pas ailleurs.</p>
+     *
+     * <p>Gardé comme les états : moins bavard, il dit tout de même, pour n'importe quel
+     * identifiant, si un dossier existe au circuit et où il en est.</p>
      */
+    @PreAuthorize(GARDE_DE_LECTURE)
     @PostMapping("/instances/avancement")
     public ResponseEntity<java.util.Map<UUID, AvancementCircuit>> avancementDesRessources(
             @RequestBody List<UUID> resourceIds) {
@@ -299,6 +346,30 @@ public class WorkflowController {
         return ResponseEntity.ok(workflowService.getValidationHistory(resourceId));
     }
 
+    /**
+     * Ouvre un circuit sur un dossier.
+     *
+     * <p><b>Réservé aux modules métier.</b> {@code titulaireId} et {@code structureId} viennent de
+     * la requête : laissé ouvert au navigateur, ce point d'entrée permettait à n'importe qui
+     * d'ouvrir un circuit sur un dossier existant — dont le circuit est clos, par exemple — en s'y
+     * inscrivant créateur et titulaire, dans la structure de son choix, puis d'en franchir les
+     * étapes réservées au titulaire jusqu'au rappel qui fait avancer le module.</p>
+     *
+     * <p>Il ne pouvait pas pour autant être réservé à {@code @perm.appelDeService()} : support-,
+     * amelioration- et planification-service l'appellent <b>dans la requête de l'utilisateur</b>,
+     * sous son jeton relayé, et c'est ce qui fait de lui le créateur du dossier ({@code @CREATEUR}).
+     * Ce sont eux qui nomment le titulaire et la structure — le responsable d'un plan d'action, le
+     * pilote nommé du processus, le processus audité — après leurs propres contrôles. Le front, lui,
+     * ne l'appelle jamais. D'où deux gardes :</p>
+     * <ul>
+     *   <li>la permission de lecture du circuit, comme ses autres points d'entrée
+     *       ({@link #GARDE_DE_LECTURE}) ;</li>
+     *   <li>le refus de tout appel qui arrive <b>par la passerelle</b> sans être un appel de
+     *       service : c'est le chemin du navigateur, et lui seul — un appel Feign va droit au
+     *       service. Voir {@link #arriveParLaPasserelle()}.</li>
+     * </ul>
+     */
+    @PreAuthorize(GARDE_DE_LECTURE)
     @PostMapping("/initiate")
     public ResponseEntity<WorkflowInstanceDto> initiateWorkflow(
             @RequestParam("resourceId") UUID resourceId,
@@ -314,6 +385,11 @@ public class WorkflowController {
             // Refusé à tout autre appelant : un utilisateur n'ouvre un dossier qu'en son nom.
             @RequestParam(value = "auNomDe", required = false) String auNomDe) {
 
+        if (arriveParLaPasserelle() && !perm.appelDeService()) {
+            throw new com.qualiapproche.common.exception.BusinessException(
+                    "Un circuit s'ouvre par le module du dossier, pas directement.",
+                    org.springframework.http.HttpStatus.FORBIDDEN);
+        }
         if (auNomDe == null || auNomDe.isBlank()) {
             return ResponseEntity.ok(workflowService.initiateWorkflow(
                     resourceId, resourceType, workflowId, titulaireId, reference, structureId));
@@ -384,5 +460,26 @@ public class WorkflowController {
 
         workflowService.executeDynamicTransition(resourceId, transitionCode, request);
         return ResponseEntity.ok().build();
+    }
+
+    /**
+     * La requête a-t-elle été relayée par la passerelle — c'est-à-dire vient-elle du navigateur ?
+     *
+     * <p>La passerelle ajoute les en-têtes {@code X-Forwarded-*} à tout ce qu'elle relaie, et un
+     * client ne peut pas les lui faire retirer. Un appel entre services ne les porte pas.</p>
+     *
+     * <p>Faute de ces en-têtes, l'appel est tenu pour un appel de service : c'est le cas sûr pour
+     * les modules, et un appel direct au service suppose déjà d'être sur le réseau interne. Si un
+     * mandataire placé devant ce service venait un jour à consommer ces en-têtes, la garde
+     * cesserait d'opérer sans rien casser — d'où la recommandation de fermer aussi ce chemin à la
+     * passerelle.</p>
+     */
+    private static boolean arriveParLaPasserelle() {
+        if (!(org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                instanceof org.springframework.web.context.request.ServletRequestAttributes attributs)) {
+            return false;
+        }
+        jakarta.servlet.http.HttpServletRequest requete = attributs.getRequest();
+        return EN_TETES_DE_LA_PASSERELLE.stream().anyMatch(nom -> requete.getHeader(nom) != null);
     }
 }

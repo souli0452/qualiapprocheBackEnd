@@ -1,0 +1,24 @@
+{
+  "ton": "INFO",
+  "module": "Non-Conformité",
+  "kicker": "Non-conformité transmise",
+  "titre": "Une non-conformité est transmise à votre processus pour traitement",
+  "paragraphes": [
+    "La non-conformité[ {numeroNc}] a été validée par le responsable qualité et vous est transmise en tant que processus destinataire.",
+    "Merci de procéder à son imputation à la personne chargée de proposer les actions de traitement."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [
+    {
+      "libelle": "Décision du responsable qualité",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Imputer la non-conformité",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

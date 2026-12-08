@@ -28,7 +28,6 @@ import com.qualiapproche.planification.pilotage.objectif.ObjectifRepository;
 import com.qualiapproche.planification.pilotage.parametrage.UniteMesure;
 import com.qualiapproche.planification.pilotage.parametrage.UniteMesureRepository;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
-import com.qualiapproche.planification.pilotage.processus.RoleSurLeProcessus;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,8 +61,9 @@ import java.util.stream.Collectors;
  *
  * <p><b>Qui fait quoi.</b> Saisir et soumettre : le pilote, le copilote du processus, ou le
  * responsable de la mesure de l'indicateur. Valider et rejeter : le pilote seul. Le module en
- * décide, par les habilitations ; le circuit, ouvert avec le pilote nommé pour titulaire, vérifie
- * seulement que celui qui décide est bien celui-là.</p>
+ * décide, par les habilitations ; le circuit, ouvert avec le pilote pour titulaire — nommé, ou en
+ * transition porteur unique du rôle PILOTE —, vérifie seulement que celui qui décide est bien
+ * celui-là.</p>
  *
  * <p><b>Le pilote qui saisit lui-même</b> valide d'un geste, sans circuit : « Enregistrer et
  * valider », le résultat portant la trace « auto-validé ». Le responsable qualité saisit comme le
@@ -292,10 +292,12 @@ public class ResultatService {
         exigerPreuve(indicateur, id);
 
         // Le pilote ne décide pas de la rectification qu'il demande : le responsable qualité en décide,
-        // et se désigne titulaire au moment de décider.
-        boolean decisionQualite = resultat.estUneRectification() && habilitations.monRoleSur(indicateur.getStructureId())
-                .filter(RoleSurLeProcessus.PILOTE::equals).isPresent();
-        String titulaire = decisionQualite ? null : habilitations.titulaireDesDecisions(indicateur.getStructureId()).orElse(null);
+        // et se désigne titulaire au moment de décider. Compte le rôle du demandeur, et non celui de qui
+        // soumet : demandée par le pilote puis soumise par son copilote, la rectification serait sinon
+        // allée au pilote, qui aurait validé sa propre demande.
+        boolean decisionQualite = resultat.estUneRectification()
+                && lireLAnnuaire(() -> habilitations.estPilote(indicateur.getStructureId(), resultat.getSaisiParId()));
+        String titulaire = decisionQualite ? null : lireLAnnuaire(() -> habilitations.titulaireDesDecisions(indicateur.getStructureId()));
         WorkflowSummaryDto circuitOuvrable = appelerLeCircuit(() -> circuit.circuitAOuvrir(FAMILLE));
         appelerLeCircuit(() -> circuit.ouvrir(id, FAMILLE, circuitOuvrable.getId(),
                 reference(resultat, indicateur, periode), indicateur.getStructureId().toString(), titulaire));
@@ -369,7 +371,7 @@ public class ResultatService {
         Indicateur indicateur = indicateurs.deLaDirection(resultat.getIndicateurId());
         PeriodeMesure periode = periodeOuRien(resultat.getPeriodeMesureId());
         String titulaire = resultat.isDecisionQualite() ? null
-                : habilitations.titulaireDesDecisions(indicateur.getStructureId()).orElse(null);
+                : lireLAnnuaire(() -> habilitations.titulaireDesDecisions(indicateur.getStructureId()));
         WorkflowSummaryDto circuitOuvrable = appelerLeCircuit(() -> circuit.circuitAOuvrir(FAMILLE));
         appelerLeCircuit(() -> circuit.ouvrir(id, FAMILLE, circuitOuvrable.getId(),
                 reference(resultat, indicateur, periode) + " · renvoyé par l'autorité", indicateur.getStructureId().toString(), titulaire));
@@ -397,6 +399,12 @@ public class ResultatService {
      * Une décision prise depuis l'écran du circuit, reçue par le courtier. Sans effet si le
      * résultat n'attend plus de décision : elle a déjà été appliquée par l'espace de pilotage.
      *
+     * <p>Son auteur est revérifié, comme le fait {@link #aDecider} pour une décision prise ici : le
+     * circuit ne connaît que le titulaire qu'on lui a désigné, et la permission de décider partout
+     * y passe outre. Une décision d'un autre que celui qu'attend le module est ignorée, avec un
+     * avertissement, plutôt que refusée : rendre le message au courtier ne la rendrait pas plus
+     * recevable.</p>
+     *
      * @param issue {@code APPROVED}, {@code REJECTED} ; toute autre valeur est ignorée
      */
     @Transactional
@@ -410,9 +418,19 @@ public class ResultatService {
         if (resultat.getStatut() != StatutResultat.SOUMIS) {
             return;
         }
-        if ("APPROVED".equalsIgnoreCase(issue)) {
+        boolean approuve = "APPROVED".equalsIgnoreCase(issue);
+        if (!approuve && !"REJECTED".equalsIgnoreCase(issue)) {
+            return;
+        }
+        if (!auteurAttendu(resultat, auteurId)) {
+            log.warn("Décision {} du circuit sur le résultat {} ignorée : son auteur {} n'est pas {}.", issue, id, auteurId,
+                    resultat.isDecisionQualite() ? "le responsable qualité attendu (il est le demandeur de la rectification)"
+                            : "le pilote du processus " + resultat.getStructureId());
+            return;
+        }
+        if (approuve) {
             accepter(resultat, auteurId, auteurNom);
-        } else if ("REJECTED".equalsIgnoreCase(issue)) {
+        } else {
             refuser(resultat, commentaire != null && !commentaire.isBlank() ? commentaire.strip() : "Rejeté depuis le circuit");
         }
     }
@@ -653,6 +671,50 @@ public class ResultatService {
         return resultat;
     }
 
+    /**
+     * L'auteur d'une décision reçue du circuit est-il celui qu'attend le module ? Le titulaire des
+     * décisions du processus — son pilote nommé ou, en transition, le porteur unique du rôle PILOTE
+     * ({@link Habilitations#titulaireConnu}) ; pour la rectification que le pilote a demandée, le
+     * responsable qualité — et jamais le demandeur.
+     *
+     * <p>Le responsable qualité se reconnaît à sa permission, que seul son jeton porte : un rappel
+     * n'en a pas. Le circuit n'admet que le titulaire qu'il s'est désigné en décidant depuis
+     * l'espace de pilotage ({@link #aDecider}, qui vérifie la permission) ; le module tient ici ce
+     * qu'il sait seul, que le demandeur ne juge pas sa demande. L'annuaire injoignable (processus
+     * en transition) laisse remonter son erreur : le message revient au courtier, qui le
+     * relivrera.</p>
+     */
+    private boolean auteurAttendu(ResultatMesure resultat, String auteurId) {
+        if (auteurId == null || auteurId.isBlank()) {
+            return false;
+        }
+        if (resultat.isDecisionQualite()) {
+            return !auteurId.equals(resultat.getSaisiParId());
+        }
+        return habilitations.titulaireConnu(resultat.getStructureId()).map(auteurId::equals).orElse(false);
+    }
+
+    /** Le titulaire attendu, l'annuaire injoignable valant « inconnu » : le refus du circuit est alors dit tel quel. */
+    private Optional<String> titulaireConnu(UUID processusId) {
+        try {
+            return habilitations.titulaireConnu(processusId);
+        } catch (FeignException e) {
+            log.warn("Annuaire injoignable, titulaire du processus {} inconnu : {}", processusId, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /** Une question à l'annuaire pendant une requête : injoignable, 503, et rien n'est enregistré. */
+    private static <T> T lireLAnnuaire(Supplier<T> lecture) {
+        try {
+            return lecture.get();
+        } catch (FeignException e) {
+            log.warn("Annuaire injoignable : {}", e.getMessage());
+            throw new BusinessException("L'annuaire des utilisateurs est momentanément indisponible : rien n'a été enregistré.",
+                    HttpStatus.SERVICE_UNAVAILABLE);
+        }
+    }
+
     private void verifierBornes(Indicateur indicateur, BigDecimal valeur) {
         UniteMesure unite = unites.findById(indicateur.getUniteMesureId()).orElse(null);
         if (unite == null) {
@@ -671,6 +733,9 @@ public class ResultatService {
      */
     private void accepter(ResultatMesure resultat, String auteurId, String auteurNom) {
         noterLaValidation(resultat, auteurId, auteurNom);
+        // Le pilote qui valide le résultat qu'il a lui-même saisi s'auto-valide, circuit ou non : la
+        // trace est la même que par « Enregistrer et valider ».
+        resultat.setAutoValide(auteurId != null && auteurId.equals(resultat.getSaisiParId()));
         Indicateur indicateur = indicateursLus.findById(resultat.getIndicateurId()).orElse(null);
         if (indicateur != null && indicateur.isDoubleValidation()) {
             attendreLaConfirmation(resultat, indicateur, ActionJournal.VALIDATION, StatutResultat.SOUMIS);
@@ -786,9 +851,11 @@ public class ResultatService {
     }
 
     /**
-     * Transmet la décision au circuit. Refusée alors que l'appelant est le pilote nommé, c'est que
-     * le dossier n'a pas suivi un changement de pilote (circuit injoignable à ce moment-là) : le
-     * titulaire est reporté, puis la décision transmise une seconde fois.
+     * Transmet la décision au circuit. Refusée alors que l'appelant est le titulaire attendu (pilote
+     * nommé, ou porteur unique du rôle en transition), c'est que le dossier n'a pas suivi un
+     * changement de pilote (circuit injoignable à ce moment-là), ou qu'il a été ouvert sans titulaire
+     * avant que le circuit ne l'exige : le titulaire est reporté, puis la décision transmise une
+     * seconde fois.
      */
     private Void decider(ResultatMesure resultat, Runnable decision) {
         try {
@@ -796,9 +863,8 @@ public class ResultatService {
             return null;
         } catch (FeignException.Forbidden refus) {
             String moi = SecurityUtils.getCurrentUserId();
-            boolean piloteNomme = moi != null && habilitations.piloteNomme(resultat.getStructureId())
-                    .map(p -> moi.equals(p.getUtilisateurId())).orElse(false);
-            if (!piloteNomme || !titulaires.designer(resultat.getId(), moi)) {
+            boolean titulaireAttendu = moi != null && titulaireConnu(resultat.getStructureId()).map(moi::equals).orElse(false);
+            if (!titulaireAttendu || !titulaires.designer(resultat.getId(), moi)) {
                 throw refus;
             }
         }

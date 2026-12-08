@@ -1,0 +1,24 @@
+{
+  "ton": "WARNING",
+  "module": "GED",
+  "kicker": "Document renvoyé",
+  "titre": "Votre document vous est retourné pour correction",
+  "paragraphes": [
+    "Le document que vous avez déposé vous est retourné[ par {auteur}] : il n'a pas été retenu en l'état.",
+    "Reprenez-le à partir du motif indiqué ci-dessous, puis soumettez-le de nouveau : le circuit repart de la vérification, sans qu'il faille rouvrir un dossier."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du document",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Motif invoqué",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre le document",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit documentaire."
+}

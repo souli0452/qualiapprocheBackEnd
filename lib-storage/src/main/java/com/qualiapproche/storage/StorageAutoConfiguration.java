@@ -27,13 +27,25 @@ import org.springframework.context.annotation.Conditional;
 @EnableConfigurationProperties(StorageProperties.class)
 public class StorageAutoConfiguration {
 
+    /** Établir la connexion au serveur de fichiers. */
+    static final long DELAI_CONNEXION_MS = 5_000;
+    /** Envoyer ou recevoir un fichier : assez pour une pièce de 25 Mo sur une liaison lente. */
+    static final long DELAI_TRANSFERT_MS = 60_000;
+
+    /**
+     * Le client du serveur de fichiers, aux délais bornés : sans eux, ceux d'OkHttp (cinq minutes)
+     * gardaient la requête — et sa connexion à la base, le dépôt se faisant en transaction — tant
+     * qu'un serveur de fichiers lent ne répondait pas.
+     */
     @Bean
     @ConditionalOnMissingBean
     public MinioClient minioClient(StorageProperties properties) {
-        return MinioClient.builder()
+        MinioClient client = MinioClient.builder()
                 .endpoint(properties.getUrl())
                 .credentials(properties.getAccessKey(), properties.getSecretKey())
                 .build();
+        client.setTimeout(DELAI_CONNEXION_MS, DELAI_TRANSFERT_MS, DELAI_TRANSFERT_MS);
+        return client;
     }
 
     @Bean

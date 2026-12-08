@@ -1,0 +1,24 @@
+{
+  "ton": "WARNING",
+  "module": "GED",
+  "kicker": "Demande renvoyée",
+  "titre": "Votre demande vous est renvoyée",
+  "paragraphes": [
+    "La demande que vous avez formée sur un document vous est renvoyée[ par {auteur}] : elle n'a pas été retenue en l'état.",
+    "Reprenez-la à partir du motif indiqué ci-dessous et soumettez-la de nouveau. Une demande renvoyée n'est pas perdue : c'est la même qui repart, avec son historique."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du document",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Motif invoqué",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre la demande",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit documentaire."
+}

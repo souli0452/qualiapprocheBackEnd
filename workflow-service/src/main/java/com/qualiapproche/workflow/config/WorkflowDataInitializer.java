@@ -979,10 +979,19 @@ public class WorkflowDataInitializer implements CommandLineRunner {
     /**
      * Circuit par défaut d'un résultat de mesure du pilotage par processus (planification-service).
      *
-     * <p>Une seule étape : le pilote du processus valide ou rejette le résultat soumis. Le circuit
-     * s'ouvre dans la structure du processus, ce qui réserve la décision à son pilote et non à
-     * ceux des autres processus. Les deux issues terminent le circuit : un résultat rejeté est
-     * corrigé dans le module, puis soumis de nouveau, ce qui ouvre un nouveau circuit.</p>
+     * <p>Une seule étape : le titulaire du dossier valide ou rejette le résultat soumis. Les deux
+     * issues terminent le circuit : un résultat rejeté est corrigé dans le module, puis soumis de
+     * nouveau, ce qui ouvre un nouveau circuit.</p>
+     *
+     * <p><b>Le titulaire, et non le rôle {@code PILOTE}.</b> C'est le module qui sait qui décide :
+     * le pilote <i>nommé</i> du processus, ou le responsable qualité quand le pilote a lui-même
+     * demandé la rectification — il ne juge pas sa propre demande. Le module l'inscrit comme
+     * titulaire à l'ouverture du circuit, ou le redésigne ensuite. Le rôle disait autre chose : il
+     * ouvrait la décision à tout porteur de {@code PILOTE} dans la structure — un ancien pilote
+     * resté doté du rôle, un pilote d'intérim — et la fermait au responsable qualité, que le module
+     * désigne pourtant pour les rectifications. L'habilitation est posée sur les transitions, qui
+     * priment sur l'étape. Voir {@link RattrapageDesResultatsDeMesure} pour les installations où
+     * ce circuit est déjà en base.</p>
      */
     static Workflow circuitResultatMesureParDefaut() {
         Workflow workflow = Workflow.builder()
@@ -997,6 +1006,9 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .stepOrder(1)
                 .etatTraitement("A_VALIDER")
                 .description("Le pilote du processus valide ou rejette le résultat de mesure soumis")
+                // Le rôle de l'étape ne sert plus qu'à adresser le courriel d'étape aux pilotes de
+                // la structure, et à concorder avec le catalogue partagé (common). La décision, elle,
+                // est portée par les transitions, dont l'habilitation prime : le titulaire.
                 .responsableRole("PILOTE")
                 .emailTemplateCode("resultatAValider")
                 .build();
@@ -1005,13 +1017,13 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         aValider.getTransitions().add(WorkflowTransition.builder()
                 .fromStep(aValider).terminal(true)
                 .decision(StepDecision.APPROUVE).label("Valider le résultat")
-                .requiredRole("PILOTE")
+                .requiredRole(HABILITATION_TITULAIRE)
                 .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
         // Rejeter renvoie le résultat à son auteur pour correction : ce n'est pas un refus ferme.
         aValider.getTransitions().add(WorkflowTransition.builder()
                 .fromStep(aValider).terminal(true)
                 .decision(StepDecision.REJETE).label("Rejeter pour correction")
-                .requiredRole("PILOTE")
+                .requiredRole(HABILITATION_TITULAIRE)
                 .icon("pi pi-undo").severity(SeveriteAction.WARN).build());
 
         workflow.addStep(aValider);

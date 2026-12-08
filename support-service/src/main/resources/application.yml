@@ -4,8 +4,11 @@ server:
 spring:
   servlet:
     multipart:
-      max-file-size: 1GB
-      max-request-size: 1GB
+      # Alignée sur ReglesDePieceJointe (25 Mo par pièce) ; la requête garde une marge pour les
+      # champs du formulaire. À 1 Go, le serveur acceptait — et mettait en mémoire tampon — ce que
+      # les règles métier refusaient ensuite. L'écran de dépôt annonce 20 Mo.
+      max-file-size: 25MB
+      max-request-size: 30MB
   application:
     name: support-service
   datasource:
@@ -122,6 +125,10 @@ spring:
     user: ${ARTEMIS_USER:qualisira}
     password: ${ARTEMIS_PASSWORD}
 qualisira:
+  documents:
+    # Adresse d'un document dans le frontal, pour le bouton du courriel de partage ; {id} y est
+    # substitué. Sans FRONTEND_URL, le courriel part sans bouton plutôt qu'avec un lien mort.
+    lien-document: ${FRONTEND_URL:}/gestion-documentaire/documents?documentId={id}
   messagerie:
     relais-ms: ${MESSAGERIE_RELAIS_MS:10000}          # délai entre deux passages du relais
     premier-relais-ms: 15000                           # après le démarrage

@@ -1,6 +1,7 @@
 package com.qualiapproche.userservice.service.impl;
 
 import com.qualiapproche.common.messagerie.Courriels;
+import com.qualiapproche.common.messagerie.courriel.CourrielsDeCompte;
 import com.qualiapproche.common.service.SendMailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,32 +34,28 @@ public class SendMailServiceImpl implements SendMailService {
     private final TemplateEngine templateEngine;
     private final Courriels courriels;
 
+    /**
+     * Les courriels de compte portent un mot de passe ou un lien à jeton : ils partent en
+     * confidentiel, mis en page dans le gabarit maître, et leur contenu est effacé de la boîte
+     * d'envoi dès sa publication.
+     */
     @Override
     public void sendVerificationEmail(String recipientEmail, String firstName, String lastName, String password,
             String url) {
-        Map<String, Object> variables = new HashMap<>();
-        variables.put("firstName", firstName);
-        variables.put("lastName", lastName);
-        variables.put("temporaryPassword", password);
-        variables.put("verificationLink", url);
-        deposerConfidentiel(recipientEmail, "Vérification de votre compte", "verificationEmailTemplate.html", variables);
+        courriels.envoyerGabaritConfidentiel(recipientEmail, "Vérification de votre compte",
+                CourrielsDeCompte.activation(firstName, lastName, password, url), "verificationEmailTemplate");
     }
 
     @Override
     public void sendReinitializePasswordEmail(String recipientEmail, String resetUrl) {
-        Map<String, Object> variables = new HashMap<>();
-        variables.put("resetLink", resetUrl);
-        deposerConfidentiel(recipientEmail, "Réinitialisation de votre mot de passe",
-                "reinitializePasswordEmailTemplate.html", variables);
+        courriels.envoyerGabaritConfidentiel(recipientEmail, "Réinitialisation de votre mot de passe",
+                CourrielsDeCompte.reinitialisation(resetUrl), "reinitializePasswordEmailTemplate");
     }
 
     @Override
     public void sendResetPasswordEmail(String recipientEmail, String temporaryPassword, String url) {
-        Map<String, Object> variables = new HashMap<>();
-        variables.put("temporaryPassword", temporaryPassword);
-        variables.put("url", url);
-        deposerConfidentiel(recipientEmail, "Votre nouveau mot de passe temporaire", "resetPasswordEmailTemplate.html",
-                variables);
+        courriels.envoyerGabaritConfidentiel(recipientEmail, "Votre nouveau mot de passe temporaire",
+                CourrielsDeCompte.nouveauMotDePasse(temporaryPassword, url), "resetPasswordEmailTemplate");
     }
 
     /** Sans copie au responsable qualité : user-service n'a pas accès aux réglages de l'organisation. */
@@ -81,16 +78,6 @@ public class SendMailServiceImpl implements SendMailService {
             corps = HtmlUtils.htmlEscape(corps).replace("\n", "<br>");
         }
         courriels.envoyer(recipientEmail, null, subject, corps, "message");
-    }
-
-    /**
-     * Un courriel qui porte un mot de passe ou un lien à jeton : il part comme les autres, mais son
-     * contenu ne reste pas dans la boîte d'envoi une fois publié.
-     */
-    private void deposerConfidentiel(String destinataire, String sujet, String gabarit, Map<String, Object> variables) {
-        Context context = new Context();
-        context.setVariables(variables);
-        courriels.envoyerConfidentiel(destinataire, sujet, templateEngine.process(gabarit, context), gabarit);
     }
 
     private void deposer(String destinataire, String copie, String sujet, String gabarit, Map<String, Object> variables) {

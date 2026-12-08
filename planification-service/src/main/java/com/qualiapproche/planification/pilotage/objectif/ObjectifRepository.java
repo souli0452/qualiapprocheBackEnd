@@ -16,4 +16,7 @@ public interface ObjectifRepository extends JpaRepository<Objectif, UUID> {
     List<Objectif> findAllByDirectionIdAndActifTrue(UUID directionId);
 
     List<Objectif> findAllByActifTrue();
+
+    /** Tous les objectifs d'un exercice, actifs ou non : le redécoupage de ses périodes les reprend tous. */
+    List<Objectif> findAllByExerciceIdOrderByCodeAsc(UUID exerciceId);
 }

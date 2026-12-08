@@ -127,6 +127,16 @@ class WorkflowControllerAutorisationTest {
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+    }
+
+    /** Simule une requête relayée par la passerelle : elle y gagne ses en-têtes X-Forwarded-*. */
+    private void viaLaPasserelle() {
+        org.springframework.mock.web.MockHttpServletRequest aRequete =
+                new org.springframework.mock.web.MockHttpServletRequest();
+        aRequete.addHeader("X-Forwarded-For", "203.0.113.7");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(aRequete));
     }
 
     private void authentifierAvec(String... permissions) {
@@ -226,17 +236,111 @@ class WorkflowControllerAutorisationTest {
     // ------------------------------------------------------------------ non-régression inter-services
 
     @Test
-    @DisplayName("Le pilotage des instances reste ouvert : il est appelé de service à service, "
-            + "sans en-tête de permissions, et son habilitation est portée par les transitions")
-    void pilotageDesInstances_nonSoumisAuxPermissions() {
+    @DisplayName("Les décisions restent ouvertes à la sécurité de méthode : leur habilitation est "
+            + "portée par les transitions")
+    void decisions_nonSoumisesAuxPermissions() {
         authentifierAvec("aucune-permission-utile");
 
         assertNonBloqueParLaSecurite(() -> controller.getAllWorkflows());
-        assertNonBloqueParLaSecurite(() -> controller.getWorkflowState(UUID.randomUUID()));
-        assertNonBloqueParLaSecurite(() -> controller.getLastValidationInstance(UUID.randomUUID()));
-        assertNonBloqueParLaSecurite(() -> controller.initiateWorkflow(UUID.randomUUID(), "DOCUMENT", workflowId, null, null, null, null));
         assertNonBloqueParLaSecurite(() -> controller.validateStep(UUID.randomUUID(), null));
         assertNonBloqueParLaSecurite(() -> controller.rejectStep(UUID.randomUUID(), null));
+    }
+
+    // ------------------------------------------------------------------ lecture des instances
+
+    @Test
+    @DisplayName("Un compte sans aucun droit métier ne lit ni l'instance, ni l'état, ni les saisies d'un dossier")
+    void lectureDesInstances_sansDroitMetier_refusee() {
+        authentifierAvec("aucune-permission-utile");
+        UUID aDossier = UUID.randomUUID();
+
+        assertThatThrownBy(() -> controller.getLastValidationInstance(aDossier))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.getWorkflowState(aDossier))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.getWorkflowStates(List.of(aDossier)))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.avancementDesRessources(List.of(aDossier)))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.getValidationHistory(aDossier))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(validationInstanceRepository, never())
+                .findTopByResourceIdOrderByStartedAtDesc(any());
+    }
+
+    @Test
+    @DisplayName("Les rôles métier qui ouvrent ces écrans les lisent toujours, copilote compris (sans workflow-read)")
+    void lectureDesInstances_rolesMetier_autorisee() {
+        // AGENT, PILOTE, RESPONSABLE_QUALITE : workflow-read ; COPILOTE : nc-read seulement ;
+        // un rôle composé pour le seul pilotage : pilotage-read.
+        for (String aPermission : List.of("workflow-read", "nc-read", "document-read", "pilotage-read")) {
+            authentifierAvec(aPermission);
+            UUID aDossier = UUID.randomUUID();
+
+            assertNonBloqueParLaSecurite(() -> controller.getLastValidationInstance(aDossier));
+            assertNonBloqueParLaSecurite(() -> controller.getWorkflowState(aDossier));
+            assertNonBloqueParLaSecurite(() -> controller.getWorkflowStates(List.of(aDossier)));
+            assertNonBloqueParLaSecurite(() -> controller.avancementDesRessources(List.of(aDossier)));
+        }
+    }
+
+    @Test
+    @DisplayName("Un service lit l'état des dossiers sans permission applicative")
+    void lectureDesInstances_appelDeService_autorisee() {
+        authentifierAvec("SERVICE_TECHNIQUE");
+
+        assertNonBloqueParLaSecurite(() -> controller.getWorkflowState(UUID.randomUUID()));
+        assertNonBloqueParLaSecurite(() -> controller.getWorkflowStates(List.of(UUID.randomUUID())));
+        assertNonBloqueParLaSecurite(() -> controller.avancementDesRessources(List.of(UUID.randomUUID())));
+    }
+
+    // ------------------------------------------------------------------ ouverture d'un circuit
+
+    @Test
+    @DisplayName("Un compte sans aucun droit métier n'ouvre pas de circuit")
+    void ouverture_sansDroitMetier_refusee() {
+        authentifierAvec("aucune-permission-utile");
+
+        assertThatThrownBy(() -> controller.initiateWorkflow(UUID.randomUUID(), "DOCUMENT", workflowId,
+                "moi", null, "ma-structure", null))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(validationInstanceRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Depuis le navigateur, un utilisateur ne s'ouvre pas de circuit en s'en faisant titulaire")
+    void ouverture_parLaPasserelle_refuseeAUnUtilisateur() {
+        authentifierAvec("workflow-read", "workflow-write", "nc-write");
+        viaLaPasserelle();
+
+        assertThatThrownBy(() -> controller.initiateWorkflow(UUID.randomUUID(), "DOCUMENT", workflowId,
+                "agent-qualite", null, "sa-structure", null))
+                .isInstanceOf(com.qualiapproche.common.exception.BusinessException.class)
+                .hasMessageContaining("module du dossier");
+        verify(validationInstanceRepository, never()).save(any());
+        verify(workflowRepository, never()).findById(any());
+    }
+
+    @Test
+    @DisplayName("Un module ouvre le circuit dans la requête de l'utilisateur, sous son jeton relayé")
+    void ouverture_parUnModule_sousLeJetonDeLUtilisateur_autorisee() {
+        // Appel Feign : pas de X-Forwarded-*, permissions relayées — ici celles d'un copilote.
+        authentifierAvec("nc-read");
+
+        assertNonBloqueParLaSecurite(() -> controller.initiateWorkflow(UUID.randomUUID(), "DOCUMENT",
+                workflowId, "pilote-nomme", null, "structure-du-processus", null));
+        verify(workflowRepository).findById(workflowId);
+    }
+
+    @Test
+    @DisplayName("Un compte de service ouvre un circuit, même relayé par la passerelle")
+    void ouverture_appelDeService_autorisee() {
+        authentifierAvec("SERVICE_TECHNIQUE");
+        viaLaPasserelle();
+
+        assertNonBloqueParLaSecurite(() -> controller.initiateWorkflow(UUID.randomUUID(), "DOCUMENT",
+                workflowId, "pilote-nomme", null, "structure-du-processus", null));
+        verify(workflowRepository).findById(workflowId);
     }
 
     @Test

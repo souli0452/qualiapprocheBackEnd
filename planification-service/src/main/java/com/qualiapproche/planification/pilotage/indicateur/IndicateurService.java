@@ -1,11 +1,15 @@
 package com.qualiapproche.planification.pilotage.indicateur;
 
+import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.common.utils.SecurityUtils;
+import com.qualiapproche.planification.pilotage.PermissionsPilotage;
 import com.qualiapproche.planification.pilotage.calcul.MoteurDeCalcul;
 import com.qualiapproche.planification.pilotage.exercice.Exercice;
 import com.qualiapproche.planification.pilotage.exercice.ExerciceService;
+import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
+import com.qualiapproche.planification.pilotage.habilitation.PersonnesDeLaDirection;
 import com.qualiapproche.planification.pilotage.journal.ActionJournal;
 import com.qualiapproche.planification.pilotage.journal.Journal;
 import com.qualiapproche.planification.pilotage.numerotation.NumerotationDuPilotage;
@@ -17,6 +21,7 @@ import com.qualiapproche.planification.pilotage.parametrage.UniteMesureRepositor
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
 import com.qualiapproche.planification.pilotage.resultat.ResultatMesureRepository;
 import com.qualiapproche.planification.pilotage.resultat.StatutResultat;
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -56,6 +61,9 @@ public class IndicateurService {
     private final ResultatMesureRepository resultats;
     private final Journal journal;
     private final MoteurDeCalcul moteur;
+    private final PermissionChecker perm;
+    private final Habilitations habilitations;
+    private final PersonnesDeLaDirection personnes;
 
     /** Les indicateurs du processus, d'un exercice ou de tous ; les désactivés sur demande. */
     @Transactional(readOnly = true)
@@ -239,14 +247,39 @@ public class IndicateurService {
         cible.setSeuilCritique(saisie.seuilCritique());
         cible.setDelaiSaisieJours(saisie.delaiSaisieJours());
         cible.setPreuveObligatoire(saisie.preuveObligatoire());
+        recopierLaDoubleValidation(saisie, cible);
+        cible.setResponsableMesureId(responsable);
+        cible.setDateActivation(activation);
+    }
+
+    /**
+     * La double validation et son autorité : un paramètre de l'organisation, pas du pilote.
+     *
+     * <p>Le pilote a la main sur le reste de l'indicateur ; s'il l'avait aussi sur ce paramètre, il
+     * pourrait retirer la double validation le temps de valider seul, puis la remettre — ou choisir
+     * pour autorité son copilote. Le changer (l'activer, la retirer, changer d'autorité) demande donc
+     * la permission de paramétrage ; un formulaire qui la renvoie inchangée passe sans elle.</p>
+     *
+     * <p>L'autorité n'est ni le pilote ni un copilote du processus — elle confirme ce qu'ils ont
+     * validé — et c'est une personne active de la direction, vérifiée comme à la nomination. Le
+     * changement passe au journal avec les autres champs de l'indicateur ({@link Indicateur#releve}).</p>
+     */
+    private void recopierLaDoubleValidation(IndicateurSaisie saisie, Indicateur cible) {
         boolean doubleValidation = Boolean.TRUE.equals(saisie.doubleValidation());
-        String autorite = null;
+        String autorite = doubleValidation ? texteObligatoire(saisie.autoriteValidationId(),
+                "La double validation demande la personne qui confirmera les résultats.") : null;
+        if (doubleValidation == cible.isDoubleValidation() && Objects.equals(autorite, cible.getAutoriteValidationId())) {
+            return;
+        }
+        if (!perm.detient(PermissionsPilotage.PARAMETRAGE, PermissionsPilotage.CONFIG_GESTION)) {
+            throw new BusinessException("La double validation et son autorité se règlent avec la permission de paramétrage"
+                    + " du pilotage : voyez avec le responsable qualité.", HttpStatus.FORBIDDEN);
+        }
         if (doubleValidation) {
-            autorite = texteObligatoire(saisie.autoriteValidationId(),
-                    "La double validation demande la personne qui confirmera les résultats.");
             if (autorite.equals(SecurityUtils.getCurrentUserId())) {
                 throw refus("Le pilote ne confirme pas ses propres validations : choisissez une autre personne.");
             }
+            exigerUneAutoriteHorsDuProcessus(autorite, cible.getStructureId());
         }
         if (cible.getId() != null && cible.isDoubleValidation() && !doubleValidation
                 && resultats.existsByIndicateurIdAndStatutIn(cible.getId(), List.of(StatutResultat.A_CONFIRMER))) {
@@ -255,8 +288,21 @@ public class IndicateurService {
         }
         cible.setDoubleValidation(doubleValidation);
         cible.setAutoriteValidationId(autorite);
-        cible.setResponsableMesureId(responsable);
-        cible.setDateActivation(activation);
+    }
+
+    /** Ni pilote ni copilote du processus, et une personne active de la direction. */
+    private void exigerUneAutoriteHorsDuProcessus(String autorite, UUID processusId) {
+        boolean deLEquipe;
+        try {
+            deLEquipe = habilitations.roleDe(processusId, autorite).isPresent();
+        } catch (FeignException e) {
+            throw new BusinessException("L'annuaire des utilisateurs est momentanément indisponible.", HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        if (deLEquipe) {
+            throw refus("L'autorité de validation confirme ce que l'équipe du processus a validé : elle n'en est ni le pilote"
+                    + " ni un copilote. Choisissez une autre personne.");
+        }
+        personnes.exiger(autorite, processus.maDirection());
     }
 
     /** L'indicateur, si l'appelant en est le pilote et qu'il est encore suivi. */

@@ -34,6 +34,9 @@ import java.util.UUID;
  * <p>La lecture suffit à déposer, et c'est voulu : déposer une demande relève déjà de la lecture —
  * c'est parce qu'on ne peut pas modifier soi-même qu'on en fait la demande — et l'instruire peut
  * réclamer une pièce à qui n'écrit pas les documents.</p>
+ *
+ * <p>La permission ne suffit pas pour autant : la demande doit être à portée de l'appelant, au dépôt
+ * comme à la relecture. Le contrôle est porté par {@link FichiersDEtapeService}.</p>
  */
 @RestController
 @RequestMapping("/api/v1/demandes-document/{demandeId}/fichiers-etape")
@@ -47,7 +50,7 @@ import java.util.UUID;
 public class DemandeFichierEtapeController {
 
     /** Segment de rangement : il figure dans la référence, et fonde le contrôle d'accès. */
-    private static final String FAMILLE = "demandes";
+    private static final String FAMILLE = FichiersDEtapeService.FAMILLE_DEMANDES;
 
     private final FichiersDEtapeService fichiers;
 

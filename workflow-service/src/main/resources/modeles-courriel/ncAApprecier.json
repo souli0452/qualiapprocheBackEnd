@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Non-Conformité",
+  "kicker": "Appréciation attendue",
+  "titre": "Une non-conformité est soumise à votre appréciation",
+  "paragraphes": [
+    "La non-conformité[ {numeroNc}] a été validée par le pilote du processus concerné.",
+    "Elle est désormais soumise à votre appréciation. Vous pouvez la clôturer dès cette étape, ou la valider pour que son traitement se poursuive — en désignant alors le circuit de traitement retenu, action corrective ou correction, et le processus destinataire."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Apprécier la non-conformité",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

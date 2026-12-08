@@ -8,10 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.Context;
 
-import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -25,18 +22,14 @@ import java.util.Map;
 @Component
 public class RelanceDeSignature {
 
-    static final String GABARIT = "courriel/relanceSignature";
-
     private final AnnuaireClient annuaire;
     private final Courriels courriels;
-    private final TemplateEngine moteur;
     private final String lienAudit;
 
-    public RelanceDeSignature(AnnuaireClient annuaire, Courriels courriels, TemplateEngine moteur,
+    public RelanceDeSignature(AnnuaireClient annuaire, Courriels courriels,
                               @Value("${qualisira.audit.lien-audit:}") String lienAudit) {
         this.annuaire = annuaire;
         this.courriels = courriels;
-        this.moteur = moteur;
         this.lienAudit = lienAudit;
     }
 
@@ -60,17 +53,15 @@ public class RelanceDeSignature {
                     + " " + (texte(personne.get("lastName")) == null ? "" : texte(personne.get("lastName")))).trim();
             nom = compose.isEmpty() ? "Madame, Monsieur" : compose;
         }
-        Map<String, Object> variables = new HashMap<>();
-        variables.put("nomComplet", nom);
-        variables.put("reference", visa.getAudit().getReference());
-        variables.put("referenceRapport", visa.getAudit().getReferenceRapport());
-        variables.put("role", visa.getRole() == null ? null : visa.getRole().getLibelle());
-        variables.put("relancePar", relancePar);
-        variables.put("lien", lienAudit.isBlank() ? null : lienAudit.replace("{id}", visa.getAudit().getId().toString()));
-        Context contexte = new Context();
-        contexte.setVariables(variables);
-        courriels.envoyer(adresse, null, "Audit " + visa.getAudit().getReference() + " — rapport en attente de votre signature",
-                moteur.process(GABARIT, contexte), "relance-signature");
+        String lien = lienAudit.isBlank() ? null : lienAudit.replace("{id}", visa.getAudit().getId().toString());
+        courriels.envoyerGabarit(adresse, null, "Audit " + visa.getAudit().getReference() + " — rapport en attente de votre signature",
+                CourrielsDAudit.relanceDeSignature(nom, visa.getAudit().getReference(), visa.getAudit().getReferenceRapport(),
+                        visa.getRole() == null ? null : visa.getRole().getLibelle(), texteOuNul(relancePar), lien),
+                "relance-signature");
+    }
+
+    private static String texteOuNul(String valeur) {
+        return valeur == null || valeur.isBlank() ? null : valeur.strip();
     }
 
     private static String texte(Object valeur) {

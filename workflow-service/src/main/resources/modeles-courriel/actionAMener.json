@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Non-Conformité",
+  "kicker": "Action à réaliser",
+  "titre": "Une action à mettre en œuvre vous est confiée",
+  "paragraphes": [
+    "Le plan d'action relatif à la non-conformité[ {numeroNc}] a été validé, et vous êtes désigné responsable de l'une de ses actions.",
+    "Merci de procéder à sa mise en œuvre avant l'échéance fixée, puis de charger les preuves associées sur la plateforme et de déclarer l'action réalisée."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Ouvrir l'action",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

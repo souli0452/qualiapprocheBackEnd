@@ -50,14 +50,8 @@ class RappelsDEcheanceTest {
 
     @BeforeEach
     void preparer() {
-        ClassLoaderTemplateResolver gabarits = new ClassLoaderTemplateResolver();
-        gabarits.setPrefix("templates/");
-        gabarits.setSuffix(".html");
-        gabarits.setCharacterEncoding("UTF-8");
-        SpringTemplateEngine moteur = new SpringTemplateEngine();
-        moteur.setTemplateResolver(gabarits);
         annonces = new AnnoncesDeLAudit(Mockito.mock(AuditRepository.class), Mockito.mock(PlanAuditRepository.class),
-                annuaire, structures, courriels, moteur, "https://qualisira.test/gestion-audit/programme/{id}",
+                annuaire, structures, courriels, "https://qualisira.test/gestion-audit/programme/{id}",
                 Mockito.mock(PlatformTransactionManager.class));
 
         Auditeur chef = Auditeur.builder().utilisateurId("chef").build();
@@ -101,12 +95,16 @@ class RappelsDEcheanceTest {
         int deposes = annonces.rappeler(audit, "Rappel avant démarrage d'audit", 10, "Équipe d'audit");
 
         assertThat(deposes).isEqualTo(2);
-        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
-        verify(courriels).envoyer(eq("awa@exemple.bf"), isNull(),
-                eq("Rappel — l'audit AUD-2026-030 démarre dans 10 jours"), corps.capture(), eq("rappel-echeance-audit"));
-        assertThat(corps.getValue()).contains("Awa Traoré", "AUD-2026-030", "10 jours",
-                "https://qualisira.test/gestion-audit/programme/" + audit.getId());
-        verify(courriels).envoyer(eq("issa@exemple.bf"), isNull(), anyString(), anyString(), anyString());
+        ArgumentCaptor<com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload> contenu =
+                ArgumentCaptor.forClass(com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload.class);
+        verify(courriels).envoyerGabarit(eq("awa@exemple.bf"), isNull(),
+                eq("Rappel — l'audit AUD-2026-030 démarre dans 10 jours"), contenu.capture(), eq("rappel-echeance-audit"));
+        assertThat(contenu.getValue().recipientName()).isEqualTo("Awa Traoré");
+        assertThat(contenu.getValue().title()).isEqualTo("Un audit démarre dans 10 jours");
+        assertThat(contenu.getValue().paragraphs().get(0)).contains("AUD-2026-030", "10 jours");
+        assertThat(contenu.getValue().reason()).isEqualTo("Vous recevez ce message en tant que : Équipe d'audit.");
+        assertThat(contenu.getValue().cta().url()).isEqualTo("https://qualisira.test/gestion-audit/programme/" + audit.getId());
+        verify(courriels).envoyerGabarit(eq("issa@exemple.bf"), isNull(), anyString(), any(), anyString());
     }
 
     @Test
@@ -128,13 +126,13 @@ class RappelsDEcheanceTest {
         ronde.ronde();
 
         verify(rappels, times(1)).save(any(RappelEcheance.class));
-        verify(courriels, times(2)).envoyer(anyString(), isNull(), anyString(), anyString(), eq("rappel-echeance-audit"));
+        verify(courriels, times(2)).envoyerGabarit(anyString(), isNull(), anyString(), any(), eq("rappel-echeance-audit"));
     }
 
     @Test
     @DisplayName("Une règle sans destinataire trace le rappel sans rien envoyer")
     void sans_destinataire_rien_ne_part() {
         assertThat(annonces.rappeler(audit, "J-10", 10, null)).isZero();
-        verify(courriels, never()).envoyer(any(), any(), any(), any(), any());
+        verify(courriels, never()).envoyerGabarit(any(), any(), any(), any(), any());
     }
 }

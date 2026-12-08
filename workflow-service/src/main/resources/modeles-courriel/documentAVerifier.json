@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "GED",
+  "kicker": "Vérification attendue",
+  "titre": "Un document est soumis à votre vérification",
+  "paragraphes": [
+    "Un document vient d'être déposé[ par {auteur}] dans votre processus, et attend d'être vérifié — sur la forme comme sur le fond.",
+    "Après examen, transmettez-le pour approbation, ou retournez-le à son rédacteur en indiquant ce qui doit être repris."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du document",
+    "valeur": "{reference}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Vérifier le document",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit documentaire."
+}

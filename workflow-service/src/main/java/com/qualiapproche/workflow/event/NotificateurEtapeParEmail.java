@@ -89,9 +89,19 @@ public class NotificateurEtapeParEmail {
                 // remise. Le responsable qualité est mis en copie de ce qui sort d'une
                 // non-conformité : décidé ici, à l'unique point d'émission des courriels d'étape.
                 Map<String, String> variables = variables(template, step, event, destinataire);
-                courriels.envoyer(destinataire.getEmail(), copieAuResponsableQualite.pour(event.getResourceType()),
-                        RenduDesCourriels.sujet(template.getSubject(), variables),
-                        rendu.corps(template.getBody(), variables), "etape-" + templateCode);
+                String copie = copieAuResponsableQualite.pour(event.getResourceType());
+                String sujet = RenduDesCourriels.sujet(template.getSubject(), variables);
+                // Modèle à contenu : rempli, puis mis en page dans le gabarit maître par la remise.
+                // Modèle sans contenu (mode avancé, ou retouché avant le gabarit maître) : son
+                // corps HTML part tel qu'il a été écrit.
+                if (template.getContenu() != null) {
+                    courriels.envoyerGabarit(destinataire.getEmail(), copie, sujet,
+                            com.qualiapproche.workflow.service.RemplissageDuContenu.remplir(template.getContenu(), variables),
+                            "etape-" + templateCode);
+                } else {
+                    courriels.envoyer(destinataire.getEmail(), copie, sujet,
+                            rendu.corps(template.getBody(), variables), "etape-" + templateCode);
+                }
             } catch (Exception e) {
                 // Seul le rendu ou le dépôt peut échouer ici ; le courriel serait alors perdu, d'où la trace.
                 log.error("Courriel d'étape '{}' non déposé pour {} à l'étape '{}' : {}",

@@ -88,7 +88,8 @@ class CourrielsDEtapeTest {
         when(messagerie.getIfAvailable()).thenReturn(mailSender);
         Dedoublonnage<MessageTraite> dedoublonnage = mock(Dedoublonnage.class);
         when(dedoublonnage.premiereLivraison(any())).thenReturn(true);
-        remise = new RemiseDesCourriels(messagerie, dedoublonnage, null, BOITE_AUTHENTIFIEE);
+        remise = new RemiseDesCourriels(messagerie, dedoublonnage, null, BOITE_AUTHENTIFIEE,
+                new com.qualiapproche.workflow.messagerie.MiseEnPageDesCourriels());
 
         reglages = mock(ReglagesOrganisation.class);
         when(reglages.valeurs()).thenReturn(Map.of());

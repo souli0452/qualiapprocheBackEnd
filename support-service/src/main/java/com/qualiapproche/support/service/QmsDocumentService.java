@@ -1,5 +1,7 @@
 package com.qualiapproche.support.service;
 
+import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.storage.ReglesDePieceJointe;
 import com.qualiapproche.storage.StorageService;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.support.dto.DocumentSearchCriteria;
@@ -115,6 +117,10 @@ public class QmsDocumentService {
             UUID workflowId
     ) {
         log.info("Creating new QMS document: type={}, serviceId={}", documentType, serviceId);
+
+        // Taille et type jugés avant tout appel au circuit et tout rangement : un fichier refusé
+        // ne doit rien laisser derrière lui.
+        verifierLeFichierDepose(file);
 
         // Le booléen « confidentiel » n'est plus saisi : il se déduit du niveau de confidentialité,
         // qui dit la même chose en plus précis — quels rôles ont le droit de voir. Le conserver
@@ -315,6 +321,28 @@ public class QmsDocumentService {
         return documentRepository.save(document);
     }
 
+    /**
+     * Applique au fichier d'un document les règles communes des pièces jointes.
+     *
+     * <p>Le document qualité est un document de bureau : la limite et la liste blanche des
+     * pièces jointes ({@link ReglesDePieceJointe}) lui conviennent — l'écran de dépôt annonce
+     * d'ailleurs 20 Mo. Sans elles, seul le serveur bornait le dépôt, à 1 Go, et n'excluait aucun
+     * type : un exécutable se publiait comme procédure.</p>
+     *
+     * @throws BusinessException en 400, avec un message qui dit quoi corriger
+     */
+    static void verifierLeFichierDepose(MultipartFile fichier) {
+        if (fichier == null || fichier.isEmpty()) {
+            throw new BusinessException("Aucun fichier reçu : le dépôt n'a pas eu lieu.",
+                    HttpStatus.BAD_REQUEST);
+        }
+        try {
+            ReglesDePieceJointe.verifier(fichier.getOriginalFilename(), fichier.getSize());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
     @Transactional
     public QmsDocumentVersion addVersion(UUID documentId, MultipartFile file, String comments) throws Exception {
         return addVersion(documentId, file, comments, false);
@@ -335,7 +363,9 @@ public class QmsDocumentService {
                 .orElseThrow(() -> new RuntimeException("Document introuvable"));
         exigerAccesInterne(document);
 
-        // No file extension restriction enforced here to allow any file type (png, pdf, word, etc.) up to 1GB.
+        // Mêmes bornes qu'au dépôt initial : une nouvelle version n'est pas une porte dérobée vers
+        // le stockage. Aucune restriction ne s'appliquait ici, jusqu'à la limite multipart d'1 Go.
+        verifierLeFichierDepose(file);
 
         QmsDocumentType docType = typeService.getTypeByCode(document.getDocumentType());
         String processusFolder = (document.getServiceSigle() != null && !document.getServiceSigle().isBlank())
@@ -1748,25 +1778,12 @@ public class QmsDocumentService {
         auditLogService.logAction("ACCES_ACCORDE", document.getDocumentNumber(),
                 "Accès " + role + " accordé à l'utilisateur " + userFullName + " (" + userId + ")");
 
-        // ---- Notification par email (asynchrone) ----
+        // ---- Notification par courriel, déposée dans la transaction ----
         if (userEmail != null && !userEmail.isBlank()) {
-            String sharedByName = getCurrentUser();
-            java.util.Map<String, Object> vars = new java.util.HashMap<>();
-            vars.put("userFullName",    userFullName != null ? userFullName : userEmail);
-            vars.put("documentNumber", document.getDocumentNumber());
-            vars.put("documentTitre",  document.getTitre());
-            vars.put("documentType",   document.getDocumentType());
-            vars.put("serviceLibelle", document.getServiceLibelle() != null ? document.getServiceLibelle() : "");
-            vars.put("role",           role.toUpperCase());
-            vars.put("sharedByName",   sharedByName);
-            vars.put("appUrl",         "https://quali-sira.qualiapproche.com");
-
-            mailService.sendHtmlEmail(
-                    userEmail,
-                    "Document partagé avec vous : " + document.getDocumentNumber(),
-                    "qmsDocumentShare",
-                    vars
-            );
+            mailService.partageDeDocument(userEmail, document.getId(),
+                    userFullName != null ? userFullName : userEmail, document.getDocumentNumber(),
+                    document.getTitre(), document.getDocumentType(),
+                    document.getServiceLibelle(), getCurrentUser(), role.toUpperCase());
         }
 
         return access;

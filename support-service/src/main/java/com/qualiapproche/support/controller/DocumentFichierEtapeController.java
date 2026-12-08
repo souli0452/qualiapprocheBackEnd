@@ -36,6 +36,9 @@ import static com.qualiapproche.common.utils.ApiUrls.DOCUMENT_URL;
  * <p>La lecture suffit à déposer, et c'est voulu : une étape peut réclamer une pièce à qui n'a pas le
  * droit de modifier le document — un avis de vérification, un motif de rejet. Exiger l'écriture
  * rendrait l'étape indécidable pour son responsable.</p>
+ *
+ * <p>La permission ne suffit pas pour autant : le document doit être à portée de l'appelant, au dépôt
+ * comme à la relecture. Le contrôle est porté par {@link FichiersDEtapeService}.</p>
  */
 @RestController
 @RequestMapping(DOCUMENT_URL + "/{documentId}/fichiers-etape")
@@ -49,7 +52,7 @@ import static com.qualiapproche.common.utils.ApiUrls.DOCUMENT_URL;
 public class DocumentFichierEtapeController {
 
     /** Segment de rangement : il figure dans la référence, et fonde le contrôle d'accès. */
-    private static final String FAMILLE = "documents";
+    private static final String FAMILLE = FichiersDEtapeService.FAMILLE_DOCUMENTS;
 
     private final FichiersDEtapeService fichiers;
 

@@ -1,0 +1,24 @@
+{
+  "ton": "INFO",
+  "module": "Non-Conformité",
+  "kicker": "Vérification requise",
+  "titre": "Une action a été mise en œuvre : vérification requise",
+  "paragraphes": [
+    "Une action relative à la non-conformité[ {numeroNc}] a été mise en œuvre[ par {auteur}], et les preuves associées ont été chargées sur la plateforme.",
+    "Merci de constater sa réalisation au regard des preuves fournies."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [
+    {
+      "libelle": "Compte rendu du responsable",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Vérifier la réalisation",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

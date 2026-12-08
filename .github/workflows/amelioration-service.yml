@@ -15,6 +15,18 @@ on:
       # redéployer le service, faute de quoi il continue de tourner sur l'ancienne version.
       - 'lib-storage/**'
 
+  # Une demande de fusion vérifie le style et les tests, sans déployer.
+  pull_request:
+    paths:
+      - 'amelioration-service/**'
+      # Les DTO, énumérations et gabarits partagés vivent dans common : une modification du
+      # module commun doit redéployer le service, faute de quoi il continue de tourner sur
+      # l'ancienne version du contrat.
+      - 'common/**'
+      # Le dépôt de fichiers vient de lib-storage : une correction de la librairie doit
+      # redéployer le service, faute de quoi il continue de tourner sur l'ancienne version.
+      - 'lib-storage/**'
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -33,14 +45,19 @@ jobs:
       - name: Vérifier le style de code (Checkstyle)
         run: mvn -B checkstyle:check -pl amelioration-service -am
 
-      - name: Build amelioration-service
-        run: mvn clean install -pl amelioration-service -am -DskipTests -Dcheckstyle.skip=true
+      - name: Tester et construire amelioration-service
+        run: mvn -B clean install -pl amelioration-service -am -Dcheckstyle.skip=true
 
       - name: Trigger Coolify Deployment
+        if: github.event_name == 'push'
         env:
           WEBHOOK_URL: ${{ secrets.AMELIORATION_WEBHOOK }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "Le secret AMELIORATION_WEBHOOK n'est pas défini : aucun déploiement."
+            exit 1
+          fi
           echo "Calling Coolify webhook..."
 
           HTTP_STATUS=$(curl -sSL \

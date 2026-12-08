@@ -528,4 +528,84 @@ class DemandeDocumentServiceTest {
         assertThat(creee.getCurrentEtape()).isEqualTo("Soumission de la demande");
         assertThat(creee.getEtat()).isEqualTo(EtatDemande.EN_COURS);
     }
+
+    // ------------------------------------------------- bornes des dépôts et messages rendus
+
+    @Test
+    @DisplayName("Une pièce jointe hors des règles est refusée en 400, avant tout rangement")
+    void pieceJointeExecutable_refusee() throws Exception {
+        DocumentQms enVigueur = document(true, false);
+        when(documentRepository.findById(DOCUMENT)).thenReturn(Optional.of(enVigueur));
+        when(documentService.peutVoirLeSuiviInterne(enVigueur)).thenReturn(true);
+        MultipartFile executable = new org.springframework.mock.web.MockMultipartFile(
+                "file", "outil.exe", "application/octet-stream", "MZ".getBytes());
+
+        assertThatThrownBy(() -> service.creer(DOCUMENT, TypeDemande.MODIFICATION, "Objectif", null, executable))
+                .isInstanceOf(com.qualiapproche.common.exception.BusinessException.class)
+                .hasMessageContaining("n'est pas admis")
+                .extracting(e -> ((com.qualiapproche.common.exception.BusinessException) e).getStatus())
+                .isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
+
+        verify(storageService, never()).uploadFile(any(), any(), any());
+        verify(demandeRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Serveur de fichiers en échec au dépôt : message générique, sans son détail")
+    void pieceJointe_echecDuStockage_messageGenerique() throws Exception {
+        DocumentQms enVigueur = document(true, false);
+        when(documentRepository.findById(DOCUMENT)).thenReturn(Optional.of(enVigueur));
+        when(documentService.peutVoirLeSuiviInterne(enVigueur)).thenReturn(true);
+        when(storageService.uploadFile(any(), any(), any()))
+                .thenThrow(new IllegalStateException("minio:9000 connexion refusée"));
+        MultipartFile preuve = new org.springframework.mock.web.MockMultipartFile(
+                "file", "preuve.pdf", "application/pdf", "%PDF-".getBytes());
+
+        assertThatThrownBy(() -> service.creer(DOCUMENT, TypeDemande.MODIFICATION, "Objectif", null, preuve))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("minio"));
+    }
+
+    @Test
+    @DisplayName("Pièce jointe illisible : 404 sans le détail du serveur de fichiers")
+    void pieceJointeIllisible_messageGenerique() throws Exception {
+        DemandeDocument demande = demande(TypeDemande.MODIFICATION, EtatDemande.EN_COURS);
+        demande.setPieceJointeObjectName("demandes/modification/8f2c-preuve.pdf");
+        when(demandeRepository.findById(DEMANDE)).thenReturn(Optional.of(demande));
+        when(storageService.downloadFile(any())).thenThrow(new IllegalStateException("bucket minio absent"));
+
+        assertThatThrownBy(() -> service.pieceJointe(DEMANDE))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("minio"));
+    }
+
+    @Test
+    @DisplayName("Remplaçant refusé par les règles de dépôt : le 400 n'est pas maquillé en 500")
+    void remplacantHorsDesRegles_garde400() throws Exception {
+        when(demandeRepository.findById(DEMANDE))
+                .thenReturn(Optional.of(demande(TypeDemande.MODIFICATION, EtatDemande.ACCEPTEE)));
+        MultipartFile fichier = new org.springframework.mock.web.MockMultipartFile(
+                "file", "outil.exe", "application/octet-stream", "MZ".getBytes());
+        when(documentService.addVersion(any(), any(), any(), eq(true)))
+                .thenThrow(new com.qualiapproche.common.exception.BusinessException(
+                        "Le type de fichier « .exe » n'est pas admis.",
+                        org.springframework.http.HttpStatus.BAD_REQUEST));
+
+        assertThatThrownBy(() -> service.deposerRemplacant(DEMANDE, fichier, null))
+                .isInstanceOf(com.qualiapproche.common.exception.BusinessException.class)
+                .hasMessageContaining("n'est pas admis");
+    }
+
+    @Test
+    @DisplayName("Accès à une demande pour ses pièces d'étape : hors de portée, elle est introuvable")
+    void exigerAccesALaDemande_horsPortee() {
+        when(demandeRepository.findById(DEMANDE))
+                .thenReturn(Optional.of(demande(TypeDemande.MODIFICATION, EtatDemande.EN_COURS)));
+        profil(AUTRE_STRUCTURE);
+        authentifier(TIERS);
+
+        assertThatThrownBy(() -> service.exigerAccesALaDemande(DEMANDE))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("introuvable");
+    }
 }

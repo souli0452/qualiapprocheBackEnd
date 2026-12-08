@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -40,4 +41,9 @@ public class Exercice extends AuditEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", nullable = false, length = 10)
     private StatutExercice statut;
+
+    /** Une modification et une clôture simultanées de l'exercice ne s'écrasent pas l'une l'autre. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 }

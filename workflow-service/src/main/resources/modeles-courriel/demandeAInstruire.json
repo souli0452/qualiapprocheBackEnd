@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "GED",
+  "kicker": "Demande à instruire",
+  "titre": "Une demande sur un document attend votre instruction",
+  "paragraphes": [
+    "Une demande a été formée[ par {auteur}] sur un document en vigueur — modification de son contenu, ou retrait du référentiel.",
+    "Merci de l'instruire au titre de la qualité : la retenir la portera à la décision, la renvoyer permettra à son auteur de la reprendre et de la réargumenter."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du document",
+    "valeur": "{reference}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Instruire la demande",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit documentaire."
+}

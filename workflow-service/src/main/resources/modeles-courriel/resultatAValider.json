@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Pilotage",
+  "kicker": "Résultat à valider",
+  "titre": "Un résultat de mesure attend votre validation",
+  "paragraphes": [
+    "Le résultat d'un indicateur du processus que vous pilotez a été saisi et soumis[ par {auteur}].",
+    "Merci de le valider ou de le rejeter : seul un résultat validé entre dans le calcul de la performance du processus ; rejeté, il revient à son auteur pour correction."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Indicateur et période",
+    "valeur": "{reference}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Examiner le résultat",
+  "motif": "Vous recevez ce message en tant que pilote du processus."
+}

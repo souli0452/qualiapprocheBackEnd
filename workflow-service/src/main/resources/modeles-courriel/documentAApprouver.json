@@ -1,0 +1,24 @@
+{
+  "ton": "INFO",
+  "module": "GED",
+  "kicker": "Approbation attendue",
+  "titre": "Un document vérifié attend votre approbation",
+  "paragraphes": [
+    "Le document ci-dessous a été vérifié[ par {auteur}] et vous est transmis pour approbation.",
+    "Votre approbation le met en vigueur : il devient la version applicable et remplace celle qui l'était jusqu'ici. Le refuser le renvoie à son rédacteur."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du document",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Observations du vérificateur",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Approuver le document",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit documentaire."
+}

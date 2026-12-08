@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +60,7 @@ public class MoteurDeCalcul {
     private final ReglagesPilotageRepository reglages;
     private final SituationDuProcessus situation;
     private final MoteurDAlertes alertes;
+    private final VerrouDuProcessus verrou;
 
     /** Recalcule un indicateur, puis son processus. */
     @Transactional
@@ -78,23 +80,35 @@ public class MoteurDeCalcul {
     public void recalculerDirection(UUID directionId) {
         BigDecimal tendance = seuilTendance(directionId);
         Set<ProcessusDeLExercice> processus = new LinkedHashSet<>();
+        List<Objectif> ouverts = new ArrayList<>();
         for (Objectif objectif : objectifs.findAllByDirectionIdAndActifTrue(directionId)) {
             boolean ouvert = exercices.findById(objectif.getExerciceId())
                     .map(e -> e.getStatut() == StatutExercice.OUVERT)
                     .orElse(false);
-            if (!ouvert) {
-                continue;
+            if (ouvert) {
+                ouverts.add(objectif);
+                processus.add(new ProcessusDeLExercice(objectif.getStructureId(), objectif.getExerciceId()));
             }
+        }
+        // Tous les verrous d'abord, toujours dans le même ordre : deux recalculs de la direction, ou
+        // l'un et une validation, ne s'attendent jamais l'un l'autre en croix.
+        processus.stream().map(ProcessusDeLExercice::structureId).distinct()
+                .sorted(Comparator.comparingLong(VerrouDuProcessus::cle))
+                .forEach(verrou::prendre);
+        for (Objectif objectif : ouverts) {
             indicateurs.findAllByObjectifIdOrderByCodeAsc(objectif.getId()).forEach(i -> evaluer(i, tendance));
-            processus.add(new ProcessusDeLExercice(objectif.getStructureId(), objectif.getExerciceId()));
         }
         processus.forEach(p -> recalculerProcessus(p.structureId(), p.exerciceId(), directionId));
         log.info("Pilotage recalculé pour la direction {} : {} processus.", directionId, processus.size());
     }
 
-    /** Photographie toutes les fenêtres commencées de l'exercice : objectifs et indice du processus. */
+    /**
+     * Photographie toutes les fenêtres commencées de l'exercice : objectifs et indice du processus.
+     * Un seul calcul à la fois par processus ({@link VerrouDuProcessus}) : il efface puis réécrit.
+     */
     @Transactional
     public void recalculerProcessus(UUID structureId, UUID exerciceId, UUID directionId) {
+        verrou.prendre(structureId);
         Exercice exercice = exercices.findById(exerciceId).orElse(null);
         if (exercice == null) {
             return;
@@ -139,6 +153,7 @@ public class MoteurDeCalcul {
 
     /** Recalcule la série d'un indicateur : une évaluation par période qui porte un résultat validé. */
     void evaluer(Indicateur indicateur, BigDecimal seuilTendancePct) {
+        verrou.prendre(indicateur.getStructureId());
         evaluations.supprimerDeLIndicateur(indicateur.getId());
         evaluations.flush();
 

@@ -135,6 +135,44 @@ class NotificateurEtapeParEmailTest {
     }
 
     @Test
+    @DisplayName("Modèle à contenu : le courriel part en contenu rempli, mis en page dans le gabarit maître")
+    void modeleAContenu_envoyeEnContenu() {
+        etape.setEmailTemplateCode("ncRecue");
+        when(emailTemplateRepository.findByCode("ncRecue")).thenReturn(Optional.of(EmailTemplate.builder()
+                .code("ncRecue").subject("Nouvelle non-conformité – {numeroNc}")
+                .contenu(new com.qualiapproche.common.messagerie.courriel.ContenuDeCourriel(null, "Non-Conformité",
+                        "Non-conformité soumise", "Une non-conformité a été soumise",
+                        List.of("Soumise[ par {auteur}] au sein de votre processus."), null, null, null, "Ouvrir", null))
+                .build()));
+        destinataires(destinataire("claire@exemple.fr", "Claire Martin"));
+
+        notificateur.notifier(etape, evenement());
+
+        ArgumentCaptor<com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload> aContenu =
+                ArgumentCaptor.forClass(com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload.class);
+        verify(courriels).envoyerGabarit(eq("claire@exemple.fr"), nullable(String.class), anyString(),
+                aContenu.capture(), eq("etape-ncRecue"));
+        assertThat(aContenu.getValue().recipientName()).isEqualTo("Claire Martin");
+        assertThat(aContenu.getValue().title()).isEqualTo("Une non-conformité a été soumise");
+        aucunCourrielDepose();
+    }
+
+    @Test
+    @DisplayName("Modèle sans contenu (mode avancé) : son corps HTML part comme avant")
+    void modeleSansContenu_envoyeCommeAvant() {
+        etape.setEmailTemplateCode("ncRecue");
+        when(emailTemplateRepository.findByCode("ncRecue")).thenReturn(Optional.of(EmailTemplate.builder()
+                .code("ncRecue").subject("Nouvelle non-conformité").body("<p>Texte de l'administrateur</p>").build()));
+        destinataires(destinataire("claire@exemple.fr", "Claire Martin"));
+
+        notificateur.notifier(etape, evenement());
+
+        verify(courriels).envoyer(eq("claire@exemple.fr"), nullable(String.class), anyString(),
+                eq("<p>corps rendu</p>"), eq("etape-ncRecue"));
+        verify(courriels, never()).envoyerGabarit(any(), any(), any(), any(), any());
+    }
+
+    @Test
     @DisplayName("Chaque responsable de l'étape reçoit le courriel à sa propre adresse")
     void responsables_recoiventLeCourriel() {
         destinataires(destinataire("claire@exemple.fr", "Claire Martin"),

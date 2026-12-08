@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -65,4 +66,9 @@ public class AlertePilotage extends AuditEntity {
     /** Vrai une fois la cloche et les courriels partis ; la ronde reprend celles qui ne l'ont pas été. */
     @Column(name = "notifiee", nullable = false)
     private boolean notifiee;
+
+    /** La ronde des alertes et l'acquittement à l'écran ne s'écrasent pas l'un l'autre. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 }

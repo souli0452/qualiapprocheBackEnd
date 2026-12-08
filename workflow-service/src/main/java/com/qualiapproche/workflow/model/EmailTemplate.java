@@ -2,6 +2,7 @@ package com.qualiapproche.workflow.model;
 
 import com.qualiapproche.common.base.AuditEntity;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
@@ -33,8 +34,14 @@ public class EmailTemplate extends AuditEntity {
     @Column(name = "subject", nullable = false, length = 255)
     private String subject;
 
-    @Column(name = "body", columnDefinition = "TEXT", nullable = false)
+    /** Corps HTML : ne sert que si le modèle n'a pas de {@link #contenu} (mode avancé). */
+    @Column(name = "body", columnDefinition = "TEXT")
     private String body;
+
+    /** Contenu mis en page dans le gabarit maître ; prioritaire sur le corps HTML. */
+    @Column(name = "contenu", columnDefinition = "TEXT")
+    @Convert(converter = ContenuDeCourrielEnJson.class)
+    private com.qualiapproche.common.messagerie.courriel.ContenuDeCourriel contenu;
 
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;

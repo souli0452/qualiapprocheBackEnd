@@ -21,4 +21,11 @@ COPY --from=build /app/support-service/target/*.jar support-service.jar
 # Port par défaut (souvent 8081 pour un premier microservice)
 EXPOSE 8081
 
-ENTRYPOINT ["java", "-jar", "support-service.jar"]
+# Le service ne tourne pas en root : une faille applicative ne donne pas la main sur le
+# conteneur. /app lui appartient, car certains services y écrivent (qrCode/, uploads/).
+RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin qualisira \
+    && chown -R qualisira /app
+USER 10001
+
+# La JVM se règle sur la mémoire du conteneur, et non sur celle de l'hôte.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "support-service.jar"]

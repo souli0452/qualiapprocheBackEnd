@@ -19,6 +19,9 @@ public class EmailTemplateMapper {
                 .code(entity.getCode())
                 .subject(entity.getSubject())
                 .body(entity.getBody())
+                .contenu(entity.getContenu())
+                .versionLivreeDisponible(com.qualiapproche.workflow.config.EmailTemplateDataInitializer
+                        .definition(entity.getCode()).isPresent())
                 .description(entity.getDescription())
                 .build();
     }
@@ -32,6 +35,7 @@ public class EmailTemplateMapper {
                 .code(dto.getCode())
                 .subject(dto.getSubject())
                 .body(dto.getBody())
+                .contenu(dto.getContenu())
                 .description(dto.getDescription())
                 .build();
     }

@@ -8,6 +8,11 @@ on:
     paths:
       - 'api-gateway/**'
 
+  # Une demande de fusion vérifie le style et les tests, sans déployer.
+  pull_request:
+    paths:
+      - 'api-gateway/**'
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -26,14 +31,19 @@ jobs:
       - name: Vérifier le style de code (Checkstyle)
         run: mvn -B checkstyle:check -pl api-gateway -am
 
-      - name: Build api-gateway
-        run: mvn clean install -pl api-gateway -am -DskipTests -Dcheckstyle.skip=true
+      - name: Tester et construire api-gateway
+        run: mvn -B clean install -pl api-gateway -am -Dcheckstyle.skip=true
 
       - name: Trigger Coolify Deployment
+        if: github.event_name == 'push'
         env:
-          WEBHOOK_URL: ${{ secrets.AMELIORATION_WEBHOOK }}
+          WEBHOOK_URL: ${{ secrets.API_GATEWAY_WEBHOOK }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "Le secret API_GATEWAY_WEBHOOK n'est pas défini : aucun déploiement."
+            exit 1
+          fi
           echo "Calling Coolify webhook..."
 
           HTTP_STATUS=$(curl -sSL \

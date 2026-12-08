@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -109,6 +110,11 @@ public class Indicateur extends AuditEntity {
 
     @Column(name = "motif_desactivation", columnDefinition = "text")
     private String motifDesactivation;
+
+    /** Deux modifications simultanées de l'indicateur ne s'écrasent pas l'une l'autre : la seconde est refusée. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 
     /** Ce que le journal compare d'une version à l'autre : cibles, seuils, pondération en tête. */
     public Map<String, Object> releve() {

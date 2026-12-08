@@ -88,30 +88,108 @@ public class Habilitations {
         return miens;
     }
 
+    /**
+     * Le rôle d'une personne donnée sur un processus — pas forcément l'appelant : l'auteur d'une
+     * décision reçue du circuit, le demandeur d'une rectification, une autorité de validation.
+     *
+     * <p>Même règle que {@link #monRoleSur} : l'équipe nommée d'abord ; en transition, le rôle porté
+     * dans la structure, que l'annuaire dit pour un autre que l'appelant. L'annuaire injoignable
+     * laisse remonter son erreur : à l'appelant de dire si elle bloque.</p>
+     */
+    public Optional<RoleSurLeProcessus> roleDe(UUID processusId, String utilisateurId) {
+        if (processusId == null || utilisateurId == null || utilisateurId.isBlank()) {
+            return Optional.empty();
+        }
+        if (utilisateurId.equals(SecurityUtils.getCurrentUserId())) {
+            return monRoleSur(processusId);
+        }
+        Optional<HabilitationProcessus> nomme = depot.findByStructureIdAndUtilisateurIdAndDateFinIsNull(processusId, utilisateurId);
+        if (nomme.isPresent()) {
+            return Optional.of(nomme.get().getRole());
+        }
+        if (!enRepli(processusId)) {
+            return Optional.empty();
+        }
+        if (porteurs(ROLE_PILOTE, processusId).stream().anyMatch(d -> utilisateurId.equals(d.getUserId()))) {
+            return Optional.of(RoleSurLeProcessus.PILOTE);
+        }
+        return porteurs(ROLE_COPILOTE, processusId).stream().anyMatch(d -> utilisateurId.equals(d.getUserId()))
+                ? Optional.of(RoleSurLeProcessus.COPILOTE) : Optional.empty();
+    }
+
+    /** Cette personne est-elle le pilote du processus ? Voir {@link #roleDe}. */
+    public boolean estPilote(UUID processusId, String utilisateurId) {
+        return roleDe(processusId, utilisateurId).filter(RoleSurLeProcessus.PILOTE::equals).isPresent();
+    }
+
     /** Le pilote en cours d'un processus, s'il est nommé. */
     public Optional<HabilitationProcessus> piloteNomme(UUID processusId) {
         return depot.findByStructureIdAndRoleAndDateFinIsNull(processusId, RoleSurLeProcessus.PILOTE);
     }
 
     /**
-     * Qui décide des résultats soumis sur ce processus : l'identifiant de son pilote nommé, que le
-     * circuit tiendra pour titulaire du dossier.
+     * Qui décide des résultats soumis sur ce processus : l'identifiant de la personne que le circuit
+     * tiendra pour titulaire du dossier. Il y en a toujours un : les étapes du circuit des résultats
+     * n'admettent que leur titulaire ({@code @TITULAIRE}), et un dossier ouvert sans titulaire ne
+     * pourrait plus être décidé par personne.
      *
-     * <p>Le module décide qui pilote ; le circuit vérifie seulement que celui qui décide est bien
-     * celui que le module a désigné. En transition, un processus sans équipe n'a pas de titulaire :
-     * le circuit s'en tient à son habilitation par rôle. Sans pilote nommé et hors transition,
-     * personne ne pourrait décider : la soumission est refusée plutôt que d'immobiliser le dossier.</p>
+     * <ul>
+     *   <li>le pilote nommé, s'il y en a un ;</li>
+     *   <li>en transition (processus sans équipe nommée), le porteur du rôle PILOTE dans la structure
+     *       du processus — s'il est seul. Aucun porteur, ou plusieurs : le module ne choisit pas au
+     *       hasard qui décidera, la soumission est refusée et invite à nommer le pilote ;</li>
+     *   <li>hors transition, sans pilote nommé : personne ne pourrait décider, la soumission est
+     *       refusée plutôt que d'immobiliser le dossier.</li>
+     * </ul>
+     *
+     * <p>L'annuaire injoignable laisse remonter son erreur : à l'appelant de la traduire.</p>
      */
-    public Optional<String> titulaireDesDecisions(UUID processusId) {
+    public String titulaireDesDecisions(UUID processusId) {
+        Optional<HabilitationProcessus> pilote = piloteNomme(processusId);
+        if (pilote.isPresent()) {
+            return pilote.get().getUtilisateurId();
+        }
+        if (!enRepli(processusId)) {
+            throw new BusinessException("Le processus n'a pas de pilote nommé : personne ne pourrait valider ce résultat. "
+                    + "Voyez avec le responsable qualité.", HttpStatus.CONFLICT);
+        }
+        List<DestinataireDto> porteurs = porteursDistincts(processusId);
+        if (porteurs.size() == 1) {
+            return porteurs.get(0).getUserId();
+        }
+        if (porteurs.isEmpty()) {
+            throw new BusinessException("Le processus n'a ni pilote nommé ni porteur du rôle PILOTE dans sa structure : personne"
+                    + " ne pourrait valider ce résultat. Le responsable qualité doit nommer son pilote.", HttpStatus.CONFLICT);
+        }
+        throw new BusinessException("Le processus n'a pas de pilote nommé, et " + porteurs.size() + " personnes portent le rôle"
+                + " PILOTE dans sa structure : le module ne choisit pas qui décidera. Le responsable qualité doit nommer"
+                + " son pilote.", HttpStatus.CONFLICT);
+    }
+
+    /**
+     * Le titulaire des décisions s'il se détermine, sans refus : la même règle que
+     * {@link #titulaireDesDecisions}, vide là où elle refuserait. Pour reconnaître le titulaire
+     * après coup — une décision reçue du circuit, un report de titulaire.
+     */
+    public Optional<String> titulaireConnu(UUID processusId) {
         Optional<HabilitationProcessus> pilote = piloteNomme(processusId);
         if (pilote.isPresent()) {
             return Optional.of(pilote.get().getUtilisateurId());
         }
-        if (enRepli(processusId)) {
+        if (!enRepli(processusId)) {
             return Optional.empty();
         }
-        throw new BusinessException("Le processus n'a pas de pilote nommé : personne ne pourrait valider ce résultat. "
-                + "Voyez avec le responsable qualité.", HttpStatus.CONFLICT);
+        List<DestinataireDto> porteurs = porteursDistincts(processusId);
+        return porteurs.size() == 1 ? Optional.of(porteurs.get(0).getUserId()) : Optional.empty();
+    }
+
+    /** Les porteurs du rôle PILOTE dans la structure, chacun une fois, identifiés. */
+    private List<DestinataireDto> porteursDistincts(UUID processusId) {
+        Map<String, DestinataireDto> parPersonne = new LinkedHashMap<>();
+        porteurs(ROLE_PILOTE, processusId).stream()
+                .filter(d -> d.getUserId() != null && !d.getUserId().isBlank())
+                .forEach(d -> parPersonne.putIfAbsent(d.getUserId(), d));
+        return new ArrayList<>(parPersonne.values());
     }
 
     /**

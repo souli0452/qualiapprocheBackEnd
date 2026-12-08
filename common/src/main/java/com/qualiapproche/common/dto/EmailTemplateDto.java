@@ -31,11 +31,19 @@ public class EmailTemplateDto {
             example = "Validation attendue - Non-Conformité {numeroNc}")
     private String subject;
 
-    @Schema(description = "Corps du message, en HTML. Les variables s'y écrivent entre accolades — "
-            + "{numeroNc} — et seules celles que l'envoi fournit sont remplacées, ce qui laisse "
-            + "intactes les accolades de la feuille de style. Une retouche est perdue si "
-            + "l'installation est réglée pour rétablir les gabarits livrés au démarrage.")
+    @Schema(description = "Corps du message, en HTML — le mode avancé. Il ne sert que si le modèle n'a "
+            + "pas de contenu : sinon, c'est le contenu qui part, dans le gabarit maître. Les variables "
+            + "s'y écrivent entre accolades — {numeroNc} — et seules celles que l'envoi fournit sont "
+            + "remplacées, ce qui laisse intactes les accolades de la feuille de style.")
     private String body;
+
+    @Schema(description = "Contenu du message, mis en page dans le gabarit maître QualiSira. Prioritaire "
+            + "sur le corps HTML ; l'un des deux est requis.")
+    private com.qualiapproche.common.messagerie.courriel.ContenuDeCourriel contenu;
+
+    @Schema(description = "Vrai si le produit livre une version de ce modèle, que l'on peut rétablir. "
+            + "Lecture seule.", accessMode = Schema.AccessMode.READ_ONLY)
+    private boolean versionLivreeDisponible;
 
     @Schema(description = "À quelle occasion ce gabarit part, pour que l'écran d'administration "
             + "dise autre chose qu'un code.",

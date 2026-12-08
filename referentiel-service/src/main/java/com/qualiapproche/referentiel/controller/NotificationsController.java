@@ -21,6 +21,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+
 /**
  * Ce que l'utilisateur connecté a en attente du côté du référentiel : à ce jour, la licence.
  *

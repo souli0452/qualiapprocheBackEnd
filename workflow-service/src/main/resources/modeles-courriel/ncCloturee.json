@@ -1,0 +1,24 @@
+{
+  "ton": "SUCCESS",
+  "module": "Non-Conformité",
+  "kicker": "Non-conformité clôturée",
+  "titre": "La non-conformité que votre processus a signalée est clôturée",
+  "paragraphes": [
+    "La non-conformité[ {numeroNc}], initialement soumise par votre processus, a été clôturée par le responsable qualité[ {auteur}].",
+    "Vous pouvez consulter le détail de son traitement sur la plateforme."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [
+    {
+      "libelle": "Observations de clôture",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter le traitement",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

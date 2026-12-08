@@ -254,4 +254,33 @@ class RelanceDuCircuitAuDepotDeVersionTest {
         assertThat(document.isEsTraiter()).isFalse();
         assertThat(document.getCurrentEtape()).isNull();
     }
+
+    @Test
+    @DisplayName("Une version hors des règles de dépôt est refusée en 400, sans rangement ni relance")
+    void versionExecutable_refusee() throws Exception {
+        DocumentQms document = documentValide(CIRCUIT_ATTACHE);
+        MockMultipartFile executable = new MockMultipartFile("file", "outil.exe",
+                "application/octet-stream", "MZ".getBytes());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> service.addVersion(DOCUMENT, executable, "révision", true))
+                .isInstanceOf(com.qualiapproche.common.exception.BusinessException.class)
+                .hasMessageContaining("n'est pas admis");
+
+        verify(workflowClient, never()).initiateWorkflow(any(), anyString(), any(), anyString());
+        assertThat(document.getNumeroVersion()).isZero();
+    }
+
+    @Test
+    @DisplayName("Une version au-delà de 25 Mo est refusée")
+    void versionTropLourde_refusee() {
+        documentValide(CIRCUIT_ATTACHE);
+        MockMultipartFile lourde = new MockMultipartFile("file", "PRO-001.pdf", "application/pdf",
+                new byte[26 * 1024 * 1024]);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> service.addVersion(DOCUMENT, lourde, "révision", true))
+                .isInstanceOf(com.qualiapproche.common.exception.BusinessException.class)
+                .hasMessageContaining("25");
+    }
 }

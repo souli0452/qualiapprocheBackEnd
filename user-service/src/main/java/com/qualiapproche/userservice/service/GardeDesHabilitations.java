@@ -42,7 +42,11 @@ import java.util.stream.Collectors;
  *
  * <p>Le {@code SUPER_ADMIN} n'est pas borné : il détient tout par définition. Un appel de
  * <b>service</b> ne l'est pas non plus — c'est ainsi que referentiel-service crée l'administrateur
- * d'une installation neuve, avant que personne n'existe pour le faire.</p>
+ * d'une installation neuve, avant que personne n'existe pour le faire — à une exception près : le
+ * rôle {@code SUPER_ADMIN} lui-même. Un compte de service ne le donne qu'à la création du
+ * <b>premier</b> administrateur, tant qu'aucun compte ne le porte ; il ne l'attribue ni ne le
+ * retire ensuite. Sans cette borne, quiconque obtenait les identifiants d'un compte de service
+ * — ou un service compromis — créait à volonté des administrateurs totaux.</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -63,12 +67,13 @@ public class GardeDesHabilitations {
      * @throws BusinessException 403 si le geste dépasse les habilitations du demandeur
      */
     public void exigerAttributionPermise(String cibleUserId, Collection<AppRole> rolesVoulus) {
+        List<AppRole> actuels = cibleUserId == null ? List.of() : rolesDe(cibleUserId);
+        List<AppRole> voulus = rolesVoulus == null ? List.of() : rolesVoulus.stream().filter(Objects::nonNull).toList();
         if (perm.appelDeService()) {
+            exigerQuUnServiceNeTouchePasAuSuperAdmin(cibleUserId, actuels, voulus);
             return;
         }
         String demandeur = demandeur();
-        List<AppRole> actuels = cibleUserId == null ? List.of() : rolesDe(cibleUserId);
-        List<AppRole> voulus = rolesVoulus == null ? List.of() : rolesVoulus.stream().filter(Objects::nonNull).toList();
 
         Set<String> nomsActuels = noms(actuels);
         Set<String> nomsVoulus = noms(voulus);
@@ -102,6 +107,41 @@ public class GardeDesHabilitations {
                         + manquantes + " : vous ne pouvez ni l'attribuer ni le retirer.");
             }
         }
+    }
+
+    /**
+     * Ce qu'un appel de service peut faire du rôle {@code SUPER_ADMIN} : le donner au premier
+     * administrateur d'une installation neuve, et rien d'autre.
+     *
+     * <p>Le provisionnement de referentiel-service s'exécute à chaque démarrage et redemande la
+     * création de l'administrateur : une fois celui-ci en place, la demande reçoit un 409 — le
+     * statut auquel il reconnaît un compte déjà créé — plutôt qu'un refus qui encombrerait ses
+     * journaux à chaque redémarrage. Le compte n'est pas créé pour autant.</p>
+     *
+     * @throws BusinessException 409 si un SUPER_ADMIN existe déjà, 403 pour tout geste sur ce
+     *                           rôle autre qu'une création
+     */
+    private void exigerQuUnServiceNeTouchePasAuSuperAdmin(String cibleUserId, List<AppRole> actuels,
+                                                         List<AppRole> voulus) {
+        boolean leDonne = estSuperAdmin(voulus) && !estSuperAdmin(actuels);
+        boolean leRetire = estSuperAdmin(actuels) && !estSuperAdmin(voulus);
+        if (!leDonne && !leRetire) {
+            return;
+        }
+        if (cibleUserId != null) {
+            throw refus("Un compte de service ne peut ni attribuer ni retirer le rôle SUPER_ADMIN : "
+                    + "ce geste revient à un SUPER_ADMIN.");
+        }
+        if (unSuperAdminExiste()) {
+            throw new BusinessException("Cette installation a déjà son SUPER_ADMIN : un compte de service "
+                    + "ne peut en créer un autre.", HttpStatus.CONFLICT);
+        }
+    }
+
+    /** Un compte porte-t-il déjà le rôle d'administration totale, sous l'un de ses noms ? */
+    private boolean unSuperAdminExiste() {
+        return NOMS_SUPER_ADMIN.stream()
+                .anyMatch(nom -> !affectations.findByRole_NameIgnoreCase(nom).isEmpty());
     }
 
     /**

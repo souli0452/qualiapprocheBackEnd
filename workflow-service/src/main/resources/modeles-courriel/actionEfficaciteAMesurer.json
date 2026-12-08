@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Non-Conformité",
+  "kicker": "Efficacité à mesurer",
+  "titre": "Une action réalisée attend la mesure de son efficacité",
+  "paragraphes": [
+    "La réalisation d'une action relative à la non-conformité[ {numeroNc}] a été constatée par le pilote du processus.",
+    "Merci de confronter le résultat obtenu au critère d'efficacité fixé lors de la définition de l'action. Une action inefficace repart chez son responsable ; c'est seulement une fois reconnue efficace qu'elle cesse de retenir la clôture du dossier."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Mesurer l'efficacité",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

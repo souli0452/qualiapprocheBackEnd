@@ -8,16 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestTemplate;
 
-import java.util.Map;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -90,29 +81,13 @@ public class FeignConfig {
         return new ApiResponseFeignDecoder(objectMapper);
     }
 
+    /** Le jeton du service, gardé jusqu'à son expiration et obtenu sous délais bornés : voir le JetonDuService de common. */
+    private volatile com.qualiapproche.common.feign.JetonDuService jetonDuService;
+
     private String getAccessToken() {
-        try {
-            log.info("Appel Keycloak Token URI: {}", tokenUri);
-            RestTemplate restTemplate = new RestTemplate();
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-
-            MultiValueMap<String, String> map = new LinkedMultiValueMap<>();
-            map.add("grant_type", "client_credentials");
-            map.add("client_id", clientId);
-            map.add("client_secret", clientSecret);
-
-            HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(map, headers);
-            ResponseEntity<Map> response = restTemplate.postForEntity(tokenUri, request, Map.class);
-
-            if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
-                return (String) response.getBody().get("access_token");
-            } else {
-                log.error("Erreur Keycloak : Status {} - Body {}", response.getStatusCode(), response.getBody());
-            }
-        } catch (Exception e) {
-            log.error("Exception lors de la récupération du token : {}", e.getMessage());
+        if (jetonDuService == null) {
+            jetonDuService = new com.qualiapproche.common.feign.JetonDuService(clientId, clientSecret, tokenUri);
         }
-        return null;
+        return jetonDuService.obtenir();
     }
 }

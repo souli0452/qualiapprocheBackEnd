@@ -1,0 +1,24 @@
+{
+  "ton": "INFO",
+  "module": "GED",
+  "kicker": "Décision attendue",
+  "titre": "Une demande retenue attend votre décision",
+  "paragraphes": [
+    "Cette demande a été retenue à l'instruction[ par {auteur}] : il reste à statuer sur la suite à lui donner.",
+    "L'accepter exécute ce qu'elle porte — le fichier déposé remplace le document en vigueur, ou le document est retiré du référentiel. La refuser clôt la demande sans toucher au document."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du document",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Avis rendu à l'instruction",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Statuer sur la demande",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit documentaire."
+}

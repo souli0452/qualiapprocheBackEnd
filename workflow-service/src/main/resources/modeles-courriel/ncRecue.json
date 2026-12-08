@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Non-Conformité",
+  "kicker": "Non-conformité soumise",
+  "titre": "Une non-conformité a été soumise à votre processus",
+  "paragraphes": [
+    "Une non-conformité vient d'être identifiée et soumise[ par {auteur}] au sein de votre processus.",
+    "Merci de bien vouloir vous connecter à la plateforme pour en prendre connaissance et procéder à sa validation."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Prendre connaissance de la non-conformité",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

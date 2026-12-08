@@ -27,7 +27,6 @@ import com.qualiapproche.planification.pilotage.parametrage.UniteMesure;
 import com.qualiapproche.planification.pilotage.parametrage.UniteMesureRepository;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
 import com.qualiapproche.planification.pilotage.processus.RoleSurLeProcessus;
-import com.qualiapproche.planification.pilotage.habilitation.HabilitationProcessus;
 import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
 import feign.FeignException;
 import org.junit.jupiter.api.AfterEach;
@@ -247,7 +246,7 @@ class ResultatServiceTest {
         WorkflowSummaryDto resume = new WorkflowSummaryDto();
         resume.setId(UUID.randomUUID());
         when(circuit.circuitAOuvrir("RESULTAT_MESURE")).thenReturn(resume);
-        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.of("pilote-nomme"));
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn("pilote-nomme");
 
         ResultatDto soumis = service.soumettre(brouillon.getId());
 
@@ -266,24 +265,39 @@ class ResultatServiceTest {
         WorkflowSummaryDto resume = new WorkflowSummaryDto();
         resume.setId(UUID.randomUUID());
         when(circuit.circuitAOuvrir("RESULTAT_MESURE")).thenReturn(resume);
-        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.of("pilote-nomme"));
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn("pilote-nomme");
 
         assertThat(service.soumettre(brouillon.getId()).statut()).isEqualTo(StatutResultat.SOUMIS);
         verify(circuit).ouvrir(eq(brouillon.getId()), any(), any(), any(), eq(PROCESSUS.toString()), eq("pilote-nomme"));
     }
 
     @Test
-    @DisplayName("En transition, un processus sans équipe ouvre son circuit sans titulaire")
+    @DisplayName("En transition, un processus sans équipe ouvre son circuit avec pour titulaire le porteur du rôle PILOTE")
     void soumettre_en_transition() {
         ResultatMesure brouillon = resultat(StatutResultat.BROUILLON, "96");
         WorkflowSummaryDto resume = new WorkflowSummaryDto();
         resume.setId(UUID.randomUUID());
         when(circuit.circuitAOuvrir("RESULTAT_MESURE")).thenReturn(resume);
-        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.empty());
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn("porteur-du-role");
 
         service.soumettre(brouillon.getId());
 
-        verify(circuit).ouvrir(eq(brouillon.getId()), any(), any(), any(), any(), eq(null));
+        verify(circuit).ouvrir(eq(brouillon.getId()), any(), any(), any(), any(), eq("porteur-du-role"));
+    }
+
+    @Test
+    @DisplayName("L'annuaire injoignable à la soumission : 503, rien n'est soumis")
+    void soumettre_annuaire_injoignable() {
+        ResultatMesure brouillon = resultat(StatutResultat.BROUILLON, "96");
+        WorkflowSummaryDto resume = new WorkflowSummaryDto();
+        resume.setId(UUID.randomUUID());
+        when(circuit.circuitAOuvrir("RESULTAT_MESURE")).thenReturn(resume);
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenThrow(mock(FeignException.ServiceUnavailable.class));
+
+        assertThatThrownBy(() -> service.soumettre(brouillon.getId()))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+        verify(circuit, never()).ouvrir(any(), any(), any(), any(), any(), any());
+        assertThat(brouillon.getStatut()).isEqualTo(StatutResultat.BROUILLON);
     }
 
     @Test
@@ -329,8 +343,7 @@ class ResultatServiceTest {
     @DisplayName("Dossier en retard d'un changement de pilote : le titulaire est reporté, puis la décision passe")
     void valider_apres_un_report_manque() {
         ResultatMesure soumis = resultat(StatutResultat.SOUMIS, "96");
-        HabilitationProcessus moi = HabilitationProcessus.builder().utilisateurId("utilisateur").build();
-        when(habilitations.piloteNomme(PROCESSUS)).thenReturn(Optional.of(moi));
+        when(habilitations.titulaireConnu(PROCESSUS)).thenReturn(Optional.of("utilisateur"));
         when(titulaires.designer(soumis.getId(), "utilisateur")).thenReturn(true);
         doThrow(mock(FeignException.Forbidden.class)).doNothing().when(circuit).valider(eq(soumis.getId()), any());
 
@@ -345,7 +358,7 @@ class ResultatServiceTest {
     @DisplayName("Refus du circuit pour qui n'est pas le pilote nommé : rien n'est reporté, le refus est dit")
     void refus_du_circuit_sans_report() {
         ResultatMesure soumis = resultat(StatutResultat.SOUMIS, "96");
-        when(habilitations.piloteNomme(PROCESSUS)).thenReturn(Optional.empty());
+        when(habilitations.titulaireConnu(PROCESSUS)).thenReturn(Optional.of("pilote-nomme"));
         doThrow(mock(FeignException.Forbidden.class)).when(circuit).valider(eq(soumis.getId()), any());
 
         assertThatThrownBy(() -> service.valider(soumis.getId(), null))
@@ -358,7 +371,7 @@ class ResultatServiceTest {
         WorkflowSummaryDto resume = new WorkflowSummaryDto();
         resume.setId(UUID.randomUUID());
         when(circuit.circuitAOuvrir("RESULTAT_MESURE")).thenReturn(resume);
-        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.of("utilisateur"));
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn("utilisateur");
         return resume;
     }
 
@@ -464,7 +477,7 @@ class ResultatServiceTest {
         ResultatMesure v1 = resultat(StatutResultat.VALIDE, "96");
         ResultatMesure v2 = demande(v1, StatutResultat.BROUILLON);
         circuitOuvrable();
-        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.of("pilote-nomme"));
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn("pilote-nomme");
 
         ResultatDto soumise = service.soumettre(v2.getId());
 
@@ -480,7 +493,7 @@ class ResultatServiceTest {
         ResultatMesure v1 = resultat(StatutResultat.VALIDE, "96");
         ResultatMesure v2 = demande(v1, StatutResultat.BROUILLON);
         circuitOuvrable();
-        when(habilitations.monRoleSur(PROCESSUS)).thenReturn(Optional.of(RoleSurLeProcessus.PILOTE));
+        when(habilitations.estPilote(PROCESSUS, "demandeur")).thenReturn(true);
 
         assertThat(service.soumettre(v2.getId()).decisionQualite()).isTrue();
         verify(circuit).ouvrir(eq(v2.getId()), any(), any(), any(), any(), eq(null));
@@ -625,7 +638,7 @@ class ResultatServiceTest {
         ResultatMesure aConfirmer = resultat(StatutResultat.A_CONFIRMER, "96");
         aConfirmer.setValideParId("pilote");
         circuitOuvrable();
-        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn(Optional.of("pilote"));
+        when(habilitations.titulaireDesDecisions(PROCESSUS)).thenReturn("pilote");
 
         assertThatThrownBy(() -> service.renvoyerAuPilote(aConfirmer.getId(), new DecisionSaisie(" "))).hasMessageContaining("motif");
 
@@ -698,6 +711,7 @@ class ResultatServiceTest {
     @DisplayName("Une décision reçue du circuit s'applique au résultat soumis, et une seule fois")
     void decision_recue_du_circuit() {
         ResultatMesure soumis = resultat(StatutResultat.SOUMIS, "96");
+        when(habilitations.titulaireConnu(PROCESSUS)).thenReturn(Optional.of("pilote-1"));
 
         service.surDecisionDuCircuit(soumis.getId(), "APPROVED", null, "pilote-1", "Awa Ouédraogo");
         assertThat(soumis.getStatut()).isEqualTo(StatutResultat.VALIDE);
@@ -706,6 +720,86 @@ class ResultatServiceTest {
         service.surDecisionDuCircuit(soumis.getId(), "REJECTED", "trop tard", "pilote-1", "Awa Ouédraogo");
         assertThat(soumis.getStatut()).isEqualTo(StatutResultat.VALIDE);
         verify(depot).save(soumis);
+    }
+
+    @Test
+    @DisplayName("Une décision reçue du circuit d'un autre que le pilote du processus est ignorée")
+    void decision_du_circuit_d_un_autre_que_le_pilote() {
+        ResultatMesure soumis = resultat(StatutResultat.SOUMIS, "96");
+        when(habilitations.titulaireConnu(PROCESSUS)).thenReturn(Optional.of("pilote"));
+
+        assertThatCode(() -> service.surDecisionDuCircuit(soumis.getId(), "APPROVED", null, "copilote", "Copilote")).doesNotThrowAnyException();
+        service.surDecisionDuCircuit(soumis.getId(), "REJECTED", "non", "copilote", "Copilote");
+        service.surDecisionDuCircuit(soumis.getId(), "APPROVED", null, null, null);
+
+        assertThat(soumis.getStatut()).isEqualTo(StatutResultat.SOUMIS);
+        assertThat(soumis.getValideParId()).isNull();
+        verify(depot, never()).save(any());
+        verify(moteur, never()).recalculerIndicateur(any());
+    }
+
+    @Test
+    @DisplayName("En transition, la décision du porteur unique du rôle PILOTE, titulaire du dossier, est reçue du circuit")
+    void decision_du_circuit_en_transition() {
+        ResultatMesure soumis = resultat(StatutResultat.SOUMIS, "96");
+        when(habilitations.titulaireConnu(PROCESSUS)).thenReturn(Optional.of("porteur-du-role"));
+
+        service.surDecisionDuCircuit(soumis.getId(), "APPROVED", null, "autre-porteur", "Autre");
+        assertThat(soumis.getStatut()).isEqualTo(StatutResultat.SOUMIS);
+
+        service.surDecisionDuCircuit(soumis.getId(), "APPROVED", null, "porteur-du-role", "Porteur");
+        assertThat(soumis.getStatut()).isEqualTo(StatutResultat.VALIDE);
+        assertThat(soumis.getValideParId()).isEqualTo("porteur-du-role");
+    }
+
+    @Test
+    @DisplayName("Rectification demandée par le pilote : le circuit n'en reçoit pas la décision du demandeur, mais celle du responsable qualité")
+    void decision_qualite_recue_du_circuit() {
+        ResultatMesure v1 = resultat(StatutResultat.EN_RECTIFICATION, "96");
+        ResultatMesure v2 = demande(v1, StatutResultat.SOUMIS);
+        v2.setDecisionQualite(true);
+        when(habilitations.estPilote(PROCESSUS, "demandeur")).thenReturn(true);
+
+        service.surDecisionDuCircuit(v2.getId(), "APPROVED", null, "demandeur", "Le pilote");
+        assertThat(v2.getStatut()).isEqualTo(StatutResultat.SOUMIS);
+        assertThat(v1.getStatut()).isEqualTo(StatutResultat.EN_RECTIFICATION);
+
+        service.surDecisionDuCircuit(v2.getId(), "APPROVED", null, "rq", "Responsable qualité");
+        assertThat(v2.getStatut()).isEqualTo(StatutResultat.VALIDE);
+        assertThat(v2.getValideParId()).isEqualTo("rq");
+        assertThat(v1.getStatut()).isEqualTo(StatutResultat.RECTIFIE);
+    }
+
+    @Test
+    @DisplayName("Demandée par le pilote, soumise par le copilote : la rectification revient quand même au responsable qualité")
+    void rectification_du_pilote_soumise_par_le_copilote() {
+        ResultatMesure v1 = resultat(StatutResultat.VALIDE, "96");
+        ResultatMesure v2 = demande(v1, StatutResultat.BROUILLON);
+        v2.setSaisiParId("pilote");
+        circuitOuvrable();
+        // L'appelant (« utilisateur ») est copilote ; le demandeur est le pilote.
+        when(habilitations.monRoleSur(PROCESSUS)).thenReturn(Optional.of(RoleSurLeProcessus.COPILOTE));
+        when(habilitations.estPilote(PROCESSUS, "pilote")).thenReturn(true);
+
+        assertThat(service.soumettre(v2.getId()).decisionQualite()).isTrue();
+        verify(circuit).ouvrir(eq(v2.getId()), any(), any(), any(), any(), eq(null));
+
+        // Le pilote ne la valide pas lui-même depuis l'écran du circuit.
+        service.surDecisionDuCircuit(v2.getId(), "APPROVED", null, "pilote", "Le pilote");
+        assertThat(v2.getStatut()).isEqualTo(StatutResultat.SOUMIS);
+        verify(moteur, never()).recalculerIndicateur(any());
+    }
+
+    @Test
+    @DisplayName("Le pilote qui valide le résultat qu'il a saisi porte la trace « auto-validé » ; celui d'un autre, non")
+    void validation_de_sa_propre_saisie() {
+        ResultatMesure lePropre = resultat(StatutResultat.SOUMIS, "96");
+        assertThat(service.valider(lePropre.getId(), null).autoValide()).isTrue();
+
+        ResultatMesure celuiDUnAutre = resultat(StatutResultat.SOUMIS, "96");
+        celuiDUnAutre.setSaisiParId("copilote");
+        assertThat(service.valider(celuiDUnAutre.getId(), null).autoValide()).isFalse();
+        assertThat(celuiDUnAutre.getValideParId()).isEqualTo("utilisateur");
     }
 
     // ------------------------------------------------------------------ onglet « À saisir »

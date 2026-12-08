@@ -1,0 +1,16 @@
+# Le contexte de construction des images : ni secrets, ni historique, ni sorties de build.
+.env
+.env.*
+!.env.example
+.git
+.github
+.idea
+.vscode
+.claude
+**/target
+**/.DS_Store
+**/node_modules
+*.png
+*.html
+*.docx
+*.patch

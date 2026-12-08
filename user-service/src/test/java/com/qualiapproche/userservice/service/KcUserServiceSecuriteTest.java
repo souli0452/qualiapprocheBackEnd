@@ -331,4 +331,77 @@ class KcUserServiceSecuriteTest {
         assertThatThrownBy(service::getMe).isInstanceOfSatisfying(BusinessException.class,
                 e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED));
     }
+
+    // ------------------------------------------------------------------ SUPER_ADMIN et services
+
+    private AppRole roleNomme(String nom, String... permissions) {
+        AppRole role = new AppRole();
+        role.setId(java.util.UUID.randomUUID());
+        role.setName(nom);
+        role.setPermissions(new java.util.ArrayList<>(List.of(permissions)));
+        return role;
+    }
+
+    @Test
+    @DisplayName("Provisionnement : un compte de service crée le premier SUPER_ADMIN")
+    void service_premierSuperAdmin_permis() {
+        connecter("service-account-quali-sira");
+        AppRole superAdmin = roleNomme("SUPER_ADMIN", "MANAGE_USER");
+        when(roles.findByName("SUPER_ADMIN")).thenReturn(java.util.Optional.of(superAdmin));
+        when(comptes.create(any())).thenReturn(jakarta.ws.rs.core.Response.status(409).build());
+
+        // Le 409 vient ici de Keycloak : la garde a laissé passer, la création a bien été tentée.
+        assertThatThrownBy(() -> service.createUser(com.qualiapproche.common.dto.auth.KcUserDto.builder()
+                        .username("admin").roles(List.of("SUPER_ADMIN")).build()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+        verify(comptes).create(any());
+    }
+
+    @Test
+    @DisplayName("Un compte de service ne crée pas de second SUPER_ADMIN : 409, et Keycloak n'est pas touché")
+    void service_secondSuperAdmin_refuse() {
+        connecter("service-account-quali-sira");
+        AppRole superAdmin = roleNomme("SUPER_ADMIN", "MANAGE_USER");
+        when(roles.findByName("SUPER_ADMIN")).thenReturn(java.util.Optional.of(superAdmin));
+        when(affectations.findByRole_NameIgnoreCase("SUPER_ADMIN")).thenReturn(List.of(
+                com.qualiapproche.userservice.entities.UserRoleAssignment.builder()
+                        .userId("fondateur").role(superAdmin).build()));
+
+        assertThatThrownBy(() -> service.createUser(com.qualiapproche.common.dto.auth.KcUserDto.builder()
+                        .username("intrus").roles(List.of("SUPER_ADMIN")).build()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+        verify(comptes, never()).create(any());
+    }
+
+    @Test
+    @DisplayName("Un compte de service n'élève pas un compte existant au rang de SUPER_ADMIN")
+    void service_elevation_refusee() {
+        connecter("service-account-quali-sira");
+        when(roles.findByName("SUPER_ADMIN")).thenReturn(java.util.Optional.of(roleNomme("SUPER_ADMIN")));
+
+        assertThatThrownBy(() -> service.updateUser(com.qualiapproche.common.dto.auth.KcUserDto.builder()
+                        .id(CIBLE).roles(List.of("SUPER_ADMIN")).build()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+        verify(compteCible, never()).update(any());
+    }
+
+    @Test
+    @DisplayName("Rôle d'administration : SUPER_ADMIN, ou tout rôle qui gère les comptes ou les rôles")
+    void roleDAdministration() {
+        assertThat(service.designeUnRoleDAdministration("super_admin")).isTrue();
+
+        AppRole gestion = roleNomme("GESTIONNAIRE", "MANAGE_USER");
+        when(affectations.findByRole_NameIgnoreCase("GESTIONNAIRE")).thenReturn(List.of(
+                com.qualiapproche.userservice.entities.UserRoleAssignment.builder().userId("x").role(gestion).build()));
+        assertThat(service.designeUnRoleDAdministration("GESTIONNAIRE")).isTrue();
+
+        AppRole qualite = roleNomme("RESPONSABLE_QUALITE", "nc-read", "document-write");
+        when(affectations.findByRole_NameIgnoreCase("RESPONSABLE_QUALITE")).thenReturn(List.of(
+                com.qualiapproche.userservice.entities.UserRoleAssignment.builder().userId("y").role(qualite).build()));
+        assertThat(service.designeUnRoleDAdministration("RESPONSABLE_QUALITE")).isFalse();
+        assertThat(service.designeUnRoleDAdministration(" ")).isFalse();
+    }
 }

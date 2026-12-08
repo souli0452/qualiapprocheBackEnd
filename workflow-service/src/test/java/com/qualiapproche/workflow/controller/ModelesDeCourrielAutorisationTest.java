@@ -54,7 +54,10 @@ class ModelesDeCourrielAutorisationTest {
 
         @Bean
         EmailTemplateService emailTemplateService(EmailTemplateRepository pDepot) {
-            return new EmailTemplateService(pDepot, new EmailTemplateMapper());
+            return new EmailTemplateService(pDepot, new EmailTemplateMapper(),
+                    new com.qualiapproche.workflow.service.ContenusLivres(),
+                    new com.qualiapproche.workflow.messagerie.MiseEnPageDesCourriels(),
+                    Mockito.mock(com.qualiapproche.workflow.service.RenduDesCourriels.class));
         }
 
         @Bean
@@ -126,6 +129,17 @@ class ModelesDeCourrielAutorisationTest {
         assertThatThrownBy(() -> controller.deleteTemplate(id))
                 .isInstanceOf(AccessDeniedException.class);
         verify(depot, never()).deleteById(any());
+    }
+
+    @Test
+    @DisplayName("Sans workflow-write, on ne rétablit pas un modèle ; sans lecture, pas d'aperçu")
+    void retablissementEtApercu_sansPermission_refuses() {
+        authentifierAvec("workflow-read");
+        assertThatThrownBy(() -> controller.retablir(id)).isInstanceOf(AccessDeniedException.class);
+        verify(depot, never()).save(any());
+
+        authentifierAvec("nc-read");
+        assertThatThrownBy(() -> controller.apercu(modeleSaisi())).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test

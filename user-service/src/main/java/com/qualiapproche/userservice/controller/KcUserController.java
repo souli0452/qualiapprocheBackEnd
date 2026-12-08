@@ -44,7 +44,11 @@ import com.qualiapproche.common.dto.DestinataireDto;
  * Comptes et authentification.
  *
  * <p>La lecture de l'annuaire reste ouverte à tout compte connecté : les sélecteurs d'utilisateurs
- * de tous les modules s'en servent. Créer, modifier, désactiver un compte ou en fixer le mot de
+ * de tous les modules s'en servent. Elle n'y sert toutefois qu'une <b>fiche d'annuaire</b> —
+ * identité, adresse, structure, fonction — à qui ne gère pas les comptes : le téléphone, l'état du
+ * compte et ses rôles ne regardent que l'administration, et la liste des rôles de chacun désignait
+ * à tout agent les comptes à viser. Les porteurs d'un rôle d'administration ne sont pas davantage
+ * servis à n'importe qui (voir {@link #getUsersByRole}). Créer, modifier, désactiver un compte ou en fixer le mot de
  * passe exige {@code MANAGE_USER} — jusqu'ici, n'importe quel agent connecté pouvait le faire,
  * y compris sur le compte d'un administrateur.</p>
  *
@@ -89,22 +93,62 @@ public class KcUserController {
         return kcUserService.logout(request, response);
     }
 
+    /**
+     * Ce qu'un sélecteur de personnes lit d'un compte, et rien de plus.
+     *
+     * <p>Servie à qui ne gère pas les comptes : les écrans de choix d'une personne n'emploient que
+     * l'identité, l'adresse, la structure et la fonction. Le téléphone, l'état du compte et les
+     * rôles restent à l'administration.</p>
+     */
+    public record FicheDAnnuaire(String id, String username, String firstName, String lastName,
+                                 String email, String structure, String fonction) {
+
+        static FicheDAnnuaire de(KcUserDto compte) {
+            return new FicheDAnnuaire(compte.getId(), compte.getUsername(), compte.getFirstName(),
+                    compte.getLastName(), compte.getEmail(), compte.getStructure(), compte.getFonction());
+        }
+    }
+
+    /** Champs d'un profil réservés à l'administration, à l'intéressé et aux services. */
+    private static final List<String> CHAMPS_RESERVES = List.of(
+            "phoneNumber", "enabled", "emailVerified", "roles", "appRoles", "permissions");
+
     @GetMapping("/users")
-    public ResponseEntity<Page<KcUserDto>> getAllUsers(@ParameterObject Pageable pageable) {
+    public ResponseEntity<Page<?>> getAllUsers(@ParameterObject Pageable pageable) {
         Page<KcUserDto> users = kcUserService.getAllUsers(pageable);
-        return ResponseEntity.ok(users);
+        return ResponseEntity.ok(selonLeLecteur(users));
     }
 
     @GetMapping("/users/{structureId}")
-    public ResponseEntity<Page<KcUserDto>> getAllUsersByStructureId(@PathVariable String structureId, @ParameterObject Pageable pageable) {
+    public ResponseEntity<Page<?>> getAllUsersByStructureId(@PathVariable String structureId, @ParameterObject Pageable pageable) {
         Page<KcUserDto> users = kcUserService.getUsersByStructure(structureId, pageable);
-        return ResponseEntity.ok(users);
+        return ResponseEntity.ok(selonLeLecteur(users));
     }
 
+    /**
+     * Profil d'un compte.
+     *
+     * <p>Complet pour l'intéressé, pour un gestionnaire des comptes et pour un service — les
+     * services aval y lisent les rôles et les permissions de l'utilisateur courant. Réduit à la
+     * fiche d'annuaire pour tout autre lecteur.</p>
+     */
     @GetMapping("/user-by-id")
     public ResponseEntity<java.util.Map<String, Object>> getUserById(@RequestParam String userId) {
         java.util.Map<String, Object> user = kcUserService.getUserById(userId);
+        if (user != null && !gereLesComptes() && !userId.equals(SecurityUtils.getCurrentUserId())) {
+            user = new java.util.HashMap<>(user);
+            CHAMPS_RESERVES.forEach(user::remove);
+        }
         return ResponseEntity.ok(user);
+    }
+
+    /** L'appelant administre-t-il les comptes — ou est-ce un service ? */
+    private boolean gereLesComptes() {
+        return perm.appelDeService() || perm.detient("MANAGE_USER", "SUPER_ADMIN");
+    }
+
+    private Page<?> selonLeLecteur(Page<KcUserDto> comptes) {
+        return comptes == null || gereLesComptes() ? comptes : comptes.map(FicheDAnnuaire::de);
     }
 
     @Operation(summary = "Profil de l'utilisateur connecté",
@@ -171,6 +215,11 @@ public class KcUserController {
      *
      * <p>Enveloppé dans {@code ApiResponse} comme {@code /me/roles}, pour échapper à la
      * pagination automatique appliquée par {@code GlobalResponseHandler} à toute List nue.</p>
+     *
+     * <p>Les porteurs d'un rôle d'administration — SUPER_ADMIN, gestion des comptes ou des rôles —
+     * ne sont servis qu'aux services et aux gestionnaires des comptes : à tout autre, cette liste
+     * désignait les comptes dont la prise ouvre tout le reste. Les rôles métier restent lisibles
+     * avec le jeton relayé de l'utilisateur, dont dépendent les avis d'étape.</p>
      */
     @Operation(summary = "Utilisateurs portant un rôle",
             description = "Usage interne : permet aux services aval de notifier les porteurs d'un rôle. "
@@ -180,10 +229,18 @@ public class KcUserController {
     public ResponseEntity<ApiResponse<List<DestinataireDto>>> getUsersByRole(
             @PathVariable("role") String role,
             @RequestParam(value = "structureId", required = false) String structureId) {
+        if (!gereLesComptes() && kcUserService.designeUnRoleDAdministration(role)) {
+            throw new BusinessException("Les porteurs d'un rôle d'administration ne sont communiqués "
+                    + "qu'aux gestionnaires des comptes.", HttpStatus.FORBIDDEN);
+        }
         return ResponseEntity.ok(ApiResponse.success(kcUserService.getUsersByRole(role, structureId)));
     }
 
-    /** Un compte de service crée aussi des comptes : l'administrateur d'une organisation, à son provisionnement. */
+    /**
+     * Un compte de service crée aussi des comptes : l'administrateur d'une organisation, à son
+     * provisionnement. Il ne crée un SUPER_ADMIN que tant qu'aucun n'existe — la règle est tenue
+     * par {@code GardeDesHabilitations}.
+     */
     @PreAuthorize("@perm.canCreate(this) or @perm.appelDeService()")
     @PostMapping("/users/create")
     public ResponseEntity<KcUserDto> createUser(@RequestBody KcUserDto kcUserDto) {

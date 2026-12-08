@@ -68,9 +68,13 @@ class SituationDuProcessusTest {
     }
 
     private SituationDuProcessus.Situation situation(Fenetre fenetre) {
+        return situation(fenetre, AUJOURDHUI);
+    }
+
+    private SituationDuProcessus.Situation situation(Fenetre fenetre, LocalDate aujourdhui) {
         SituationDuProcessus.Donnees donnees = new SituationDuProcessus.Donnees(UUID.randomUUID(), exercice, List.of(objectif),
                 indicateurs, periodes, evaluations, validees, CalculDeLaPerformance.NIVEAUX_PAR_DEFAUT, 50);
-        return SituationDuProcessus.calculer(donnees, fenetre, AUJOURDHUI);
+        return SituationDuProcessus.calculer(donnees, fenetre, aujourdhui);
     }
 
     private static Fenetre fenetre(String cle) {
@@ -108,6 +112,31 @@ class SituationDuProcessusTest {
         });
         assertThat(s.agregat().mesurePartielle()).isTrue();
         assertThat(s.indice()).isNull();
+    }
+
+    @Test
+    @DisplayName("Fenêtre en cours vue aujourd'hui : la période qui court encore n'est pas retenue, la dernière échue l'est")
+    void fenetre_en_cours_vue_aujourdhui() {
+        Indicateur trimestriel = indicateur("IND-TRIM", FrequenceMesure.TRIMESTRIELLE, 1);
+        Indicateur mensuel = indicateur("IND-MENS", FrequenceMesure.MENSUELLE, 1);
+        valider(trimestriel, "T3 2026", CodesPilotage.ATTEINT);
+        valider(mensuel, "Oct. 2026", CodesPilotage.ATTEINT);
+
+        // Le 20 novembre, le quatrième trimestre, novembre et l'exercice courent encore.
+        for (String cle : List.of("TRIMESTRE:2026-10-01", "EXERCICE:2026-01-01", "SEMESTRE:2026-07-01")) {
+            SituationDuProcessus.Situation s = situation(fenetre(cle));
+            assertThat(s.indicateurs()).extracting(l -> l.periodeRetenue().getLibelle()).containsExactly("T3 2026", "Oct. 2026");
+            assertThat(s.indicateurs()).extracting(SituationDuProcessus.LigneIndicateur::statut)
+                    .containsOnly(CodesPilotage.ATTEINT);
+            assertThat(s.indice()).isEqualByComparingTo("100");
+        }
+        assertThat(situation(fenetre("MOIS:2026-11-01")).indicateurs())
+                .extracting(l -> l.periodeRetenue().getLibelle()).containsExactly("T3 2026", "Oct. 2026");
+
+        // Une période qui finit aujourd'hui compte, comme à la saisie.
+        SituationDuProcessus.Situation finDuTrimestre = situation(fenetre("TRIMESTRE:2026-07-01"), LocalDate.of(2026, 9, 30));
+        assertThat(finDuTrimestre.indicateurs()).extracting(l -> l.periodeRetenue().getLibelle())
+                .containsExactly("T3 2026", "Sept. 2026");
     }
 
     @Test

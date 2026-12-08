@@ -304,4 +304,119 @@ class KcUserControllerSecuriteTest {
             verify(service, never()).updatePassword(anyString(), anyString(), anyString());
         }
     }
+
+    @Nested
+    @DisplayName("Annuaire : ce qu'en lit qui ne gère pas les comptes")
+    class Annuaire {
+
+        private KcUserDto compte() {
+            return KcUserDto.builder().id("u-1").username("a.traore").firstName("Awa").lastName("Traoré")
+                    .email("a.traore@exemple.bf").structure("dsi").fonction("Chef de service")
+                    .phoneNumber("+226 70 00 00 00").enabled(true).roles(java.util.List.of("SUPER_ADMIN"))
+                    .build();
+        }
+
+        private void annuaire() {
+            org.springframework.data.domain.Page<KcUserDto> page =
+                    new org.springframework.data.domain.PageImpl<>(java.util.List.of(compte()),
+                            org.springframework.data.domain.PageRequest.of(0, 10), 1);
+            when(service.getAllUsers(any())).thenReturn(page);
+            when(service.getUsersByStructure(anyString(), any())).thenReturn(page);
+        }
+
+        @Test
+        @DisplayName("Un agent lit la fiche d'annuaire : ni téléphone, ni état du compte, ni rôles")
+        void agent_ficheReduite() throws Exception {
+            annuaire();
+
+            for (String url : java.util.List.of("/api/v1/users", "/api/v1/users/dsi")) {
+                mvc.perform(get(url).with(connecte("agent")))
+                        .andExpect(status().isOk())
+                        // Ce dont les sélecteurs de personnes ont besoin reste servi.
+                        .andExpect(jsonPath("$.content[0].id").value("u-1"))
+                        .andExpect(jsonPath("$.content[0].firstName").value("Awa"))
+                        .andExpect(jsonPath("$.content[0].email").value("a.traore@exemple.bf"))
+                        .andExpect(jsonPath("$.content[0].structure").value("dsi"))
+                        .andExpect(jsonPath("$.content[0].roles").doesNotExist())
+                        .andExpect(jsonPath("$.content[0].phoneNumber").doesNotExist())
+                        .andExpect(jsonPath("$.content[0].enabled").doesNotExist());
+            }
+        }
+
+        @Test
+        @DisplayName("Un gestionnaire des comptes lit le compte entier")
+        void gestionnaire_compteEntier() throws Exception {
+            annuaire();
+
+            mvc.perform(get("/api/v1/users").with(gestionnaire()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].roles[0]").value("SUPER_ADMIN"))
+                    .andExpect(jsonPath("$.content[0].phoneNumber").value("+226 70 00 00 00"))
+                    .andExpect(jsonPath("$.content[0].enabled").value(true));
+        }
+
+        private Map<String, Object> profil(String userId) {
+            Map<String, Object> profil = new java.util.HashMap<>();
+            profil.put("userId", userId);
+            profil.put("email", "a.traore@exemple.bf");
+            profil.put("structure", "dsi");
+            profil.put("phoneNumber", "+226 70 00 00 00");
+            profil.put("enabled", true);
+            profil.put("roles", java.util.List.of("SUPER_ADMIN"));
+            profil.put("permissions", java.util.List.of("MANAGE_USER"));
+            return profil;
+        }
+
+        @Test
+        @DisplayName("Le profil d'autrui, lu par un agent : sans rôles, permissions, téléphone ni état")
+        void profilDAutrui_reduit() throws Exception {
+            when(service.getUserById("autre")).thenReturn(profil("autre"));
+
+            mvc.perform(get("/api/v1/user-by-id").param("userId", "autre").with(connecte("agent")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.structure").value("dsi"))
+                    .andExpect(jsonPath("$.email").value("a.traore@exemple.bf"))
+                    .andExpect(jsonPath("$.roles").doesNotExist())
+                    .andExpect(jsonPath("$.permissions").doesNotExist())
+                    .andExpect(jsonPath("$.phoneNumber").doesNotExist())
+                    .andExpect(jsonPath("$.enabled").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("Son propre profil, ou celui que lit un service : complet")
+        void profil_completPourLIntereseEtLesServices() throws Exception {
+            when(service.getUserById(anyString())).thenAnswer(i -> profil(i.getArgument(0)));
+
+            // Les services aval y lisent les rôles et permissions de l'utilisateur courant.
+            mvc.perform(get("/api/v1/user-by-id").param("userId", MOI).with(connecte("agent")))
+                    .andExpect(jsonPath("$.roles[0]").value("SUPER_ADMIN"));
+            mvc.perform(get("/api/v1/user-by-id").param("userId", "autre")
+                            .with(connecte("service-account-quali-sira")))
+                    .andExpect(jsonPath("$.permissions[0]").value("MANAGE_USER"));
+        }
+
+        @Test
+        @DisplayName("Porteurs d'un rôle d'administration : refusés à un agent, servis au gestionnaire et aux services")
+        void porteursDUnRoleDAdministration() throws Exception {
+            when(service.designeUnRoleDAdministration("SUPER_ADMIN")).thenReturn(true);
+            when(service.getUsersByRole(anyString(), any())).thenReturn(java.util.List.of());
+
+            mvc.perform(get("/api/v1/roles/SUPER_ADMIN/users").with(connecte("agent")))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/roles/SUPER_ADMIN/users").with(gestionnaire()))
+                    .andExpect(status().isOk());
+            mvc.perform(get("/api/v1/roles/SUPER_ADMIN/users").with(connecte("service-account-quali-sira")))
+                    .andExpect(status().isOk());
+            verify(service, org.mockito.Mockito.times(2)).getUsersByRole("SUPER_ADMIN", null);
+        }
+
+        @Test
+        @DisplayName("Porteurs d'un rôle métier : lisibles avec le jeton relayé d'un agent (avis d'étape)")
+        void porteursDUnRoleMetier() throws Exception {
+            when(service.getUsersByRole(anyString(), any())).thenReturn(java.util.List.of());
+
+            mvc.perform(get("/api/v1/roles/RESPONSABLE_QUALITE/users").with(connecte("agent")))
+                    .andExpect(status().isOk());
+        }
+    }
 }

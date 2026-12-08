@@ -1,5 +1,6 @@
 package com.qualiapproche.support.service;
 
+import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.storage.StorageService;
 import com.qualiapproche.common.dto.WorkflowInstanceDto;
 import com.qualiapproche.common.dto.WorkflowSummaryDto;
@@ -100,13 +101,19 @@ public class DemandeDocumentService {
                 .build();
 
         if (pieceJointe != null && !pieceJointe.isEmpty()) {
+            // La pièce est facultative, mais présente elle obéit aux règles communes : taille et
+            // type jugés avant tout rangement.
+            QmsDocumentService.verifierLeFichierDepose(pieceJointe);
             try {
                 demande.setPieceJointeObjectName(
                         storageService.uploadFile(pieceJointe, "demandes", type.name().toLowerCase()));
                 demande.setPieceJointeNom(pieceJointe.getOriginalFilename());
             } catch (Exception e) {
+                // Le détail décrit le serveur de fichiers : il va au journal, pas à l'utilisateur.
+                log.warn("Pièce jointe de la demande sur {} non enregistrée : {}",
+                        document.getDocumentNumber(), e.getMessage());
                 throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                        "La pièce jointe n'a pas pu être enregistrée : " + e.getMessage());
+                        "La pièce jointe n'a pas pu être enregistrée. Réessayez dans un instant.");
             }
         }
 
@@ -256,8 +263,9 @@ public class DemandeDocumentService {
                     nom,
                     MediaTypeFactory.getMediaType(nom).orElse(MediaType.APPLICATION_OCTET_STREAM));
         } catch (Exception e) {
+            log.warn("Pièce jointe {} de la demande {} illisible : {}", reference, demandeId, e.getMessage());
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    "La pièce jointe est introuvable ou illisible : " + e.getMessage());
+                    "La pièce jointe est introuvable ou illisible.");
         }
     }
 
@@ -311,9 +319,17 @@ public class DemandeDocumentService {
                             ? commentaire
                             : "Remplacement à l'issue de la demande de modification : " + demande.getObjectif(),
                     true);
+        } catch (BusinessException | ResponseStatusException
+                 | AccessDeniedException | IllegalArgumentException e) {
+            // Refus motivés — fichier hors des règles, document hors de portée : ils parlent à
+            // l'utilisateur et gardent leur statut. Les envelopper en 500 les aurait rendus muets.
+            throw e;
         } catch (Exception e) {
+            // Le reste — serveur de fichiers, circuit injoignable — décrit l'infrastructure : le
+            // détail va au journal, l'utilisateur reçoit un message qu'il peut comprendre.
+            log.warn("Document remplaçant de la demande {} non enregistré : {}", demandeId, e.getMessage(), e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Le document remplaçant n'a pas pu être enregistré : " + e.getMessage());
+                    "Le document remplaçant n'a pas pu être enregistré. Réessayez dans un instant.");
         }
 
         demande.setEtat(EtatDemande.EXECUTEE);
@@ -412,6 +428,18 @@ public class DemandeDocumentService {
                 || (utilisateur != null && utilisateur.equals(demande.getDemandeurId()))
                 || (profil.structureId() != null
                         && profil.structureId().equals(demande.getStructureId()));
+    }
+
+    /**
+     * Exige que la demande existe et soit à portée de l'appelant — sans rien en rendre.
+     *
+     * <p>Pour les points d'entrée qui agissent <i>sur</i> une demande sans la lire : les pièces
+     * réclamées par une étape de son circuit.</p>
+     */
+    public void exigerAccesALaDemande(UUID demandeId) {
+        DemandeDocument demande = demandeRepository.findById(demandeId)
+                .orElseThrow(() -> new IllegalArgumentException("Demande introuvable : " + demandeId));
+        exigerAccesDemande(demande);
     }
 
     /** Demandes portées sur un document — son historique de demandes. */

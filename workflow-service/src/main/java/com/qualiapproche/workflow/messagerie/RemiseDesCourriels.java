@@ -4,6 +4,7 @@ import com.qualiapproche.common.messagerie.AdressesMessagerie;
 import com.qualiapproche.common.messagerie.CourrielAEnvoyer;
 import com.qualiapproche.common.messagerie.Dedoublonnage;
 import com.qualiapproche.common.messagerie.LecteurDeMessages;
+import com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload;
 import jakarta.jms.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -31,6 +32,10 @@ import java.nio.charset.StandardCharsets;
  * <p>Le courtier livre « au moins une fois » : un courriel déjà remis, puis relivré parce que son
  * acquittement s'est perdu, est écarté par le dédoublonnage plutôt qu'envoyé deux fois. La trace
  * est écrite dans la transaction du traitement : si l'envoi échoue, elle est annulée avec lui.</p>
+ *
+ * <p>Un courriel qui porte un {@linkplain CourrielAEnvoyer#getContenu() contenu} est mis en page ici,
+ * dans le gabarit maître, et part en multipart : texte brut, HTML et logo en ligne. Un courriel
+ * déjà rendu ({@code corps}) part exactement comme avant.</p>
  */
 @Slf4j
 @Component
@@ -40,9 +45,12 @@ public class RemiseDesCourriels {
     private final Dedoublonnage<MessageTraite> dedoublonnage;
     private final LecteurDeMessages lecteur;
     private final String expediteur;
+    private final MiseEnPageDesCourriels miseEnPage;
 
     public RemiseDesCourriels(ObjectProvider<JavaMailSender> messagerie, Dedoublonnage<MessageTraite> dedoublonnage,
-                              LecteurDeMessages lecteur, @Value("${spring.mail.username:}") String expediteur) {
+                              LecteurDeMessages lecteur, @Value("${spring.mail.username:}") String expediteur,
+                              MiseEnPageDesCourriels miseEnPage) {
+        this.miseEnPage = miseEnPage;
         this.messagerie = messagerie;
         this.dedoublonnage = dedoublonnage;
         this.lecteur = lecteur;
@@ -66,9 +74,16 @@ public class RemiseDesCourriels {
             throw new IllegalStateException("Aucune messagerie configurée (spring.mail.host) : courriel « "
                     + courriel.getSujet() + " » pour " + courriel.getDestinataire() + " non remis.");
         }
+        EmailTemplatePayload contenu = courriel.getContenu();
+        if (contenu != null && courriel.getVersionContenu() != null
+                && courriel.getVersionContenu() > EmailTemplatePayload.VERSION) {
+            log.warn("Courriel « {} » ({}) au contrat v{}, plus récent que celui de ce service (v{}) : rendu au mieux.",
+                    courriel.getSujet(), courriel.getOrigine(), courriel.getVersionContenu(), EmailTemplatePayload.VERSION);
+        }
+        MiseEnPageDesCourriels.Rendu rendu = contenu == null ? null : miseEnPage.rendre(contenu);
         MimeMessage message = serveur.createMimeMessage();
         try {
-            MimeMessageHelper aide = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
+            MimeMessageHelper aide = new MimeMessageHelper(message, rendu != null, StandardCharsets.UTF_8.name());
             // L'expéditeur est la boîte authentifiée : un relais refuse un message dont l'expéditeur
             // est absent, ou étranger à la boîte qui s'authentifie.
             if (!expediteur.isBlank()) {
@@ -79,7 +94,15 @@ public class RemiseDesCourriels {
                 aide.setCc(courriel.getCopie().trim());
             }
             aide.setSubject(courriel.getSujet());
-            aide.setText(courriel.getCorps(), true);
+            if (rendu == null) {
+                aide.setText(courriel.getCorps(), true);
+            } else {
+                aide.setText(rendu.texte(), rendu.html());
+                if (rendu.avecLogo()) {
+                    // Après setText : une pièce en ligne s'attache à la partie HTML déjà posée.
+                    aide.addInline(MiseEnPageDesCourriels.CID_LOGO, miseEnPage.logo(), "image/png");
+                }
+            }
         } catch (MessagingException e) {
             log.error("Courriel « {} » ({}) pour « {} » impossible à composer, abandonné : {}", courriel.getSujet(),
                     courriel.getOrigine(), courriel.getDestinataire(), e.getMessage());

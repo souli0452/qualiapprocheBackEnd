@@ -2,6 +2,8 @@ package com.qualiapproche.userservice.service;
 
 import com.qualiapproche.common.config.ThymeleafConfig;
 import com.qualiapproche.common.messagerie.Courriels;
+import com.qualiapproche.common.messagerie.courriel.EmailHighlight;
+import com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload;
 import com.qualiapproche.userservice.service.impl.SendMailServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,13 +21,9 @@ import static org.mockito.Mockito.verify;
 /**
  * Courriels de compte : vérification, réinitialisation, mot de passe temporaire.
  *
- * <p>Ces envois ont cessé un temps de fonctionner sans erreur parlante, entre autres parce que le
- * corps était rendu par un moteur dont la résolution des gabarits n'était pas vérifiée. D'où des
- * tests qui rendent avec le <b>vrai</b> moteur et les <b>vrais</b> gabarits du projet, et examinent
- * le courriel tel qu'il est déposé dans la boîte d'envoi.</p>
- *
- * <p>L'expéditeur et la remise au serveur de messagerie relèvent désormais du consommateur des
- * courriels (workflow-service), qui les teste de son côté.</p>
+ * <p>Ils sont déposés en contenu, toujours en confidentiel : ils portent un mot de passe ou un lien
+ * à jeton, qui ne doit pas rester dans la boîte d'envoi. Leur mise en page dans le gabarit maître,
+ * l'expéditeur et la remise au serveur relèvent de workflow-service, qui les teste de son côté.</p>
  */
 class CourrielsDeCompteTest {
 
@@ -39,14 +37,11 @@ class CourrielsDeCompteTest {
         service = new SendMailServiceImpl(moteur, courriels);
     }
 
-    /**
-     * Le corps d'un courriel confidentiel déposé pour ce destinataire et cet objet : il porte un
-     * mot de passe ou un lien à jeton, et ne doit pas rester dans la boîte d'envoi une fois parti.
-     */
-    private String corpsConfidentiel(String destinataire, String sujet) {
-        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
-        verify(courriels).envoyerConfidentiel(eq(destinataire), eq(sujet), corps.capture(), anyString());
-        return corps.getValue();
+    /** Le contenu d'un courriel confidentiel déposé pour ce destinataire et cet objet. */
+    private EmailTemplatePayload contenuConfidentiel(String destinataire, String sujet) {
+        ArgumentCaptor<EmailTemplatePayload> contenu = ArgumentCaptor.forClass(EmailTemplatePayload.class);
+        verify(courriels).envoyerGabaritConfidentiel(eq(destinataire), eq(sujet), contenu.capture(), anyString());
+        return contenu.getValue();
     }
 
     /** Le corps déposé pour ce destinataire et cet objet. */
@@ -57,16 +52,17 @@ class CourrielsDeCompteTest {
     }
 
     @Test
-    @DisplayName("La vérification de compte est rendue : mot de passe temporaire et lien y figurent")
+    @DisplayName("La vérification de compte porte le mot de passe temporaire et le lien, en confidentiel")
     void verificationDeCompte() {
         service.sendVerificationEmail("claire@exemple.fr", "Claire", "Martin",
                 "MotDePasse1!", "https://qualisira.com/verifier?jeton=abc");
 
-        String corps = corpsConfidentiel("claire@exemple.fr", "Vérification de votre compte");
-        // Un gabarit non résolu, ou résolu mais non substitué, laisserait le destinataire sans le
-        // mot de passe qui lui permet d'entrer.
-        assertThat(corps).contains("MotDePasse1!", "https://qualisira.com/verifier?jeton=abc");
-        assertThat(corps).doesNotContain("th:text");
+        EmailTemplatePayload contenu = contenuConfidentiel("claire@exemple.fr", "Vérification de votre compte");
+        assertThat(contenu.recipientName()).isEqualTo("Claire Martin");
+        assertThat(contenu.highlight().type()).isEqualTo(EmailHighlight.Type.SECRET);
+        assertThat(contenu.highlight().value()).isEqualTo("MotDePasse1!");
+        assertThat(contenu.cta().url()).isEqualTo("https://qualisira.com/verifier?jeton=abc");
+        assertThat(contenu.fallbackUrl()).isEqualTo("https://qualisira.com/verifier?jeton=abc");
     }
 
     @Test
@@ -74,8 +70,8 @@ class CourrielsDeCompteTest {
     void reinitialisation() {
         service.sendReinitializePasswordEmail("claire@exemple.fr", "https://qualisira.com/reinitialiser?jeton=xyz");
 
-        assertThat(corpsConfidentiel("claire@exemple.fr", "Réinitialisation de votre mot de passe"))
-                .contains("https://qualisira.com/reinitialiser?jeton=xyz");
+        assertThat(contenuConfidentiel("claire@exemple.fr", "Réinitialisation de votre mot de passe").cta().url())
+                .isEqualTo("https://qualisira.com/reinitialiser?jeton=xyz");
     }
 
     @Test
@@ -83,8 +79,9 @@ class CourrielsDeCompteTest {
     void motDePasseTemporaire() {
         service.sendResetPasswordEmail("claire@exemple.fr", "Provisoire9!", "https://qualisira.com/connexion");
 
-        assertThat(corpsConfidentiel("claire@exemple.fr", "Votre nouveau mot de passe temporaire"))
-                .contains("Provisoire9!", "https://qualisira.com/connexion");
+        EmailTemplatePayload contenu = contenuConfidentiel("claire@exemple.fr", "Votre nouveau mot de passe temporaire");
+        assertThat(contenu.highlight().value()).isEqualTo("Provisoire9!");
+        assertThat(contenu.cta().url()).isEqualTo("https://qualisira.com/connexion");
     }
 
     @Test

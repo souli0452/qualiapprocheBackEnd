@@ -71,7 +71,8 @@ class RafraichissementDesGabaritsTest {
             base.put(enregistre.getCode(), enregistre);
             return enregistre;
         });
-        initialiseur = new EmailTemplateDataInitializer(repository);
+        initialiseur = new EmailTemplateDataInitializer(repository,
+                new com.qualiapproche.workflow.service.ContenusLivres());
     }
 
     @Test
@@ -129,6 +130,37 @@ class RafraichissementDesGabaritsTest {
 
         verify(repository, never()).save(any());
         assertThat(base).hasSize(LIVRES);
+    }
+
+    @Test
+    @DisplayName("Base vierge : un modèle d'étape livré reçoit son contenu, et part dans le gabarit maître")
+    void baseViergeLeContenuEstPose() throws Exception {
+        drapeau(false);
+
+        initialiseur.run();
+
+        assertThat(base.get("ncRecue").getContenu()).isNotNull();
+        assertThat(base.get(CODE).getContenu()).as("modèle générique : pas de contenu livré").isNull();
+    }
+
+    @Test
+    @DisplayName("Mise à jour : un modèle jamais retouché passe au gabarit maître ; un modèle retouché garde son HTML")
+    void repriseDesModelesJamaisRetouches() throws Exception {
+        drapeau(false);
+        base.put("ncRecue", EmailTemplate.builder().code("ncRecue").subject("Objet")
+                .body("\n" + fichierLivre("ncRecue").replace("\n", "\r\n")).build());
+        base.put("ncCloturee", EmailTemplate.builder().code("ncCloturee").subject("Objet")
+                .body("<p>corps maison</p>").build());
+
+        initialiseur.run();
+
+        assertThat(base.get("ncRecue").getContenu()).isNotNull();
+        assertThat(base.get("ncCloturee").getContenu()).isNull();
+        assertThat(base.get("ncCloturee").getBody()).isEqualTo("<p>corps maison</p>");
+
+        clearInvocations(repository);
+        initialiseur.run();
+        verify(repository, never()).save(any());
     }
 
     private void drapeau(boolean actif) {

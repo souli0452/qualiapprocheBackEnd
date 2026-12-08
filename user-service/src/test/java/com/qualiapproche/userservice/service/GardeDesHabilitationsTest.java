@@ -143,6 +143,36 @@ class GardeDesHabilitationsTest {
     }
 
     @Test
+    @DisplayName("Un appel de service ne crée pas de second SUPER_ADMIN : 409, reconnu par le provisionnement")
+    void appelDeService_secondSuperAdmin_refuse() {
+        connecterSous("service-account-quali-sira");
+        when(affectations.findByRole_NameIgnoreCase("SUPER_ADMIN"))
+                .thenReturn(List.of(UserRoleAssignment.builder().userId("fondateur").role(superAdmin).build()));
+
+        assertThatThrownBy(() -> garde.exigerAttributionPermise(null, List.of(superAdmin)))
+                .isInstanceOfSatisfying(BusinessException.class, e ->
+                        org.assertj.core.api.Assertions.assertThat(e.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+        // Les autres rôles restent à sa portée : seul l'administrateur total est borné.
+        assertThatCode(() -> garde.exigerAttributionPermise(null, List.of(licence))).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("Un appel de service n'attribue ni ne retire SUPER_ADMIN à un compte existant")
+    void appelDeService_attributionSuperAdmin_refusee() {
+        connecterSous("service-account-quali-sira");
+
+        // Même sur une installation sans administrateur : seule la création du premier est admise.
+        refuse(() -> garde.exigerAttributionPermise(AUTRE, List.of(superAdmin)), "SUPER_ADMIN");
+
+        porte(AUTRE, superAdmin);
+        refuse(() -> garde.exigerAttributionPermise(AUTRE, List.of(lecteur)), "SUPER_ADMIN");
+
+        // Rien ne change pour le SUPER_ADMIN : la fiche s'enregistre.
+        assertThatCode(() -> garde.exigerAttributionPermise(AUTRE, List.of(superAdmin, lecteur)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     @DisplayName("Un compte en création ne porte rien : seuls les rôles demandés sont contrôlés")
     void creation() {
         assertThatCode(() -> garde.exigerAttributionPermise(null, List.of(lecteur))).doesNotThrowAnyException();

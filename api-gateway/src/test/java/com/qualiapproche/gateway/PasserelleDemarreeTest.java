@@ -65,6 +65,18 @@ class PasserelleDemarreeTest {
     }
 
     @Test
+    @DisplayName("L'ouverture d'un circuit est fermée à l'extérieur ; le reste du circuit est routé")
+    void initiate_ferme() {
+        client.post().uri("/workflow-service/api/v1/workflows/initiate?resourceId=x&resourceType=NC")
+                .exchange()
+                .expectStatus().isForbidden();
+        // Aucune instance du service n'est enregistrée : une route ouverte répond 503, pas 403.
+        client.post().uri("/workflow-service/api/v1/workflows/instances/states")
+                .exchange()
+                .expectStatus().isEqualTo(503);
+    }
+
+    @Test
     @DisplayName("L'interface Swagger agrégée est coupée par défaut")
     void swagger_coupe() {
         client.get().uri("/v3/api-docs").exchange().expectStatus().isNotFound();

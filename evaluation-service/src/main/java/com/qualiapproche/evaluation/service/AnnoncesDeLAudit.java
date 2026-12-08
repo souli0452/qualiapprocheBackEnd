@@ -16,8 +16,6 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.Context;
 
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -43,7 +41,6 @@ import java.util.stream.Stream;
 @Component
 public class AnnoncesDeLAudit {
 
-    static final String GABARIT = "courriel/annonceAudit";
     static final String ROLE_PILOTE = NotificationDuPilote.ROLE_PILOTE;
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -63,12 +60,11 @@ public class AnnoncesDeLAudit {
     private final AnnuaireClient annuaire;
     private final StructuresClient structures;
     private final Courriels courriels;
-    private final TemplateEngine moteur;
     private final String lienAudit;
     private final TransactionTemplate lecture;
 
     public AnnoncesDeLAudit(AuditRepository audits, PlanAuditRepository plans, AnnuaireClient annuaire, StructuresClient structures,
-                            Courriels courriels, TemplateEngine moteur,
+                            Courriels courriels,
                             @Value("${qualisira.audit.lien-audit:}") String lienAudit,
                             PlatformTransactionManager transactions) {
         this.audits = audits;
@@ -76,7 +72,6 @@ public class AnnoncesDeLAudit {
         this.annuaire = annuaire;
         this.structures = structures;
         this.courriels = courriels;
-        this.moteur = moteur;
         this.lienAudit = lienAudit;
         this.lecture = new TransactionTemplate(transactions);
         this.lecture.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -155,8 +150,6 @@ public class AnnoncesDeLAudit {
         return new ArrayList<>(uniques.values());
     }
 
-    static final String GABARIT_RAPPEL = "courriel/rappelEcheance";
-
     /**
      * Envoie le rappel d'une règle de notification sur cet audit : un courriel par destinataire
      * qui a une adresse, déposé dans la boîte d'envoi — donc dans la transaction de la ronde, et
@@ -180,12 +173,10 @@ public class AnnoncesDeLAudit {
             if (d.email() == null) {
                 continue;
             }
-            Map<String, Object> variables = new HashMap<>(commun);
-            variables.put("nomComplet", d.nom() == null ? "Madame, Monsieur" : d.nom());
-            variables.put("titre", d.titre());
-            Context contexte = new Context();
-            contexte.setVariables(variables);
-            courriels.envoyer(d.email(), null, sujet, moteur.process(GABARIT_RAPPEL, contexte), "rappel-echeance-audit");
+            courriels.envoyerGabarit(d.email(), null, sujet, CourrielsDAudit.rappel(
+                    d.nom() == null ? "Madame, Monsieur" : d.nom(), d.titre(), libelleRegle,
+                    (String) commun.get("reference"), (String) commun.get("processus"), (String) commun.get("debut"),
+                    (String) commun.get("fin"), delaiJours, (String) commun.get("lien")), "rappel-echeance-audit");
             deposes++;
         }
         return deposes;
@@ -225,13 +216,10 @@ public class AnnoncesDeLAudit {
                 continue;
             }
             try {
-                Map<String, Object> variables = new HashMap<>(commun);
-                variables.put("nomComplet", d.nom());
-                variables.put("titre", d.titre());
-                variables.put("geste", annonce.geste().name());
-                Context contexte = new Context();
-                contexte.setVariables(variables);
-                courriels.envoyer(d.email(), null, sujet, moteur.process(GABARIT, contexte), "annonce-audit");
+                courriels.envoyerGabarit(d.email(), null, sujet, CourrielsDAudit.annonce(annonce.geste(), d.nom(),
+                        d.titre(), (String) commun.get("reference"), (String) commun.get("processus"),
+                        (String) commun.get("debut"), (String) commun.get("fin"), (String) commun.get("referencePlan"),
+                        (String) commun.get("lien")), "annonce-audit");
             } catch (Exception e) {
                 log.error("Annonce {} de {} à {} non déposée : {}", annonce.geste(), commun.get("reference"), d.email(), e.getMessage());
             }

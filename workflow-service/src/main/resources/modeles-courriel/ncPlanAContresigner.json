@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Non-Conformité",
+  "kicker": "Approbation qualité",
+  "titre": "Un plan d'action validé attend votre approbation",
+  "paragraphes": [
+    "Le plan d'action relatif à la non-conformité[ {numeroNc}] a été validé par le pilote du processus et attend votre approbation.",
+    "Dès que vous l'aurez approuvé, chaque action sera confiée à son responsable et suivra son propre circuit — réalisation, vérification, puis mesure de son efficacité."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Approuver le plan d'action",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

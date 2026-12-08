@@ -21,7 +21,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.thymeleaf.TemplateEngine;
+import com.qualiapproche.common.messagerie.courriel.EmailMetaItem;
+import com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload;
+import com.qualiapproche.common.messagerie.courriel.EmailTone;
 import org.thymeleaf.context.Context;
 
 import java.util.List;
@@ -50,7 +52,6 @@ class NotificationDuPiloteTest {
     @Mock private AnnuaireClient annuaire;
     @Mock private StructuresClient structures;
     @Mock private Courriels courriels;
-    @Mock private TemplateEngine moteur;
     @Mock private PlatformTransactionManager transactions;
 
     private NotificationDuPilote notification;
@@ -60,9 +61,8 @@ class NotificationDuPiloteTest {
 
     @BeforeEach
     void preparer() {
-        notification = new NotificationDuPilote(constats, annuaire, structures, courriels, moteur,
+        notification = new NotificationDuPilote(constats, annuaire, structures, courriels,
                 "https://app.qualisira.com/audit/{id}", transactions);
-        when(moteur.process(anyString(), any(org.thymeleaf.context.IContext.class))).thenReturn("<p>corps</p>");
         audit = Audit.builder().reference("AUD-2026-012").statut(StatutAudit.EN_COURS).processusId(processus).build();
         audit.setId(UUID.randomUUID());
         StructureDto structure = new StructureDto();
@@ -95,16 +95,19 @@ class NotificationDuPiloteTest {
         notification.notifier(new ConstatsPublies(audit.getId(), List.of(ecart.getId(), conforme.getId())));
 
         ArgumentCaptor<String> adresses = ArgumentCaptor.forClass(String.class);
-        verify(courriels, times(2)).envoyer(adresses.capture(), isNull(), eq("Audit AUD-2026-012 — 2 constats publiés"),
-                eq("<p>corps</p>"), eq("publication-constats"));
+        ArgumentCaptor<EmailTemplatePayload> contenus = ArgumentCaptor.forClass(EmailTemplatePayload.class);
+        verify(courriels, times(2)).envoyerGabarit(adresses.capture(), isNull(), eq("Audit AUD-2026-012 — 2 constats publiés"),
+                contenus.capture(), eq("publication-constats"));
         assertThat(adresses.getAllValues()).containsExactly("a.traore@exemple.bf", "b.ouedraogo@exemple.bf");
-        ArgumentCaptor<org.thymeleaf.context.Context> contextes = ArgumentCaptor.forClass(org.thymeleaf.context.Context.class);
-        verify(moteur, times(2)).process(eq(NotificationDuPilote.GABARIT), contextes.capture());
-        org.thymeleaf.context.Context v = contextes.getValue();
-        assertThat(v.getVariable("processus")).isEqualTo("Gestion des ressources humaines");
-        assertThat((List<?>) v.getVariable("constats")).hasSize(2);
-        assertThat(v.getVariable("ecarts")).isEqualTo(1L);
-        assertThat(v.getVariable("lien")).isEqualTo("https://app.qualisira.com/audit/" + audit.getId());
+        EmailTemplatePayload v = contenus.getValue();
+        assertThat(v.recipientName()).isEqualTo("Boris Ouédraogo");
+        assertThat(v.paragraphs().get(0)).contains("2 constats", "AUD-2026-012", "Gestion des ressources humaines");
+        assertThat(v.paragraphs().get(1)).startsWith("Écarts parmi eux : 1.");
+        assertThat(v.tone()).isEqualTo(EmailTone.WARNING);
+        assertThat(v.metadata()).containsExactly(
+                new EmailMetaItem("Non-conformité mineure (écart)", "ISO 9001 §7.5 — Registres non complétés le jour même."),
+                new EmailMetaItem("Conforme", "ISO 9001 §7.5 — Registres non complétés le jour même."));
+        assertThat(v.cta().url()).isEqualTo("https://app.qualisira.com/audit/" + audit.getId());
     }
 
     @Test
@@ -116,7 +119,7 @@ class NotificationDuPiloteTest {
         notification.notifier(new ConstatsPublies(audit.getId(), List.of(compile.getId())));
 
         verify(annuaire, never()).porteursDuRole(anyString(), anyString());
-        verify(courriels, never()).envoyer(any(), any(), any(), any(), any());
+        verify(courriels, never()).envoyerGabarit(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -128,7 +131,7 @@ class NotificationDuPiloteTest {
 
         notification.notifier(new ConstatsPublies(audit.getId(), List.of(c.getId())));
 
-        verify(courriels, never()).envoyer(any(), any(), any(), any(), any());
+        verify(courriels, never()).envoyerGabarit(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -137,11 +140,11 @@ class NotificationDuPiloteTest {
         Constat c = constat(StatutConstat.PUBLIE, true);
         when(constats.findAllById(any())).thenReturn(List.of(c));
         doThrow(new RuntimeException("base indisponible"))
-                .when(courriels).envoyer(eq("a.traore@exemple.bf"), any(), any(), any(), any());
+                .when(courriels).envoyerGabarit(eq("a.traore@exemple.bf"), any(), any(), any(), any());
 
         notification.apresPublication(new ConstatsPublies(audit.getId(), List.of(c.getId())));
 
-        verify(courriels, times(2)).envoyer(any(), any(), any(), any(), any());
+        verify(courriels, times(2)).envoyerGabarit(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -153,29 +156,24 @@ class NotificationDuPiloteTest {
 
         notification.apresPublication(new ConstatsPublies(audit.getId(), List.of(c.getId())));
 
-        verify(courriels, never()).envoyer(any(), any(), any(), any(), any());
+        verify(courriels, never()).envoyerGabarit(any(), any(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("Le gabarit se rend : le pilote, l'audit, chaque constat, les écarts et le lien")
-    void leGabaritSeRend() {
-        Context contexte = new Context();
-        contexte.setVariable("nomComplet", "Awa Traoré");
-        contexte.setVariable("reference", "AUD-2026-012");
-        contexte.setVariable("processus", "Gestion des ressources humaines");
-        contexte.setVariable("constats", List.of(
-                Map.of("nature", "Non-conformité mineure", "ecart", true, "point", "ISO 9001 §7.5",
-                        "observation", "Registres non complétés le jour même."),
-                new java.util.HashMap<>(Map.of("nature", "Conforme", "ecart", false,
-                        "observation", "Procédure appliquée."))));
-        contexte.setVariable("ecarts", 1L);
-        contexte.setVariable("lien", "https://app.qualisira.com/audit/42");
+    @DisplayName("Le contenu reprend le pilote, l'audit, chaque constat, les écarts et le lien ; sans écart, ton d'information")
+    void leContenu() {
+        EmailTemplatePayload c = CourrielsDAudit.constatsPublies("Awa Traoré", "AUD-2026-012",
+                "Gestion des ressources humaines", List.of(
+                        Map.of("nature", "Conforme", "ecart", false, "observation", "Procédure appliquée."),
+                        new java.util.HashMap<>(Map.of("nature", "Conforme", "ecart", false, "point", "§8.2"))),
+                0, "https://app.qualisira.com/audit/42");
 
-        String html = ThymeleafConfig.getTemplateEngine().process(NotificationDuPilote.GABARIT, contexte);
-
-        assertThat(html).contains("Bonjour Awa Traoré,", "2 constats", "AUD-2026-012",
-                "Gestion des ressources humaines", "Registres non complétés le jour même.",
-                "Procédure appliquée.", "Écarts parmi eux", "https://app.qualisira.com/audit/42");
+        assertThat(c.tone()).isEqualTo(EmailTone.INFO);
+        assertThat(c.paragraphs()).hasSize(1);
+        assertThat(c.highlight().hint()).isEqualTo("Aucun écart.");
+        assertThat(c.metadata()).containsExactly(new EmailMetaItem("Conforme", "Procédure appliquée."),
+                new EmailMetaItem("Conforme", "§8.2"));
+        assertThat(c.cta().label()).isEqualTo("Consulter l'audit");
     }
 
     @Test
@@ -186,6 +184,6 @@ class NotificationDuPiloteTest {
 
         notification.apresPublication(new ConstatsPublies(audit.getId(), List.of(c.getId())));
 
-        verify(courriels, times(2)).envoyer(any(), any(), any(), any(), eq("publication-constats"));
+        verify(courriels, times(2)).envoyerGabarit(any(), any(), any(), any(), eq("publication-constats"));
     }
 }

@@ -7,6 +7,10 @@ import com.qualiapproche.common.enumeration.GraviteNotification;
 import com.qualiapproche.common.messagerie.AdressesMessagerie;
 import com.qualiapproche.common.messagerie.BoiteDEnvoi;
 import com.qualiapproche.common.messagerie.Courriels;
+import com.qualiapproche.common.messagerie.courriel.EmailHighlight;
+import com.qualiapproche.common.messagerie.courriel.EmailMetaItem;
+import com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload;
+import com.qualiapproche.common.messagerie.courriel.EmailTone;
 import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.planification.messagerie.MessageSortant;
 import com.qualiapproche.planification.pilotage.habilitation.HabilitationProcessus;
@@ -21,8 +25,6 @@ import com.qualiapproche.planification.pilotage.processus.ReferentielClient;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.IContext;
 
 import java.util.List;
 import java.util.UUID;
@@ -47,11 +49,10 @@ class NotificationDesAlertesTest {
     @SuppressWarnings("unchecked")
     private final BoiteDEnvoi<MessageSortant> boite = mock(BoiteDEnvoi.class);
     private final Courriels courriels = mock(Courriels.class);
-    private final TemplateEngine gabarits = mock(TemplateEngine.class);
     private final HabilitationProcessusRepository nommes = mock(HabilitationProcessusRepository.class);
     private final Habilitations habilitations = new Habilitations(nommes, mock(PermissionChecker.class), annuaire, true);
     private final NotificationDesAlertes notification = new NotificationDesAlertes(habilitations, referentiel, boite, courriels,
-            gabarits, "https://app/pilotage/processus/{id}");
+            "https://app/pilotage/processus/{id}");
 
     private final TypeAlerte regle = TypeAlerte.builder().code("AL-01").actionRecommandee("Déclarer une NC").build();
 
@@ -74,7 +75,6 @@ class NotificationDesAlertesTest {
         // Pilote et copilote à la fois : une seule notification.
         when(annuaire.porteursDuRole("COPILOTE", PROCESSUS.toString())).thenReturn(List.of(pilote,
                 DestinataireDto.builder().userId("c1").email("c1@x.bf").build()));
-        when(gabarits.process(anyString(), any(IContext.class))).thenReturn("<html/>");
     }
 
     @Test
@@ -92,7 +92,37 @@ class NotificationDesAlertesTest {
         assertThat(depot.gravite()).isEqualTo(GraviteNotification.URGENT);
         assertThat(depot.cleUnicite()).isEqualTo("PILOTAGE_ALERTE:" + alerte.getId());
         assertThat(depot.lien()).isEqualTo("https://app/pilotage/processus/" + PROCESSUS);
-        verify(courriels, times(2)).envoyer(anyString(), any(), anyString(), eq("<html/>"), eq("pilotage-alerte"));
+        ArgumentCaptor<EmailTemplatePayload> contenus = ArgumentCaptor.forClass(EmailTemplatePayload.class);
+        verify(courriels, times(2)).envoyerGabarit(anyString(), any(), eq("Alerte CRITIQUE — Gestion des SI"),
+                contenus.capture(), eq("pilotage-alerte"));
+        EmailTemplatePayload courriel = contenus.getAllValues().get(0);
+        assertThat(courriel.tone()).isEqualTo(EmailTone.DANGER);
+        assertThat(courriel.module()).isEqualTo("Pilotage");
+        assertThat(courriel.code()).isEqualTo("AL-01");
+        assertThat(courriel.recipientName()).isEqualTo("Pilote");
+        assertThat(courriel.highlight()).isEqualTo(EmailHighlight.callout("Détail de l'alerte", "IND-GSI-05 au-delà du seuil", null));
+        assertThat(courriel.metadata()).contains(new EmailMetaItem("Processus", "Gestion des SI"));
+        assertThat(courriel.recommendedAction()).isEqualTo("Déclarer une NC");
+        assertThat(courriel.cta().url()).isEqualTo("https://app/pilotage/processus/" + PROCESSUS);
+        verify(courriels, never()).envoyer(anyString(), any(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("Le ton du courriel suit la gravité : critique en rouge, élevé en orange, le reste en information")
+    void ton_selon_le_niveau() {
+        assertThat(NotificationDesAlertes.ton(niveau(CodesPilotage.CRITIQUE, false, true))).isEqualTo(EmailTone.DANGER);
+        assertThat(NotificationDesAlertes.ton(niveau(CodesPilotage.ELEVE, false, true))).isEqualTo(EmailTone.WARNING);
+        assertThat(NotificationDesAlertes.ton(niveau(CodesPilotage.MOYEN, false, true))).isEqualTo(EmailTone.INFO);
+    }
+
+    @Test
+    @DisplayName("Sans lien de processus configuré, pas de bouton")
+    void sans_lien_pas_de_bouton() {
+        EmailTemplatePayload courriel = NotificationDesAlertes.courriel(alerte(), regle,
+                niveau(CodesPilotage.CRITIQUE, false, true), "Gestion des SI", null, null);
+
+        assertThat(courriel.cta()).isNull();
+        assertThat(courriel.recipientName()).isNull();
     }
 
     @Test

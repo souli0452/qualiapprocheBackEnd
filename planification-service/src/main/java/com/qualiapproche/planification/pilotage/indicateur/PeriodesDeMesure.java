@@ -14,11 +14,12 @@ import java.util.stream.Collectors;
  * Les périodes de mesure d'un indicateur (UC-22), enregistrées d'après {@link CalendrierDeMesure}.
  *
  * <p>Régénérer remplace les périodes sans résultat ; celles qui en portent un restent telles
- * quelles, et le nouveau découpage ne les recrée pas.</p>
+ * quelles, et le nouveau découpage ne les recrée pas. Régénère l'indicateur dont la fréquence, le
+ * délai ou la mise en suivi change, et tous ceux d'un exercice dont les dates changent.</p>
  */
 @Component
 @RequiredArgsConstructor
-class PeriodesDeMesure {
+public class PeriodesDeMesure {
 
     private final PeriodeMesureRepository depot;
     private final ReglagesPilotageService reglages;
@@ -36,13 +37,13 @@ class PeriodesDeMesure {
         depot.saveAll(periodes);
     }
 
-    void regenerer(Indicateur indicateur, Exercice exercice) {
+    public void regenerer(Indicateur indicateur, Exercice exercice) {
         depot.supprimerSansResultat(indicateur.getId());
         generer(indicateur, exercice);
     }
 
     /** L'arrêt du suivi : les périodes qui commencent après n'ont plus de mesure à attendre. */
-    void arreter(Indicateur indicateur, LocalDate dateArret) {
+    public void arreter(Indicateur indicateur, LocalDate dateArret) {
         depot.supprimerApres(indicateur.getId(), dateArret);
     }
 

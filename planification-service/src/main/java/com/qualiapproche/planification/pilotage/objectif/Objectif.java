@@ -4,6 +4,7 @@ import com.qualiapproche.common.base.AuditEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -61,6 +62,11 @@ public class Objectif extends AuditEntity {
     @Builder.Default
     @Column(name = "actif", nullable = false)
     private boolean actif = true;
+
+    /** Deux modifications simultanées de l'objectif ne s'écrasent pas l'une l'autre : la seconde est refusée. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 
     /** Ce que le journal compare d'une version à l'autre. */
     public Map<String, Object> releve() {

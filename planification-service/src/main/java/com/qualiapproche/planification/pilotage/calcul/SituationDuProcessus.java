@@ -37,8 +37,12 @@ import java.util.stream.Collectors;
  *
  * <p><b>Quelle mesure pour quelle fenêtre.</b> Pour chaque indicateur, la mesure retenue est celle
  * de sa dernière période terminée à la fin de la fenêtre : un indicateur trimestriel vu sur le mois
- * de novembre est lu sur son troisième trimestre. Un indicateur dont aucune période n'est encore
- * terminée n'est pas attendu ; une période retenue sans résultat validé est « non renseignée ».</p>
+ * de novembre est lu sur son troisième trimestre. Pour la fenêtre en cours, « terminée » s'entend
+ * aussi au jour du calcul : le trimestre ou l'exercice qui court encore ne se saisit pas (une
+ * période qui finit aujourd'hui, si — comme à la saisie), et le retenir afficherait « non
+ * renseigné » ce qui ne peut pas encore l'être ; on lit la dernière période échue. Un indicateur
+ * dont aucune période n'est encore terminée n'est pas attendu ; une période retenue sans résultat
+ * validé est « non renseignée ».</p>
  *
  * <p>Les données se chargent une fois ({@link #charger}) ; le calcul d'une fenêtre se fait ensuite
  * en mémoire ({@link #calculer}), ce qui permet de parcourir toutes les fenêtres d'un exercice.</p>
@@ -115,6 +119,9 @@ public class SituationDuProcessus {
         List<LigneIndicateur> toutes = new ArrayList<>();
         int enRetard = 0;
         Map<UUID, List<Indicateur>> parObjectif = d.indicateurs().stream().collect(Collectors.groupingBy(Indicateur::getObjectifId));
+        // Terminée à la fin de la fenêtre, et déjà échue aujourd'hui : la fenêtre en cours ne retient pas
+        // la période qui court encore.
+        LocalDate borne = fenetre.fin().isAfter(aujourdhui) ? aujourdhui : fenetre.fin();
 
         for (Objectif objectif : d.objectifs()) {
             List<LigneIndicateur> lignes = new ArrayList<>();
@@ -123,7 +130,7 @@ public class SituationDuProcessus {
                     continue;
                 }
                 List<PeriodeMesure> terminees = d.periodesParIndicateur().getOrDefault(indicateur.getId(), List.of()).stream()
-                        .filter(p -> !p.getDateFin().isAfter(fenetre.fin()))
+                        .filter(p -> !p.getDateFin().isAfter(borne))
                         .toList();
                 if (terminees.isEmpty()) {
                     continue;

@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -60,6 +61,11 @@ public class HabilitationProcessus extends AuditEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "motif_fin", length = 15)
     private MotifFin motifFin;
+
+    /** Deux gestes simultanés sur la même nomination (clôture, remplacement) ne s'écrasent pas l'un l'autre. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 
     public boolean enCours() {
         return dateFin == null;

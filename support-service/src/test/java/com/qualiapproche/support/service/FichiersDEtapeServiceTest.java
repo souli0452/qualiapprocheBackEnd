@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -40,13 +41,17 @@ class FichiersDEtapeServiceTest {
 
     private StorageService stockage;
     private PieceJointeEtapeRepository pieces;
+    private QmsDocumentService documents;
+    private DemandeDocumentService demandes;
     private FichiersDEtapeService service;
 
     @BeforeEach
     void setUp() {
         stockage = mock(StorageService.class);
         pieces = mock(PieceJointeEtapeRepository.class);
-        service = new FichiersDEtapeService(stockage, pieces);
+        documents = mock(QmsDocumentService.class);
+        demandes = mock(DemandeDocumentService.class);
+        service = new FichiersDEtapeService(stockage, pieces, documents, demandes);
         when(pieces.save(any(PieceJointeEtape.class))).thenAnswer(i -> i.getArgument(0));
         when(pieces.findByReference(any())).thenReturn(Optional.empty());
     }
@@ -97,9 +102,93 @@ class FichiersDEtapeServiceTest {
 
         assertThatThrownBy(() -> service.deposer("documents", DOSSIER, fichier()))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("connexion refusée")
+                .hasMessageContaining("dépôt de la pièce a échoué")
+                // Le détail du serveur de fichiers reste au journal : il décrit l'infrastructure.
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("connexion refusée"))
                 .extracting(e -> ((BusinessException) e).getStatus())
                 .isEqualTo(HttpStatus.BAD_GATEWAY);
+    }
+
+    @Test
+    @DisplayName("Pièce illisible : 404 sans le détail du serveur de fichiers")
+    void pieceIllisible_messageGenerique() throws Exception {
+        String reference = "pieces-etape/documents/" + DOSSIER + "/abc.pdf";
+        when(stockage.downloadFile(reference)).thenThrow(new IllegalStateException("bucket minio-prod absent"));
+
+        assertThatThrownBy(() -> service.contenu("documents", DOSSIER, reference))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("minio"))
+                .extracting(e -> ((BusinessException) e).getStatus())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    // ------------------------------------------------------------------ accès au dossier
+
+    @Test
+    @DisplayName("Document hors de portée : ni dépôt, ni rangement, ni inscription")
+    void documentHorsDePortee_depotRefuse() throws Exception {
+        when(documents.getDocumentById(DOSSIER))
+                .thenThrow(new IllegalArgumentException("Document introuvable avec l'ID: " + DOSSIER));
+
+        assertThatThrownBy(() -> service.deposer("documents", DOSSIER, fichier()))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verify(stockage, never()).uploadFile(any(), any(), any(), any());
+        verify(pieces, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Document hors de portée : ses pièces ne se relisent pas, même avec la bonne référence")
+    void documentHorsDePortee_relectureRefusee() throws Exception {
+        String reference = "pieces-etape/documents/" + DOSSIER + "/abc.pdf";
+        when(pieces.findByReference(reference))
+                .thenReturn(Optional.of(ligne("documents", DOSSIER, reference, "avis.pdf")));
+        when(documents.getDocumentById(DOSSIER))
+                .thenThrow(new IllegalArgumentException("Document introuvable avec l'ID: " + DOSSIER));
+
+        assertThatThrownBy(() -> service.contenu("documents", DOSSIER, reference))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verify(stockage, never()).downloadFile(any());
+    }
+
+    @Test
+    @DisplayName("Demande hors de portée : ni dépôt, ni relecture")
+    void demandeHorsDePortee_refusee() throws Exception {
+        doThrow(new IllegalArgumentException("Demande introuvable : " + DOSSIER))
+                .when(demandes).exigerAccesALaDemande(DOSSIER);
+
+        assertThatThrownBy(() -> service.deposer("demandes", DOSSIER, fichier()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.contenu("demandes", DOSSIER,
+                "pieces-etape/demandes/" + DOSSIER + "/abc.pdf"))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verify(stockage, never()).uploadFile(any(), any(), any(), any());
+        verify(stockage, never()).downloadFile(any());
+    }
+
+    @Test
+    @DisplayName("Le contrôle d'accès est celui du dossier désigné, document ou demande")
+    void controleDuBonDossier() throws Exception {
+        when(stockage.uploadFile(any(), any(), any(), any())).thenReturn("pieces-etape/demandes/x/a.pdf");
+
+        service.deposer("demandes", DOSSIER, fichier());
+        verify(demandes).exigerAccesALaDemande(DOSSIER);
+
+        service.deposer("documents", DOSSIER, fichier());
+        verify(documents).getDocumentById(DOSSIER);
+    }
+
+    @Test
+    @DisplayName("Une famille inconnue est refusée : aucune règle d'accès n'en garde le dossier")
+    void familleInconnue_refusee() throws Exception {
+        assertThatThrownBy(() -> service.deposer("audits", DOSSIER, fichier()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getStatus())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+
+        verify(stockage, never()).uploadFile(any(), any(), any(), any());
     }
 
     // ------------------------------------------------------------------ relecture

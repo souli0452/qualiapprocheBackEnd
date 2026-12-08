@@ -61,7 +61,8 @@ class RemiseDesCourrielsTest {
         dedoublonnage = mock(Dedoublonnage.class);
         when(dedoublonnage.premiereLivraison(any())).thenReturn(true);
         remise = new RemiseDesCourriels(messagerie, dedoublonnage,
-                new LecteurDeMessages(new ConvertisseurDesMessages(new ObjectMapper())), EXPEDITEUR);
+                new LecteurDeMessages(new ConvertisseurDesMessages(new ObjectMapper())), EXPEDITEUR,
+                new MiseEnPageDesCourriels());
     }
 
     private CourrielAEnvoyer courriel(String copie) {
@@ -101,6 +102,35 @@ class RemiseDesCourrielsTest {
         return null;
     }
 
+    // ------------------------------------------------------------------ gabarit maître
+
+    @Test
+    @DisplayName("Un contenu est mis en page : multipart texte + HTML, logo joint en ligne")
+    void contenuMisEnPage() throws Exception {
+        CourrielAEnvoyer courriel = CourrielAEnvoyer.builder()
+                .destinataire("claire@exemple.fr")
+                .sujet("Alerte AL-06")
+                .contenu(com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload.builder()
+                        .tone(com.qualiapproche.common.messagerie.courriel.EmailTone.DANGER)
+                        .title("Un audit du processus est en retard")
+                        .recipientName("Claire")
+                        .build())
+                .versionContenu(1)
+                .origine("alerte-pilotage")
+                .build();
+
+        remise.remettre(courriel, UUID.randomUUID().toString());
+
+        MimeMessage message = messageEnvoye();
+        message.saveChanges();
+        java.io.ByteArrayOutputStream brut = new java.io.ByteArrayOutputStream();
+        message.writeTo(brut);
+        String source = brut.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(source).contains("multipart/related", "multipart/alternative", "text/plain", "text/html",
+                "image/png", "Content-ID: <" + MiseEnPageDesCourriels.CID_LOGO + ">");
+        assertThat(extraireHtml(message.getContent())).contains("Un audit du processus est en retard");
+    }
+
     // ------------------------------------------------------------------ première livraison
 
     @Test
@@ -133,7 +163,7 @@ class RemiseDesCourrielsTest {
     @Test
     @DisplayName("Aucun expéditeur configuré : le message part sans en-tête From forcé")
     void expediteurVide_fromNonPose() throws Exception {
-        new RemiseDesCourriels(messagerie, dedoublonnage, null, "")
+        new RemiseDesCourriels(messagerie, dedoublonnage, null, "", new MiseEnPageDesCourriels())
                 .remettre(courriel(null), UUID.randomUUID().toString());
 
         assertThat(messageEnvoye().getHeader("From")).isNull();

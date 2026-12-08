@@ -16,11 +16,8 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.Context;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,26 +46,23 @@ import java.util.UUID;
 public class NotificationDuPilote {
 
     static final String ROLE_PILOTE = "PILOTE";
-    static final String GABARIT = "courriel/constatsPublies";
 
     private final ConstatRepository constats;
     private final AnnuaireClient annuaire;
     private final StructuresClient structures;
     private final Courriels courriels;
-    private final TemplateEngine moteur;
     private final String lienAudit;
     private final TransactionTemplate lecture;
 
     @Autowired
     public NotificationDuPilote(ConstatRepository constats, AnnuaireClient annuaire, StructuresClient structures,
-                                Courriels courriels, TemplateEngine moteur,
+                                Courriels courriels,
                                 @Value("${qualisira.audit.lien-audit:}") String lienAudit,
                                 PlatformTransactionManager transactions) {
         this.constats = constats;
         this.annuaire = annuaire;
         this.structures = structures;
         this.courriels = courriels;
-        this.moteur = moteur;
         this.lienAudit = lienAudit;
         this.lecture = new TransactionTemplate(transactions);
         this.lecture.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -101,20 +95,15 @@ public class NotificationDuPilote {
         String sujet = "Audit " + annonce.reference() + " — " + annonce.constats().size()
                 + (annonce.constats().size() > 1 ? " constats publiés" : " constat publié");
         for (Map<String, Object> pilote : pilotes) {
-            Map<String, Object> variables = new HashMap<>();
-            variables.put("nomComplet", texteOu(pilote.get("nomComplet"), "Madame, Monsieur"));
-            variables.put("reference", annonce.reference());
-            variables.put("processus", processus);
-            variables.put("constats", annonce.constats());
-            variables.put("ecarts", annonce.constats().stream().filter(c -> Boolean.TRUE.equals(c.get("ecart"))).count());
-            variables.put("lien", lienAudit.isBlank() ? null : lienAudit.replace("{id}", annonce.auditId().toString()));
-            aFaire.add(new Envoi(texteOu(pilote.get("email"), null), variables));
+            long ecarts = annonce.constats().stream().filter(c -> Boolean.TRUE.equals(c.get("ecart"))).count();
+            String lien = lienAudit.isBlank() ? null : lienAudit.replace("{id}", annonce.auditId().toString());
+            aFaire.add(new Envoi(texteOu(pilote.get("email"), null), CourrielsDAudit.constatsPublies(
+                    texteOu(pilote.get("nomComplet"), "Madame, Monsieur"), annonce.reference(), processus,
+                    annonce.constats(), ecarts, lien)));
         }
         for (Envoi e : aFaire) {
             try {
-                Context contexte = new Context();
-                contexte.setVariables(e.variables());
-                courriels.envoyer(e.adresse(), null, sujet, moteur.process(GABARIT, contexte), "publication-constats");
+                courriels.envoyerGabarit(e.adresse(), null, sujet, e.contenu(), "publication-constats");
             } catch (Exception ex) {
                 // Un pilote qu'on n'a pas pu inscrire n'empêche pas les autres d'être prévenus.
                 log.error("Courriel de publication des constats de {} à {} non déposé : {}",
@@ -185,7 +174,7 @@ public class NotificationDuPilote {
         return valeur.toString().strip();
     }
 
-    private record Envoi(String adresse, Map<String, Object> variables) {
+    private record Envoi(String adresse, com.qualiapproche.common.messagerie.courriel.EmailTemplatePayload contenu) {
     }
 
     private record Annonce(UUID auditId, String reference, UUID processusId, List<Map<String, Object>> constats) {

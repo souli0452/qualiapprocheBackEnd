@@ -1,0 +1,20 @@
+{
+  "ton": "INFO",
+  "module": "Non-Conformité",
+  "kicker": "Imputation",
+  "titre": "Une non-conformité vous est imputée pour traitement",
+  "paragraphes": [
+    "La non-conformité[ {numeroNc}] vous a été imputée pour traitement.",
+    "Merci de rechercher la ou les causes et de proposer un plan d'action complet — numéro, cause, solution retenue, action proposée, responsable, échéance et critère d'efficacité — en indiquant les participants associés.",
+    "La colonne « cause » n'est demandée que si le dossier est traité au titre d'une action corrective : une correction remet en conformité sans qu'il y ait à remonter à l'origine de l'écart."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Proposer le plan d'action",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}

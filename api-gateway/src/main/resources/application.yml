@@ -5,11 +5,20 @@ spring:
   main:
     web-application-type: reactive
   codec:
-    max-in-memory-size: 1048576000
+    # Ce que la passerelle lit elle-même en mémoire (réponses de user-service et du référentiel) :
+    # les corps relayés aux services ne passent pas par là. 1 Go laissait une seule réponse
+    # démesurée saturer la mémoire de la passerelle.
+    max-in-memory-size: 16MB
   application:
     name: api-gateway
   cloud:
     gateway:
+      # Délais bornés vers les services : sans eux, un service qui ne répond plus gardait la
+      # requête — et la connexion du navigateur — ouvertes sans limite. 90 s couvrent l'assistant
+      # IA (45 s chez le fournisseur) et les exports de rapports.
+      httpclient:
+        connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:5000}
+        response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:90s}
       default-filters:
         - PreserveHostHeader
       routes:
@@ -68,6 +77,16 @@ spring:
             - Path=/contexte-service/**
           filters:
             - RewritePath=/contexte-service/(?<segment>.*), /${segment}
+
+        # L'ouverture d'un circuit est un appel entre services (support, amelioration, planification) :
+        # le navigateur ne l'emploie pas. Fermée à l'extérieur, elle ne permet plus à un utilisateur de
+        # se désigner lui-même titulaire d'un dossier. Déclarée avant la route du service, qu'elle masque.
+        - id: workflow-initiate-ferme
+          uri: no://op
+          predicates:
+            - Path=/workflow-service/api/v1/workflows/initiate/**,/workflow-service/api/v1/workflows/initiate
+          filters:
+            - SetStatus=403
 
         - id: workflow-service
           uri: lb://WORKFLOW-SERVICE

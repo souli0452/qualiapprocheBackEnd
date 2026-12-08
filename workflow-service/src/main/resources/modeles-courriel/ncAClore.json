@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Non-Conformité",
+  "kicker": "Clôture à envisager",
+  "titre": "Actions réalisées et vérifiées : la clôture peut être envisagée",
+  "paragraphes": [
+    "Les actions du plan d'action de la non-conformité[ {numeroNc}] ont été mises en œuvre et leur efficacité vérifiée par le pilote du processus.",
+    "Merci de vous connecter à la plateforme pour procéder à la clôture de cette non-conformité."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{numeroNc}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Procéder à la clôture",
+  "motif": "Vous recevez ce message en tant qu'intervenant désigné sur le circuit des non-conformités."
+}
