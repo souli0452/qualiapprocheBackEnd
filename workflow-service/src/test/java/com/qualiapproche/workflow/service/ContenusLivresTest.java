@@ -23,7 +23,8 @@ class ContenusLivresTest {
             "ncPlanAContresigner", "ncAClore", "ncCloturee", "ncRenvoyeeAuDeclarant", "actionAMener",
             "actionAVerifier", "actionEfficaciteAMesurer", "actionSoldee", "documentAVerifier", "documentAApprouver",
             "documentRenvoyeAuRedacteur", "demandeAInstruire", "demandeRetenue", "demandeRenvoyeeAuDemandeur",
-            "resultatAValider"};
+            "resultatAValider", "risqueAIdentifier", "risqueAAnalyser", "risqueAValider", "risqueAArbitrer",
+            "risqueATraiter", "risqueASuivre", "risqueAReevaluer", "risqueACloturer"};
 
     private final ContenusLivres contenus = new ContenusLivres();
 
@@ -42,7 +43,8 @@ class ContenusLivresTest {
             "ncPlanAContresigner", "ncAClore", "ncCloturee", "ncRenvoyeeAuDeclarant", "actionAMener",
             "actionAVerifier", "actionEfficaciteAMesurer", "actionSoldee", "documentAVerifier", "documentAApprouver",
             "documentRenvoyeAuRedacteur", "demandeAInstruire", "demandeRetenue", "demandeRenvoyeeAuDemandeur",
-            "resultatAValider"})
+            "resultatAValider", "risqueAIdentifier", "risqueAAnalyser", "risqueAValider", "risqueAArbitrer",
+            "risqueATraiter", "risqueASuivre", "risqueAReevaluer", "risqueACloturer"})
     @DisplayName("Chaque contenu livré se remplit et se met en page, avec ou sans variables")
     void chaqueContenuSeRend(String code) {
         ContenuDeCourriel c = contenus.pour(code).orElseThrow();

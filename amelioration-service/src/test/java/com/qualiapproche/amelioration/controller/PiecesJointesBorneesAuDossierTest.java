@@ -68,7 +68,8 @@ class PiecesJointesBorneesAuDossierTest {
     @BeforeEach
     void setUp() {
         AccesAuxDossiers acces = new AccesAuxDossiers(
-                nonConformiteRepository, planActionRepository, nonConformiteService, permissionChecker);
+                nonConformiteRepository, planActionRepository, nonConformiteService, permissionChecker,
+                org.mockito.Mockito.mock(com.qualiapproche.amelioration.service.impl.SourcesDesPlans.class));
         fichiersNc = new NonConformiteFichierController(ncFichierService, stockage, acces);
         pieces = new PieceJointeController(stockage, acces);
         fichiersPlan = new PlanActionFichierController(planFichierService, acces);

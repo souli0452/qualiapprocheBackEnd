@@ -60,6 +60,10 @@ class RoleInitializerTest {
     private static final String[] PILOTAGE = {"pilotage-read", "pilotage-write", "pilotage-validate", "pilotage-config"};
 
     /** Ce que le pilotage ouvre en plus aux pilotes (audits) et aux copilotes (NC, plans, demandes). */
+    /** Le module Risques (annexe A4) : la dotation la plus large, celle du super administrateur. */
+    private static final String[] RISQUES = {"risque-read", "risque-submit", "risque-assess", "risque-treat",
+            "risque-validate", "risque-accept", "risque-accept-high", "risque-manage", "risque-report", "risque-config"};
+
     private static final String[] PILOTAGE_VOISINS = {"audit-read", "nc-read", "nc-write", "SUBMIT_NC",
             "plan-action-read", "demande-document-read"};
 
@@ -78,6 +82,7 @@ class RoleInitializerTest {
         tout.addAll(List.of(AUDIT));
         tout.addAll(List.of(PILOTAGE));
         tout.addAll(List.of(PILOTAGE_VOISINS));
+        tout.addAll(List.of(RISQUES));
         return tout;
     }
 
@@ -154,6 +159,7 @@ class RoleInitializerTest {
         superAdmin(LICENCE);
         AppRole pilote = role("PILOTE", List.of("nc-read"));
         pilote.getPermissions().addAll(List.of(TABLEAUX_DE_BORD));
+        pilote.getPermissions().addAll(List.of(RISQUES));
 
         initialiseur.run();
 
@@ -163,6 +169,24 @@ class RoleInitializerTest {
                 .contains("pilotage-read", "pilotage-write", "pilotage-validate", "audit-read")
                 .doesNotContain("pilotage-config")
                 .contains("nc-read");
+    }
+
+    @Test
+    @DisplayName("Le responsable qualité d'une installation en service reçoit le module Risques, sans l'arbitrage ni la gestion")
+    void risquesManquants_sontOuvertsAuResponsableQualite() {
+        superAdmin(LICENCE);
+        List<String> dotation = new ArrayList<>(aJour());
+        dotation.removeAll(List.of(RISQUES));
+        role("RESPONSABLE_QUALITE", dotation);
+
+        initialiseur.run();
+
+        ArgumentCaptor<AppRole> enregistre = ArgumentCaptor.forClass(AppRole.class);
+        verify(repository).save(enregistre.capture());
+        assertThat(enregistre.getValue().getPermissions())
+                .contains("risque-read", "risque-submit", "risque-assess", "risque-treat", "risque-validate",
+                        "risque-accept", "risque-report")
+                .doesNotContain("risque-accept-high", "risque-manage", "risque-config");
     }
 
     @Test
@@ -235,7 +259,9 @@ class RoleInitializerTest {
     @DisplayName("Un rôle déjà à jour n'est pas réécrit")
     void tableauxDeBordPresents_rienNestReecrit() {
         superAdmin(LICENCE);
-        role("AGENT", List.of(PermissionsTableauDeBord.PERSONNEL));
+        // L'agent à jour porte aussi ce que le module Risques lui ouvre.
+        role("AGENT", List.of(PermissionsTableauDeBord.PERSONNEL,
+                "risque-read", "risque-submit", "risque-assess", "risque-treat"));
 
         initialiseur.run();
 

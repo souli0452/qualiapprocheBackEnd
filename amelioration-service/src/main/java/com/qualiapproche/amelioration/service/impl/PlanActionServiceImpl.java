@@ -15,6 +15,7 @@ import java.util.UUID;
 import com.qualiapproche.amelioration.entities.NonConformite;
 import com.qualiapproche.amelioration.entities.PlanAction;
 
+import com.qualiapproche.common.utils.OrigineDuPlan;
 import com.qualiapproche.common.utils.StatutEnum;
 import com.qualiapproche.amelioration.client.ReferentielClient;
 import com.qualiapproche.amelioration.client.WorkflowClient;
@@ -64,6 +65,8 @@ public class PlanActionServiceImpl implements PlanActionService {
     private final ReferentielClient referentielClient;
     private final PieceJointeStockageService fichierService;
     private final PlansActionDeLaNonConformiteService plansActionService;
+    private final PlansDUneSource plansDUneSource;
+    private final SourcesDesPlans sourcesDesPlans;
     private final WorkflowClient workflowClient;
     private final com.qualiapproche.amelioration.messagerie.MessagesAuMoteur messagesAuMoteur;
     private final PermissionChecker permissionChecker;
@@ -108,13 +111,10 @@ public class PlanActionServiceImpl implements PlanActionService {
                     "Ce plan d'action est engagé auprès de son responsable : il ne peut plus être supprimé.");
         }
 
-        UUID dossier = planAction.getNonConformeId();
         planActionRepository.delete(planAction);
 
         // Un plan de moins à solder : la condition de clôture peut devenir vraie.
-        if (dossier != null) {
-            plansActionService.actualiserLesFaits(dossier);
-        }
+        apresChangement(planAction);
     }
 
     @Override
@@ -135,10 +135,20 @@ public class PlanActionServiceImpl implements PlanActionService {
         planAction.setUpdateById(null);
         planAction.setCurrentUserStructure(null);
 
+        planAction.setTypeSource(null);
+        planAction.setSourceId(null);
+        planAction.setSourceReference(null);
+        if (!versUneNonConformite(dto)) {
+            return creerPourUneSource(planAction, dto);
+        }
+
         NonConformite nonConformite = nonConformiteRepository.findById(dto.getNonConformeId())
                 .orElseThrow(() -> new RuntimeException("Ce plan d'action n'est associé à aucune non-conformité!"));
 
         planAction.setNonConformeId(nonConformite.getId());
+        planAction.setTypeSource(OrigineDuPlan.NC);
+        planAction.setSourceId(nonConformite.getId());
+        planAction.setSourceReference(nonConformite.getNumeroReference());
         // Le numéro du dossier et son processus émetteur étaient laissés à l'écran, qui ne les
         // envoyait pas : les colonnes « N° NC » et « Processus » restaient vides sur toutes les
         // actions, la recherche par numéro n'en trouvait aucune, et les relances d'échéance
@@ -152,7 +162,8 @@ public class PlanActionServiceImpl implements PlanActionService {
         // action que par sa description. Il est propre à la non-conformité, comme la numérotation
         // d'un plan d'action l'est en pratique au dossier qui le motive.
         if (planAction.getNumeroOdre() == null || planAction.getNumeroOdre().isBlank()) {
-            planAction.setNumeroOdre(prochainNumeroDOrdre(nonConformite.getId()));
+            planAction.setNumeroOdre(prochainNumeroDOrdre(
+                    planActionRepository.findPlanActionsByNonConformeId(nonConformite.getId())));
         } else {
             planAction.setNumeroOdre(planAction.getNumeroOdre().trim());
         }
@@ -173,6 +184,88 @@ public class PlanActionServiceImpl implements PlanActionService {
         result.setFichiers(fichierService.getPjByEntityId(result.getId()));
         rattacherLeDossier(result, nonConformite);
         return result;
+    }
+
+    @Override
+    public List<PlanActionDto> deLaSource(OrigineDuPlan origine, UUID sourceId) {
+        return plansDUneSource.plans(origine, sourceId).stream()
+                .map(planActionMapper::toDto)
+                .toList();
+    }
+
+    /**
+     * Informe la source du plan de son changement : les faits du circuit pour une non-conformité,
+     * le relevé des plans pour un risque.
+     */
+    private void apresChangement(PlanAction plan) {
+        if (plan.releveDUneNonConformite()) {
+            if (plan.getNonConformeId() != null) {
+                plansActionService.actualiserLesFaits(plan.getNonConformeId());
+            }
+            return;
+        }
+        plansDUneSource.publierLAvancement(plan.getTypeSource(), plan.getSourceId());
+    }
+
+    /** La création vise-t-elle une non-conformité ? Oui si l'origine est NC, ou absente (écrans existants). */
+    private static boolean versUneNonConformite(PlanActionDto dto) {
+        return OrigineDuPlan.ouNc(dto.getTypeSource()) == OrigineDuPlan.NC;
+    }
+
+    /**
+     * Crée une action motivée par une source tenue hors de ce service — un risque.
+     *
+     * <p>La source est lue au nom de l'appelant : elle doit exister pour lui, et admettre encore
+     * des actions. Une action ajoutée pendant le traitement est engagée aussitôt ; ajoutée plus tôt,
+     * elle reste une proposition, que la validation du traitement rendra exécutoire.</p>
+     */
+    private PlanActionDto creerPourUneSource(PlanAction planAction, PlanActionDto dto) {
+        if (dto.getCritereEfficacite() == null || dto.getCritereEfficacite().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Le critère d'efficacité de l'action est obligatoire : c'est sur lui que sa réussite sera jugée.");
+        }
+        SourcesDesPlans.Source source = sourcesDesPlans.exigerOuverteAuxActions(dto.getTypeSource(), dto.getSourceId());
+
+        planAction.setNonConformeId(null);
+        planAction.setNumeroNc(null);
+        planAction.setTypeSource(source.origine());
+        planAction.setSourceId(source.id());
+        planAction.setSourceReference(source.reference());
+        planAction.setProcEmetteur(source.processusLibelle());
+        List<PlanAction> plansDeLaSource = plansDUneSource.plans(source.origine(), source.id());
+        if (planAction.getNumeroOdre() == null || planAction.getNumeroOdre().isBlank()) {
+            planAction.setNumeroOdre(prochainNumeroDOrdre(plansDeLaSource));
+        } else {
+            planAction.setNumeroOdre(planAction.getNumeroOdre().trim());
+        }
+        planAction.setStatus(StatutEnum.INACTIF);
+        if (planAction.getResponsableId() != null && planAction.getResponsableNomComplet() == null) {
+            nommerLeResponsable(planAction, planAction.getResponsableId());
+        }
+        if (source.actionsExecutoires() && planAction.getResponsableId() != null) {
+            // Il faut l'identifiant du plan pour ouvrir son circuit : il est d'abord enregistré.
+            planAction = planActionRepository.save(planAction);
+            plansActionService.engager(planAction);
+        }
+        planAction = planActionRepository.save(planAction);
+        apresChangement(planAction);
+
+        PlanActionDto result = planActionMapper.toDto(planAction);
+        result.setFichiers(fichierService.getPjByEntityId(result.getId()));
+        return result;
+    }
+
+    /**
+     * Engage une action de risque proposée sans responsable, dès qu'on lui en désigne un pendant
+     * le traitement : la validation qui l'aurait engagée est déjà passée.
+     */
+    private void engagerSiExecutoire(PlanAction plan) {
+        if (plan.releveDUneNonConformite() || plan.getWorkflowId() != null || plan.getResponsableId() == null) {
+            return;
+        }
+        if (sourcesDesPlans.exigerLisible(plan.getTypeSource(), plan.getSourceId()).actionsExecutoires()) {
+            plansActionService.engager(plan);
+        }
     }
 
     /**
@@ -255,8 +348,8 @@ public class PlanActionServiceImpl implements PlanActionService {
      * nombre de plans, sans quoi une suppression ferait repartir la numérotation en arrière et le
      * plan ajouté s'insérerait au milieu de la liste.</p>
      */
-    private String prochainNumeroDOrdre(UUID nonConformeId) {
-        int dernier = planActionRepository.findPlanActionsByNonConformeId(nonConformeId).stream()
+    private String prochainNumeroDOrdre(List<PlanAction> plansDuDossier) {
+        int dernier = plansDuDossier.stream()
                 .map(PlanAction::getNumeroOdre)
                 .filter(numero -> numero != null && !numero.isBlank())
                 .mapToInt(this::rangDuNumero)
@@ -352,10 +445,11 @@ public class PlanActionServiceImpl implements PlanActionService {
         confierAUnAutreResponsable(plan, dto);
         plan.setNumeroTelephone(valeurRetenue(dto.getNumeroTelephone(), plan.getNumeroTelephone()));
 
+        engagerSiExecutoire(plan);
         PlanActionDto corrige = planActionMapper.toDto(planActionRepository.save(plan));
         // Désigner un responsable est ce que le pilote fait à la validation : le fait qui ouvre sa
         // transition en dépend, et rien d'autre ne le lui dirait.
-        plansActionService.actualiserLesFaits(plan.getNonConformeId());
+        apresChangement(plan);
         corrige.setFichiers(fichierService.getPjByEntityId(plan.getId()));
         return avecSonDossier(corrige);
     }
@@ -880,6 +974,6 @@ public class PlanActionServiceImpl implements PlanActionService {
         // le dossier progressait sans que personne ne l'ait décidé, et l'historique portait une
         // décision qu'aucun responsable qualité n'avait prise. La condition ouvre la clôture ; la
         // clôture reste une décision.
-        plansActionService.actualiserLeFaitDeSolde(planAction.getNonConformeId());
+        apresChangement(planAction);
     }
 }

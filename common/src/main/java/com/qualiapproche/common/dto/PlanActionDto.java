@@ -79,8 +79,19 @@ public class PlanActionDto extends AuditEntityDto {
     @Schema(description = "Observations libres sur la conduite de l'action.")
     private String observation;
 
-    @Schema(description = "Identifiant de la non-conformité dont l'action relève.")
+    @Schema(description = "Identifiant de la non-conformité dont l'action relève. Conservé pour "
+            + "compatibilité : vaut sourceId quand l'origine est NC.")
     private UUID nonConformeId;
+
+    @Schema(description = "Ce qui motive l'action : NC, RISQUE, OPPORTUNITE ou AUDIT. NC à défaut.",
+            example = "RISQUE")
+    private com.qualiapproche.common.utils.OrigineDuPlan typeSource;
+
+    @Schema(description = "Identifiant de la source (non-conformité, risque…) dont l'action relève.")
+    private UUID sourceId;
+
+    @Schema(description = "Référence lisible de la source, recopiée par le serveur.", example = "R-2026-004")
+    private String sourceReference;
 
     @Schema(description = "Motif du rejet de l'action, saisi à l'étape qui l'a refusée.")
     private String observationRejet;

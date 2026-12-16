@@ -37,6 +37,10 @@ public final class AdressesMessagerie {
     public static final String RESSOURCES_SUPPRIMEES = "qualisira.circuit.ressources-supprimees";
     /** Les notifications qu'un module dépose dans la boîte de réception de quelqu'un. */
     public static final String DEPOTS_DE_NOTIFICATION = "qualisira.notifications.depots";
+    /** L'avancement des plans d'action d'un risque ou d'une opportunité, vers planification-service. */
+    public static final String AVANCEMENT_DES_PLANS = "qualisira.plans-action.avancement";
+    /** Les plans proposés pour un risque ou une opportunité, à engager par amelioration-service. */
+    public static final String PLANS_A_ENGAGER = "qualisira.plans-action.a-engager";
 
     /** Propriété JMS qui porte le type logique du message (et non un nom de classe). */
     public static final String PROPRIETE_TYPE = "_type";
@@ -55,6 +59,8 @@ public final class AdressesMessagerie {
     public static final String TYPE_FAIT_DU_DOSSIER = "fait-dossier";
     public static final String TYPE_RESSOURCE_SUPPRIMEE = "ressource-supprimee";
     public static final String TYPE_DEPOT_DE_NOTIFICATION = "depot-notification";
+    public static final String TYPE_AVANCEMENT_DES_PLANS = "avancement-plans";
+    public static final String TYPE_PLANS_A_ENGAGER = "plans-a-engager";
 
     private AdressesMessagerie() {
     }
@@ -72,7 +78,7 @@ public final class AdressesMessagerie {
         return switch (typeRessource.toUpperCase()) {
             case "DOCUMENT", "DEMANDE_DOCUMENT" -> RAPPELS_SUPPORT;
             case "NON_CONFORMITE", "PLAN_ACTION" -> RAPPELS_AMELIORATION;
-            case "RESULTAT_MESURE" -> RAPPELS_PLANIFICATION;
+            case "RESULTAT_MESURE", "RISQUE" -> RAPPELS_PLANIFICATION;
             default -> null;
         };
     }

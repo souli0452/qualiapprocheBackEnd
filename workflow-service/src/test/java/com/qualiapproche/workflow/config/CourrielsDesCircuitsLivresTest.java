@@ -35,7 +35,8 @@ class CourrielsDesCircuitsLivresTest {
             "PLAN_ACTION", WorkflowDataInitializer::circuitPlanActionParDefaut,
             "DOCUMENT", WorkflowDataInitializer::circuitDocumentParDefaut,
             "DEMANDE_DOCUMENT", WorkflowDataInitializer::circuitDemandeDocumentParDefaut,
-            "RESULTAT_MESURE", WorkflowDataInitializer::circuitResultatMesureParDefaut);
+            "RESULTAT_MESURE", WorkflowDataInitializer::circuitResultatMesureParDefaut,
+            "RISQUE", WorkflowDataInitializer::circuitRisqueParDefaut);
 
     /**
      * Gabarits génériques d'avant la refonte : ils parlent tous de non-conformité, et aucun circuit

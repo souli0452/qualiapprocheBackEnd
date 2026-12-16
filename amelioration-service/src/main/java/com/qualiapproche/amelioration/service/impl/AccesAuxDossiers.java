@@ -52,6 +52,15 @@ public class AccesAuxDossiers {
     private final PlanActionRepository planActionRepository;
     private final NonConformiteService nonConformiteService;
     private final PermissionChecker permissionChecker;
+    private final SourcesDesPlans sourcesDesPlans;
+
+    /**
+     * Exige que l'appelant puisse lire cette source tenue hors de ce service — un risque. Le
+     * contrôle est celui du module qui la tient, appelé au nom de l'appelant.
+     */
+    public void exigerLaSource(com.qualiapproche.common.utils.OrigineDuPlan origine, UUID sourceId) {
+        sourcesDesPlans.exigerLisible(origine, sourceId);
+    }
 
     /** Exige que l'appelant puisse consulter cette non-conformité. */
     @Transactional(readOnly = true)
@@ -102,6 +111,14 @@ public class AccesAuxDossiers {
      * naît d'un dossier — mais une donnée ancienne ne doit pas devenir une porte ouverte.
      */
     private void exigerLeDossierDuPlan(PlanAction plan) {
+        if (!plan.releveDUneNonConformite()) {
+            // Le plan d'un risque se lit là où le risque se lit ; son responsable le lit toujours.
+            if (estLeResponsable(plan) || permissionChecker.detient(PermissionsPortee.TOUTES_STRUCTURES)) {
+                return;
+            }
+            exigerLaSource(plan.getTypeSource(), plan.getSourceId());
+            return;
+        }
         if (plan.getNonConformeId() == null) {
             String moi = SecurityUtils.getCurrentUserId();
             boolean responsable = moi != null && plan.getResponsableId() != null
@@ -112,6 +129,11 @@ public class AccesAuxDossiers {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, INTROUVABLE);
         }
         exigerLaNonConformite(plan.getNonConformeId());
+    }
+
+    private static boolean estLeResponsable(PlanAction plan) {
+        String moi = SecurityUtils.getCurrentUserId();
+        return moi != null && plan.getResponsableId() != null && moi.equals(plan.getResponsableId().toString());
     }
 
     private void exigerConsultable(NonConformite nc) {

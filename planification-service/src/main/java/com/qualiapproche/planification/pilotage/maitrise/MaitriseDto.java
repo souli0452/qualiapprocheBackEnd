@@ -4,6 +4,7 @@ import com.qualiapproche.common.dto.maitrise.AuditDuProcessusDto;
 import com.qualiapproche.common.dto.maitrise.DemandeDocumentDuProcessusDto;
 import com.qualiapproche.common.dto.maitrise.NcDuProcessusDto;
 import com.qualiapproche.common.dto.maitrise.PlanActionDuProcessusDto;
+import com.qualiapproche.planification.risque.RisqueResumeDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.UUID;
@@ -16,5 +17,5 @@ public record MaitriseDto(
         OngletDto<NcDuProcessusDto> nonConformites,
         OngletDto<AuditDuProcessusDto> audits,
         OngletDto<DemandeDocumentDuProcessusDto> documents,
-        @Schema(description = "Vide tant que le module Risques n'est pas opérationnel.") OngletDto<Object> risquesEtOpportunites) {
+        @Schema(description = "Les risques du processus ; les opportunités les rejoindront.") OngletDto<RisqueResumeDto> risquesEtOpportunites) {
 }

@@ -22,9 +22,4 @@ public record OngletDto<T>(
     static <T> OngletDto<T> indisponible(String message) {
         return new OngletDto<>(false, message, 0, List.of());
     }
-
-    /** L'onglet d'un module qui n'existe pas encore (Risques et opportunités) : vide, sans erreur. */
-    static <T> OngletDto<T> aVenir() {
-        return new OngletDto<>(true, "Module à venir", 0, List.of());
-    }
 }

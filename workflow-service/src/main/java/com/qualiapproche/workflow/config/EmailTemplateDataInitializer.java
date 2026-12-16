@@ -132,6 +132,24 @@ public class EmailTemplateDataInitializer implements CommandLineRunner {
             new TemplateDef("resultatAValider", "Résultat de mesure à valider – {reference}",
                     "Pilotage des processus — résultat d'indicateur soumis, au pilote du processus"),
 
+            // Un gabarit par étape du circuit par défaut d'un risque (module Risques et opportunités).
+            new TemplateDef("risqueAIdentifier", "Risque à compléter et soumettre – {reference}",
+                    "Circuit du risque, étape 1 — brouillon, à son déclarant"),
+            new TemplateDef("risqueAAnalyser", "Risque à analyser – {reference}",
+                    "Circuit du risque, étape 2 — analyse, au responsable du risque"),
+            new TemplateDef("risqueAValider", "Risque à valider – {reference}",
+                    "Circuit du risque, étape 3 — validation, au responsable qualité"),
+            new TemplateDef("risqueAArbitrer", "Risque hors appétence – arbitrage attendu – {reference}",
+                    "Circuit du risque, étape 4 — arbitrage, à la direction"),
+            new TemplateDef("risqueATraiter", "Risque à traiter – {reference}",
+                    "Circuit du risque, étape 5 — traitement, au responsable du risque"),
+            new TemplateDef("risqueASuivre", "Risque en suivi – {reference}",
+                    "Circuit du risque, étape 6 — suivi, au pilote du processus"),
+            new TemplateDef("risqueAReevaluer", "Risque à réévaluer – {reference}",
+                    "Circuit du risque, étape 7 — réévaluation, au responsable du risque"),
+            new TemplateDef("risqueACloturer", "Risque à clôturer – {reference}",
+                    "Circuit du risque, étape 8 — clôture, au gestionnaire des risques"),
+
             // Modèles antérieurs, conservés : les circuits recomposés à la main et les modules qui
             // n'ont pas d'étape propre s'y réfèrent encore, et un gabarit retiré laisserait une
             // notification partir sans corps.

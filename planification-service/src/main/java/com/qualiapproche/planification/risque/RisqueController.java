@@ -1,0 +1,77 @@
+package com.qualiapproche.planification.risque;
+
+import com.qualiapproche.common.annotation.RequirePermissions;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Le registre des risques. Se lit avec {@code risque-read} ; un risque se déclare et sa fiche se
+ * complète avec {@code risque-submit}, et le service vérifie ensuite qui peut modifier quelle fiche.
+ */
+@RestController
+@RequiredArgsConstructor
+@RequestMapping(UrlsRisques.RISQUES)
+@Tag(name = "Risques — registre")
+@RequirePermissions(
+        create = {PermissionsRisques.SOUMISSION, PermissionsRisques.GESTION},
+        update = {PermissionsRisques.SOUMISSION, PermissionsRisques.COTATION, PermissionsRisques.GESTION},
+        read = {PermissionsRisques.LECTURE, PermissionsRisques.GESTION}
+)
+public class RisqueController {
+
+    private final RisqueService service;
+
+    @Operation(summary = "Le registre",
+            description = "Les risques de la direction, filtrés par processus ou statut ; les archivés avec archives=true.")
+    @PreAuthorize("@perm.canRead(this)")
+    @GetMapping
+    public ResponseEntity<List<RisqueResumeDto>> registre(
+            @RequestParam(value = "processusId", required = false) UUID processusId,
+            @RequestParam(value = "statut", required = false) StatutRisque statut,
+            @RequestParam(value = "archives", defaultValue = "false") boolean archives) {
+        return ResponseEntity.ok(service.registre(processusId, statut, archives));
+    }
+
+    @Operation(summary = "Les listes du module", description = "Statuts, sources, options de traitement, types de cotation, niveaux.")
+    @PreAuthorize("@perm.canRead(this)")
+    @GetMapping("/listes")
+    public ResponseEntity<ListesDto> listes() {
+        return ResponseEntity.ok(ListesDto.toutes());
+    }
+
+    @Operation(summary = "La fiche risque", description = "Avec ses trois criticités et ce qui manque pour la soumettre.")
+    @PreAuthorize("@perm.canRead(this)")
+    @GetMapping("/{id}")
+    public ResponseEntity<RisqueDto> lire(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok(service.lire(id));
+    }
+
+    @Operation(summary = "Déclarer un risque", description = "Créé au brouillon, avec sa référence R-AAAA-NNN.")
+    @PreAuthorize("@perm.canCreate(this)")
+    @PostMapping
+    public ResponseEntity<RisqueDto> creer(@RequestBody RisqueSaisie saisie) {
+        return ResponseEntity.ok(service.creer(saisie));
+    }
+
+    @Operation(summary = "Modifier la fiche",
+            description = "Par le responsable, le déclarant au brouillon, ou le gestionnaire. Chaque champ modifié passe au journal.")
+    @PreAuthorize("@perm.canUpdate(this)")
+    @PutMapping("/{id}")
+    public ResponseEntity<RisqueDto> modifier(@PathVariable("id") UUID id, @RequestBody RisqueSaisie saisie) {
+        return ResponseEntity.ok(service.modifier(id, saisie));
+    }
+}

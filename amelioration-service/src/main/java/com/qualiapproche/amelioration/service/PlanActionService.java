@@ -58,4 +58,7 @@ public interface PlanActionService {
      */
     void updateWorkflowState(UUID planActionId, String newStateName, String newEtatTraitement,
             java.util.Map<String, String> champs);
+
+    /** Les actions d'une source tenue hors de ce service — un risque —, dans l'ordre de création. */
+    java.util.List<PlanActionDto> deLaSource(com.qualiapproche.common.utils.OrigineDuPlan origine, UUID sourceId);
 }

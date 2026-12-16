@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Risques",
+  "kicker": "Risque en suivi",
+  "titre": "Un risque de votre processus passe en suivi",
+  "paragraphes": [
+    "Le traitement de ce risque est déclaré réalisé[ par {auteur}].",
+    "Observez son évolution dans votre processus ; demandez sa réévaluation au terme de la période d'observation, ou signalez-le s'il se produit."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Suivre le risque",
+  "motif": "Vous recevez ce message en tant que pilote du processus."
+}

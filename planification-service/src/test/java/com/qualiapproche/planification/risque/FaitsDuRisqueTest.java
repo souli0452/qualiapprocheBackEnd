@@ -1,0 +1,88 @@
+package com.qualiapproche.planification.risque;
+
+import com.qualiapproche.planification.risque.reglages.ReglagesRisques;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Les aiguillages du circuit : une seule voie de validation ouverte à la fois. */
+class FaitsDuRisqueTest {
+
+    private final ReglagesRisques reglages = ReglagesRisques.parDefaut();
+
+    private static Risque analyse(OptionTraitement option, int actuel, Integer cible, String justification) {
+        Risque r = Risque.builder().reference("R-2026-001").intitule("Risque").processusId(UUID.randomUUID())
+                .evenementRedoute("Événement").categorie("Achats").source(SourceIdentification.AUDIT)
+                .responsableId("resp").optionTraitement(option).justificationTraitement(justification)
+                .scoreBrut(20).scoreActuel(actuel).scoreCible(cible).build();
+        r.getCauses().addAll(List.of("Cause"));
+        r.getConsequences().addAll(List.of("Conséquence"));
+        return r;
+    }
+
+    private static List<FaitsDuRisque> voies(Map<FaitsDuRisque, Boolean> faits) {
+        return faits.entrySet().stream()
+                .filter(e -> e.getValue() && e.getKey().name().startsWith("RISQUE_VERS_"))
+                .map(Map.Entry::getKey).toList();
+    }
+
+    @Test
+    @DisplayName("Traiter dans l'appétence : vers le traitement")
+    void traitement() {
+        Map<FaitsDuRisque, Boolean> faits = FaitsDuRisque.etablir(analyse(OptionTraitement.REDUIRE, 8, 4, null), reglages);
+
+        assertThat(faits.get(FaitsDuRisque.RISQUE_ANALYSE_COMPLETE)).isTrue();
+        assertThat(voies(faits)).containsExactly(FaitsDuRisque.RISQUE_VERS_TRAITEMENT);
+    }
+
+    @Test
+    @DisplayName("Hors appétence : vers la direction, quelle que soit l'option ; sans arbitrage, la voie ordinaire")
+    void arbitrage() {
+        Risque accepte = analyse(OptionTraitement.ACCEPTER, 16, null, "Coût disproportionné");
+        assertThat(voies(FaitsDuRisque.etablir(accepte, reglages))).containsExactly(FaitsDuRisque.RISQUE_VERS_ARBITRAGE);
+
+        reglages.setArbitrageDirection(false);
+        assertThat(voies(FaitsDuRisque.etablir(accepte, reglages))).containsExactly(FaitsDuRisque.RISQUE_VERS_ACCEPTATION);
+    }
+
+    @Test
+    @DisplayName("L'analyse n'est complète qu'avec la cible d'un traitement, ou la justification d'une acceptation")
+    void analyse_incomplete() {
+        assertThat(FaitsDuRisque.etablir(analyse(OptionTraitement.REDUIRE, 8, null, null), reglages)
+                .get(FaitsDuRisque.RISQUE_ANALYSE_COMPLETE)).isFalse();
+        assertThat(FaitsDuRisque.etablir(analyse(OptionTraitement.ACCEPTER, 8, null, null), reglages)
+                .get(FaitsDuRisque.RISQUE_ANALYSE_COMPLETE)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Cible atteinte et retour dans l'appétence ouvrent la clôture")
+    void cloture() {
+        Map<FaitsDuRisque, Boolean> atteinte = FaitsDuRisque.etablir(analyse(OptionTraitement.REDUIRE, 4, 6, null), reglages);
+        assertThat(atteinte.get(FaitsDuRisque.RISQUE_CIBLE_ATTEINTE)).isTrue();
+        assertThat(atteinte.get(FaitsDuRisque.RISQUE_CIBLE_NON_ATTEINTE)).isFalse();
+        assertThat(atteinte.get(FaitsDuRisque.RISQUE_CLOTURABLE)).isTrue();
+
+        Map<FaitsDuRisque, Boolean> manquee = FaitsDuRisque.etablir(analyse(OptionTraitement.REDUIRE, 12, 6, null), reglages);
+        assertThat(manquee.get(FaitsDuRisque.RISQUE_CIBLE_NON_ATTEINTE)).isTrue();
+        assertThat(manquee.get(FaitsDuRisque.RISQUE_CLOTURABLE)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Le traitement n'est réalisé qu'avec des actions, toutes soldées")
+    void plans_soldes() {
+        Risque r = analyse(OptionTraitement.REDUIRE, 8, 4, null);
+        assertThat(FaitsDuRisque.etablir(r, reglages).get(FaitsDuRisque.RISQUE_PLANS_SOLDES)).isFalse();
+
+        r.setPlansTotal(3);
+        r.setPlansSoldes(2);
+        assertThat(FaitsDuRisque.etablir(r, reglages).get(FaitsDuRisque.RISQUE_PLANS_SOLDES)).isFalse();
+
+        r.setPlansSoldes(3);
+        assertThat(FaitsDuRisque.etablir(r, reglages).get(FaitsDuRisque.RISQUE_PLANS_SOLDES)).isTrue();
+    }
+}

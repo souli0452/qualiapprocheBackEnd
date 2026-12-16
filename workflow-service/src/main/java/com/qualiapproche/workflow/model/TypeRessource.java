@@ -45,7 +45,15 @@ public enum TypeRessource {
      * dans la structure du processus réserve la décision à son pilote. Seul un résultat validé
      * entre dans le calcul de la performance.</p>
      */
-    RESULTAT_MESURE;
+    RESULTAT_MESURE,
+    /**
+     * Risque du registre (module Risques et opportunités, planification-service).
+     *
+     * <p>Son statut métier est tenu par le module, d'après l'état de l'étape atteinte ; le circuit
+     * dit qui agit et quand. Les aiguillages (traitement, acceptation, arbitrage de la direction)
+     * reposent sur des faits que le module déclare d'après la fiche.</p>
+     */
+    RISQUE;
 
     /**
      * Rend la famille sous sa forme canonique, ou refuse la valeur en 400.

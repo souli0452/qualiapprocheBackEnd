@@ -99,8 +99,7 @@ public class PlansActionDeLaNonConformiteService {
                 log.warn("Action corrective {} sans responsable : elle n'est pas engagée.", plan.getId());
                 continue;
             }
-            plan.setStatus(StatutEnum.NON_TRAITER);
-            ouvrirLeCircuitDuPlan(plan);
+            engager(plan);
             planActionRepository.save(plan);
         }
 
@@ -204,6 +203,17 @@ public class PlansActionDeLaNonConformiteService {
         messagesAuMoteur.declarerFait(nonConformiteId, fait, etabli);
     }
 
+    /**
+     * Confie un plan à son responsable : il quitte l'état de proposition et entre dans son circuit.
+     *
+     * <p>Commun à toutes les origines — non-conformité, risque — : le plan suit le même circuit quel
+     * que soit ce qui le motive. L'appelant enregistre le plan.</p>
+     */
+    public void engager(PlanAction plan) {
+        plan.setStatus(StatutEnum.NON_TRAITER);
+        ouvrirLeCircuitDuPlan(plan);
+    }
+
     private void ouvrirLeCircuitDuPlan(PlanAction plan) {
         try {
             WorkflowSummaryDto circuit = workflowClient.getActiveWorkflowByType("PLAN_ACTION");
@@ -218,7 +228,7 @@ public class PlansActionDeLaNonConformiteService {
                     plan.getResponsableId() == null ? null : plan.getResponsableId().toString(),
                     // Les courriels des plans citent la non-conformité d'origine : c'est elle que
                     // le destinataire connaît, le numéro d'ordre du plan ne parle qu'à la fiche.
-                    plan.getNumeroNc());
+                    plan.getNumeroNc() != null ? plan.getNumeroNc() : plan.getSourceReference());
             plan.setWorkflowId(circuit.getId());
         } catch (Exception e) {
             // Le plan reste confié à son responsable même sans circuit : le suivi par le moteur

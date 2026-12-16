@@ -23,6 +23,10 @@ public interface PlanActionRepository extends JpaRepository<PlanAction, UUID>, J
     List<PlanAction> findPlanActionsByStatus(StatutEnum statut);
     List<PlanAction> findPlanActionsByNonConformeId(UUID nonConformeId);
 
+    /** Les plans d'une source — un risque, une opportunité —, dans l'ordre de leur création. */
+    List<PlanAction> findByTypeSourceAndSourceIdOrderByCreatedAtAsc(
+            com.qualiapproche.common.utils.OrigineDuPlan typeSource, UUID sourceId);
+
     /**
      * Actions de plusieurs dossiers en une requête.
      *
@@ -64,8 +68,8 @@ public interface PlanActionRepository extends JpaRepository<PlanAction, UUID>, J
      * <p>Personne ne les écrivait : ni l'écran, ni le serveur. La recherche par numéro n'en trouvait
      * aucune et les relances d'échéance annonçaient une action rattachée à « null ».</p>
      */
-    @Query("SELECT p FROM PlanAction p WHERE p.numeroNc IS NULL OR TRIM(p.numeroNc) = '' "
-            + "OR p.procEmetteur IS NULL OR TRIM(p.procEmetteur) = ''")
+    @Query("SELECT p FROM PlanAction p WHERE p.nonConformeId IS NOT NULL AND (p.numeroNc IS NULL "
+            + "OR TRIM(p.numeroNc) = '' OR p.procEmetteur IS NULL OR TRIM(p.procEmetteur) = '')")
     List<PlanAction> findSansReperesDuDossier();
 
     @Query("SELECT p FROM PlanAction p, NonConformite n WHERE p.nonConformeId = n.id "

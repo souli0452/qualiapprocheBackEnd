@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Risques",
+  "kicker": "Risque à traiter",
+  "titre": "Le traitement d'un risque est engagé",
+  "paragraphes": [
+    "Le traitement proposé pour ce risque a été validé[ par {auteur}].",
+    "Engagez les actions prévues ; une fois réalisées, déclarez le traitement terminé pour passer au suivi."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Suivre le traitement",
+  "motif": "Vous recevez ce message en tant que responsable du risque."
+}

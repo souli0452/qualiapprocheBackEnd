@@ -161,6 +161,7 @@ public class RoleInitializer implements CommandLineRunner {
         donnerLaPorteeAuxRolesExistants();
         ouvrirLAssistantIaAuSuperAdmin();
         ouvrirLePilotageDesProcessus();
+        ouvrirLeModuleRisques();
 
         log.info("Rôles standards : traitement terminé.");
     }
@@ -303,6 +304,39 @@ public class RoleInitializer implements CommandLineRunner {
         completer("COPILOTE", raison, "nc-read", "nc-write", "SUBMIT_NC", "plan-action-read", "demande-document-read");
         completer("RESPONSABLE_QUALITE", raison, "pilotage-read", "pilotage-config");
         completer("SUPER_ADMIN", raison, "pilotage-read", "pilotage-write", "pilotage-validate", "pilotage-config");
+    }
+
+    /**
+     * Ouvre le module Risques et opportunités : la matrice des rôles par défaut (réponses de
+     * l'auteur, annexe A4).
+     *
+     * <p>Deux rôles entrent : le gestionnaire des risques et la direction, tous deux transverses aux
+     * structures. Les autres profils des cas d'utilisation ne sont pas des rôles : le responsable
+     * du risque est le titulaire de la fiche, le valideur est le responsable qualité. Les droits
+     * d'agir ne suffisent pas seuls : le circuit n'ouvre une étape qu'à son titulaire. Même reprise
+     * que pour le pilotage : ajout nommé aux rôles existants, jamais de remise à l'identique.</p>
+     */
+    private void ouvrirLeModuleRisques() {
+        creerSiAbsent("RISK_MANAGER", "Gère le registre des risques : qualifie, clôture et rouvre", Arrays.asList(
+                "risque-read", "risque-submit", "risque-assess", "risque-treat", "risque-validate",
+                "risque-accept", "risque-manage", "risque-report", "risque-config",
+                "structure-read", "menu-accueil", PermissionsTableauDeBord.PERSONNEL,
+                PermissionsPortee.TOUTES_STRUCTURES
+        ));
+        creerSiAbsent("DIRECTION", "Arbitre les risques hors appétence et décide des opportunités", Arrays.asList(
+                "risque-read", "risque-submit", "risque-accept", "risque-accept-high", "risque-report",
+                "structure-read", "menu-accueil", PermissionsTableauDeBord.PERSONNEL,
+                PermissionsPortee.TOUTES_STRUCTURES
+        ));
+
+        String raison = "sans elles, le module Risques restait fermé à ce rôle";
+        completer("AGENT", raison, "risque-read", "risque-submit", "risque-assess", "risque-treat");
+        completer("PILOTE", raison, "risque-read", "risque-submit", "risque-assess", "risque-treat", "risque-report");
+        completer("RESPONSABLE_QUALITE", raison, "risque-read", "risque-submit", "risque-assess", "risque-treat",
+                "risque-validate", "risque-accept", "risque-report");
+        completer("SUPER_ADMIN", raison, "risque-read", "risque-submit", "risque-assess", "risque-treat",
+                "risque-validate", "risque-accept", "risque-accept-high", "risque-manage", "risque-report",
+                "risque-config");
     }
 
     /**

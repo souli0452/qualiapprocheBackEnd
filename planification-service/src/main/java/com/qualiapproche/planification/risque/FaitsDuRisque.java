@@ -1,0 +1,91 @@
+package com.qualiapproche.planification.risque;
+
+import com.qualiapproche.planification.risque.reglages.ReglagesRisques;
+
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Les faits que le module déclare au moteur de circuits d'après la fiche d'un risque.
+ *
+ * <p>Le moteur n'aiguille pas de lui-même : à la validation, trois actions approuvent (traiter,
+ * accepter, transmettre à la direction) et seule celle dont le fait est établi se franchit. Les
+ * noms sont ceux du circuit livré ({@code WorkflowDataInitializer.circuitRisqueParDefaut}).</p>
+ */
+public enum FaitsDuRisque {
+    /** Les champs exigés à la soumission sont renseignés (réponse n° 16). */
+    RISQUE_FICHE_COMPLETE,
+    /** Causes, conséquences, cotations brute et actuelle, option, et cible ou justification. */
+    RISQUE_ANALYSE_COMPLETE,
+    /** Traiter, dans l'appétence (ou sans arbitrage de la direction). */
+    RISQUE_VERS_TRAITEMENT,
+    /** Accepter, dans l'appétence (ou sans arbitrage de la direction). */
+    RISQUE_VERS_ACCEPTATION,
+    /** Hors appétence avec arbitrage de la direction requis (réponse n° 6). */
+    RISQUE_VERS_ARBITRAGE,
+    RISQUE_OPTION_TRAITER,
+    RISQUE_OPTION_ACCEPTER,
+    /** La criticité actuelle atteint la cible. */
+    RISQUE_CIBLE_ATTEINTE,
+    RISQUE_CIBLE_NON_ATTEINTE,
+    /** La criticité actuelle est revenue dans l'appétence (réponse n° 9). */
+    RISQUE_CLOTURABLE,
+    /**
+     * Le risque a des plans d'action, et tous sont soldés : le traitement est réalisé
+     * (PLANS_ACTION_COMPLETS de la réponse C4, nommé ici comme les autres faits du risque).
+     */
+    RISQUE_PLANS_SOLDES;
+
+    /** Chaque fait, établi ou non, pour cette fiche et ces réglages. */
+    public static Map<FaitsDuRisque, Boolean> etablir(Risque r, ReglagesRisques reglages) {
+        OptionTraitement option = r.getOptionTraitement();
+        boolean accepter = option == OptionTraitement.ACCEPTER;
+        boolean traiter = option != null && !accepter;
+        boolean fiche = RisqueService.manquants(r).isEmpty();
+        boolean analyse = fiche && !r.getCauses().isEmpty() && !r.getConsequences().isEmpty()
+                && r.getScoreBrut() != null && r.getScoreActuel() != null && option != null
+                && (accepter ? r.getJustificationTraitement() != null : r.getScoreCible() != null);
+        Integer courant = r.scoreCourant();
+        boolean arbitrage = reglages.isArbitrageDirection() && courant != null && reglages.horsAppetence(courant);
+        Integer actuel = r.getScoreActuel();
+        Integer cible = r.getScoreCible();
+
+        Map<FaitsDuRisque, Boolean> faits = new LinkedHashMap<>();
+        faits.put(RISQUE_FICHE_COMPLETE, fiche);
+        faits.put(RISQUE_ANALYSE_COMPLETE, analyse);
+        // Une voie de validation ne s'ouvre que sur une analyse complète : la fiche peut encore être
+        // modifiée pendant la validation, et une cotation retirée ne doit pas laisser la voie ouverte.
+        faits.put(RISQUE_VERS_TRAITEMENT, analyse && traiter && !arbitrage);
+        faits.put(RISQUE_VERS_ACCEPTATION, analyse && accepter && !arbitrage);
+        faits.put(RISQUE_VERS_ARBITRAGE, analyse && arbitrage);
+        faits.put(RISQUE_OPTION_TRAITER, traiter);
+        faits.put(RISQUE_OPTION_ACCEPTER, accepter);
+        faits.put(RISQUE_CIBLE_ATTEINTE, actuel != null && cible != null && actuel <= cible);
+        faits.put(RISQUE_CIBLE_NON_ATTEINTE, actuel != null && cible != null && actuel > cible);
+        faits.put(RISQUE_CLOTURABLE, actuel != null && !reglages.horsAppetence(actuel));
+        faits.put(RISQUE_PLANS_SOLDES, r.getPlansTotal() > 0 && r.getPlansSoldes() >= r.getPlansTotal());
+        return faits;
+    }
+
+    /** Les faits établis, écrits comme la fiche les garde : triés, séparés par des virgules. */
+    static String ecrire(Map<FaitsDuRisque, Boolean> faits) {
+        Set<String> etablis = new TreeSet<>();
+        faits.forEach((fait, etabli) -> {
+            if (Boolean.TRUE.equals(etabli)) {
+                etablis.add(fait.name());
+            }
+        });
+        return String.join(",", etablis);
+    }
+
+    static Set<String> lire(String ecrits) {
+        Set<String> faits = new TreeSet<>();
+        if (ecrits != null && !ecrits.isBlank()) {
+            faits.addAll(Arrays.asList(ecrits.split(",")));
+        }
+        return faits;
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Risques",
+  "kicker": "Risque à clôturer",
+  "titre": "Un risque est proposé à la clôture",
+  "paragraphes": [
+    "La cible de ce risque est atteinte[ selon {auteur}].",
+    "Placez-le sous surveillance, clôturez-le s'il est revenu dans l'appétence, ou refusez la clôture en demandant une nouvelle réévaluation."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Décider de la clôture",
+  "motif": "Vous recevez ce message en tant que gestionnaire des risques."
+}

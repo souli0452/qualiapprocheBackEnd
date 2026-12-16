@@ -180,6 +180,51 @@
     "module": "Risques"
   },
   {
+    "label": "Déclarer un risque et compléter sa fiche",
+    "value": "risque-submit",
+    "module": "Risques"
+  },
+  {
+    "label": "Coter un risque : cotation brute, actuelle et cible",
+    "value": "risque-assess",
+    "module": "Risques"
+  },
+  {
+    "label": "Traiter un risque dont on est responsable",
+    "value": "risque-treat",
+    "module": "Risques"
+  },
+  {
+    "label": "Valider la cotation et le traitement proposé d'un risque",
+    "value": "risque-validate",
+    "module": "Risques"
+  },
+  {
+    "label": "Accepter un risque de niveau Faible ou Modéré",
+    "value": "risque-accept",
+    "module": "Risques"
+  },
+  {
+    "label": "Accepter un risque de niveau Élevé ou Critique (arbitrage de la direction)",
+    "value": "risque-accept-high",
+    "module": "Risques"
+  },
+  {
+    "label": "Gérer le registre des risques : réaffecter, clôturer, rouvrir",
+    "value": "risque-manage",
+    "module": "Risques"
+  },
+  {
+    "label": "Éditer les rapports et la cartographie des risques",
+    "value": "risque-report",
+    "module": "Risques"
+  },
+  {
+    "label": "Paramétrer le module Risques : échelle, seuils, appétence, délais",
+    "value": "risque-config",
+    "module": "Risques"
+  },
+  {
     "label": "Consulter les audits",
     "value": "AUDITE_READ",
     "module": "Qualité"

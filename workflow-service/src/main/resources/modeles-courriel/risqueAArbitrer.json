@@ -1,0 +1,19 @@
+{
+  "ton": "WARNING",
+  "module": "Risques",
+  "kicker": "Arbitrage attendu",
+  "titre": "Un risque hors appétence attend votre arbitrage",
+  "paragraphes": [
+    "La criticité de ce risque dépasse le seuil d'appétence de l'organisme[ ; il vous a été transmis par {auteur}].",
+    "Décidez de la suite : engager le traitement proposé, accepter le risque en l'état, ou renvoyer l'analyse."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Arbitrer",
+  "motif": "Vous recevez ce message au titre de la direction."
+}

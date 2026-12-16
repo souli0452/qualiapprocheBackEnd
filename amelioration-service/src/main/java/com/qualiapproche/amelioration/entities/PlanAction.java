@@ -109,6 +109,17 @@ public class PlanAction extends AuditEntity {
   private String numeroNc;
   private String procEmetteur;
   private UUID nonConformeId;
+  /**
+   * Ce qui motive le plan : une non-conformité, un risque, une opportunité. Pour une non-conformité,
+   * {@link #sourceId} vaut {@link #nonConformeId}, que le code existant lit toujours.
+   */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "type_source", length = 20)
+  private com.qualiapproche.common.utils.OrigineDuPlan typeSource;
+  private UUID sourceId;
+  /** Référence lisible de la source (« R-2026-004 »), citée par les écrans et les courriels. */
+  @Column(name = "source_reference", length = 100)
+  private String sourceReference;
   @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
   private LocalDate dateTraitement;
   @Lob
@@ -131,4 +142,9 @@ public class PlanAction extends AuditEntity {
   private String constatEfficacite;
   private UUID workflowId;
   private String workflowStatus;
+
+  /** Le plan relève-t-il d'une non-conformité ? Vrai aussi pour un plan ancien sans origine. */
+  public boolean releveDUneNonConformite() {
+    return typeSource == null || typeSource == com.qualiapproche.common.utils.OrigineDuPlan.NC;
+  }
 }

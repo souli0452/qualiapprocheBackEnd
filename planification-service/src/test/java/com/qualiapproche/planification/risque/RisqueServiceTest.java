@@ -1,0 +1,316 @@
+package com.qualiapproche.planification.risque;
+
+import com.qualiapproche.common.config.PermissionChecker;
+import com.qualiapproche.common.dto.DestinataireDto;
+import com.qualiapproche.common.dto.StructureDto;
+import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.planification.pilotage.Connexion;
+import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
+import com.qualiapproche.planification.pilotage.journal.Journal;
+import com.qualiapproche.planification.pilotage.processus.ProcessusService;
+import com.qualiapproche.planification.risque.reglages.ReglagesRisques;
+import com.qualiapproche.planification.risque.reglages.ReglagesRisquesService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** Le registre des risques : déclaration au brouillon, droits de modification, cotation sur l'échelle. */
+class RisqueServiceTest {
+
+    private static final UUID DIRECTION = UUID.randomUUID();
+    private static final UUID PROCESSUS = UUID.randomUUID();
+    /** Le sujet du jeton de test (voir {@link Connexion}). */
+    private static final String MOI = "utilisateur";
+
+    private final RisqueRepository depot = mock(RisqueRepository.class);
+    private final CotationRisqueRepository cotations = mock(CotationRisqueRepository.class);
+    private final ReglagesRisquesService reglages = mock(ReglagesRisquesService.class);
+    private final ProcessusService processus = mock(ProcessusService.class);
+    private final Habilitations habilitations = mock(Habilitations.class);
+    private final NumerotationDesRisques numerotation = mock(NumerotationDesRisques.class);
+    private final Journal journal = mock(Journal.class);
+    private final PermissionChecker perm = mock(PermissionChecker.class);
+    private final CircuitDesRisques circuit = mock(CircuitDesRisques.class);
+    private final RisqueService service = new RisqueService(depot, cotations, reglages, processus, habilitations,
+            numerotation, journal, perm, circuit);
+
+    @BeforeEach
+    void preparer() {
+        Connexion.en(DIRECTION, PROCESSUS);
+        StructureDto structure = new StructureDto();
+        structure.setId(PROCESSUS);
+        structure.setLibelleLong("Gestion des systèmes d'information");
+        structure.setTypeStructure("SERVICE");
+        when(processus.processusANommer(PROCESSUS)).thenReturn(structure);
+        when(processus.directionDe(structure)).thenReturn(DIRECTION);
+        when(processus.maDirection()).thenReturn(DIRECTION);
+        when(reglages.deLaDirection(DIRECTION)).thenReturn(ReglagesRisques.parDefaut());
+        when(numerotation.risque(eq(DIRECTION), anyInt())).thenReturn("R-2026-001");
+        when(habilitations.equipeOuVide(PROCESSUS)).thenReturn(new Habilitations.Equipe(List.of(), List.of()));
+        when(depot.save(any(Risque.class))).thenAnswer(i -> {
+            Risque r = i.getArgument(0);
+            if (r.getId() == null) {
+                r.setId(UUID.randomUUID());
+                r.setCreatedById(MOI);
+            }
+            return r;
+        });
+    }
+
+    @AfterEach
+    void deconnecter() {
+        Connexion.fermer();
+    }
+
+    private static RisqueSaisie saisie(String intitule, UUID processusId) {
+        return new RisqueSaisie(intitule, null, processusId, null, null, null, null, null, null, null, null, null,
+                List.of("Fournisseur unique", "  "), null, null, null);
+    }
+
+    private Risque existant(StatutRisque statut, String responsable, String createur) {
+        Risque r = Risque.builder().reference("R-2026-001").intitule("Risque existant").processusId(PROCESSUS)
+                .statut(statut).responsableId(responsable).build();
+        r.setId(UUID.randomUUID());
+        r.setDirectionId(DIRECTION);
+        r.setCreatedById(createur);
+        when(depot.findById(r.getId())).thenReturn(Optional.of(r));
+        return r;
+    }
+
+    @Test
+    @DisplayName("Un risque se déclare au brouillon, référencé, et sa fiche dit ce qui manque pour le soumettre")
+    void declarer() {
+        RisqueDto cree = service.creer(saisie("Rupture d'approvisionnement", PROCESSUS));
+
+        assertThat(cree.reference()).isEqualTo("R-2026-001");
+        assertThat(cree.statut().code()).isEqualTo("BROUILLON");
+        assertThat(cree.processusLibelle()).isEqualTo("Gestion des systèmes d'information");
+        assertThat(cree.causes()).containsExactly("Fournisseur unique");
+        assertThat(cree.manquants()).containsExactly("Événement redouté", "Catégorie", "Source", "Responsable");
+        assertThat(cree.courante()).isNull();
+        verify(journal).creation(any());
+        // Le circuit s'ouvre à l'identification ; aucun fait n'est encore établi.
+        verify(circuit).ouvrir(any(Risque.class));
+        verify(circuit, never()).declarer(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    @DisplayName("Le pilote nommé du processus est proposé quand il est seul")
+    void pilote_propose() {
+        DestinataireDto pilote = new DestinataireDto();
+        pilote.setUserId("pilote-1");
+        pilote.setNomComplet("Awa Ouédraogo");
+        when(habilitations.equipeOuVide(PROCESSUS)).thenReturn(new Habilitations.Equipe(List.of(pilote), List.of()));
+
+        RisqueDto cree = service.creer(saisie("Rupture d'approvisionnement", PROCESSUS));
+
+        assertThat(cree.piloteId()).isEqualTo("pilote-1");
+        assertThat(cree.piloteNom()).isEqualTo("Awa Ouédraogo");
+    }
+
+    @Test
+    @DisplayName("Un intitulé trop court, ou un processus d'une autre direction, est refusé")
+    void declaration_refusee() {
+        assertThatThrownBy(() -> service.creer(saisie("abc", PROCESSUS)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("intitulé");
+
+        when(processus.maDirection()).thenReturn(UUID.randomUUID());
+        assertThatThrownBy(() -> service.creer(saisie("Rupture d'approvisionnement", PROCESSUS)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("direction");
+        verify(depot, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Un tiers ne modifie pas la fiche ; le gestionnaire des risques, si")
+    void droits_de_modification() {
+        Risque risque = existant(StatutRisque.EN_ANALYSE, "responsable-1", "declarant-1");
+
+        assertThatThrownBy(() -> service.modifier(risque.getId(), saisie("Nouvel intitulé", PROCESSUS)))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> assertThat(((BusinessException) e).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        when(perm.detient(PermissionsRisques.GESTION)).thenReturn(true);
+        assertThat(service.modifier(risque.getId(), saisie("Nouvel intitulé", PROCESSUS)).intitule())
+                .isEqualTo("Nouvel intitulé");
+        verify(journal).modifications(any(), anyMap(), anyMap());
+    }
+
+    @Test
+    @DisplayName("Le déclarant modifie son brouillon ; une fiche close ne se modifie plus")
+    void declarant_et_fiche_close() {
+        Risque brouillon = existant(StatutRisque.BROUILLON, null, MOI);
+        assertThat(service.modifier(brouillon.getId(), saisie("Intitulé corrigé", PROCESSUS)).intitule())
+                .isEqualTo("Intitulé corrigé");
+
+        Risque clos = existant(StatutRisque.CLOS, MOI, MOI);
+        assertThatThrownBy(() -> service.modifier(clos.getId(), saisie("Intitulé corrigé", PROCESSUS)))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> assertThat(((BusinessException) e).getStatus()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    @DisplayName("Une cotation donne score et niveau, entre à l'historique et devient la criticité courante")
+    void coter() {
+        Risque risque = existant(StatutRisque.EN_ANALYSE, MOI, "declarant-1");
+
+        RisqueDto cote = service.coter(risque.getId(), new CotationSaisie(TypeCotation.BRUTE, 3, 4, "Avant contrôles"));
+
+        ArgumentCaptor<CotationRisque> enregistree = ArgumentCaptor.forClass(CotationRisque.class);
+        verify(cotations).save(enregistree.capture());
+        assertThat(enregistree.getValue().getScore()).isEqualTo(12);
+        assertThat(enregistree.getValue().getNiveau()).isEqualTo(NiveauCriticite.ELEVE);
+        assertThat(cote.brute().score()).isEqualTo(12);
+        assertThat(cote.courante().niveau().code()).isEqualTo("ELEVE");
+        assertThat(cote.courante().horsAppetence()).isTrue();
+
+        RisqueDto actuelle = service.coter(risque.getId(), new CotationSaisie(TypeCotation.ACTUELLE, 2, 3, null));
+        assertThat(actuelle.courante().score()).isEqualTo(6);
+        assertThat(actuelle.courante().horsAppetence()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Une cotation hors de l'échelle est refusée")
+    void cotation_hors_echelle() {
+        Risque risque = existant(StatutRisque.EN_ANALYSE, MOI, "declarant-1");
+
+        assertThatThrownBy(() -> service.coter(risque.getId(), new CotationSaisie(TypeCotation.BRUTE, 6, 2, null)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("de 1 à 5");
+        verify(cotations, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Le registre ne montre que la direction de l'appelant, sans les archivés par défaut")
+    void registre() {
+        Risque visible = Risque.builder().reference("R-2026-002").intitule("Visible").processusId(PROCESSUS)
+                .statut(StatutRisque.EN_ANALYSE).build();
+        Risque archive = Risque.builder().reference("R-2026-001").intitule("Archivé").processusId(PROCESSUS)
+                .statut(StatutRisque.CLOS).archive(true).build();
+        when(depot.findAllByDirectionIdOrderByReferenceDesc(DIRECTION)).thenReturn(List.of(visible, archive));
+
+        assertThat(service.registre(null, null, false)).extracting(RisqueResumeDto::reference).containsExactly("R-2026-002");
+        assertThat(service.registre(null, null, true)).hasSize(2);
+        assertThat(service.registre(null, StatutRisque.CLOS, true)).extracting(RisqueResumeDto::reference)
+                .containsExactly("R-2026-001");
+    }
+
+    @Test
+    @DisplayName("Un risque d'une autre direction est introuvable")
+    void autre_direction() {
+        Risque ailleurs = existant(StatutRisque.EN_ANALYSE, MOI, MOI);
+        ailleurs.setDirectionId(UUID.randomUUID());
+
+        assertThatThrownBy(() -> service.lire(ailleurs.getId()))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> assertThat(((BusinessException) e).getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    @DisplayName("Une fiche complétée déclare au moteur les faits qui ouvrent la soumission, une seule fois")
+    void faits_declares() {
+        Risque risque = existant(StatutRisque.BROUILLON, MOI, MOI);
+        RisqueSaisie complete = new RisqueSaisie("Rupture d'approvisionnement", "Arrêt de la production", PROCESSUS,
+                "Achats", SourceIdentification.ATELIER, MOI, "Moi", null, null, null, null, null,
+                List.of("Fournisseur unique"), List.of("Retard de livraison"), OptionTraitement.REDUIRE, null);
+
+        service.modifier(risque.getId(), complete);
+        verify(circuit).declarer(risque.getId(), "RISQUE_FICHE_COMPLETE", true);
+        verify(circuit).declarer(risque.getId(), "RISQUE_OPTION_TRAITER", true);
+        assertThat(risque.getFaits()).isEqualTo("RISQUE_FICHE_COMPLETE,RISQUE_OPTION_TRAITER");
+
+        service.modifier(risque.getId(), complete);
+        verify(circuit, org.mockito.Mockito.times(1)).declarer(risque.getId(), "RISQUE_FICHE_COMPLETE", true);
+    }
+
+    @Test
+    @DisplayName("Le rappel du circuit recopie l'état de l'étape et confie le suivi au pilote")
+    void rappel_en_cours() {
+        Risque risque = existant(StatutRisque.EN_TRAITEMENT, "responsable-1", MOI);
+        risque.setPiloteId("pilote-1");
+
+        service.surDecisionDuCircuit(risque.getId(), "EN_COURS", "EN_SUIVI", "TRAITEMENT_REALISE", null);
+
+        assertThat(risque.getStatut()).isEqualTo(StatutRisque.EN_SUIVI);
+        verify(circuit).designerTitulaire(risque.getId(), "pilote-1");
+
+        service.surDecisionDuCircuit(risque.getId(), "EN_COURS", "A_REEVALUER", "DEMANDER_LA_REEVALUATION", null);
+        verify(circuit).designerTitulaire(risque.getId(), "responsable-1");
+    }
+
+    @Test
+    @DisplayName("Un risque accepté passe sous surveillance avec une date de revue ; un rejet le termine")
+    void issues() {
+        Risque accepte = existant(StatutRisque.A_VALIDER, MOI, MOI);
+        accepte.setScoreActuel(16);
+        service.surDecisionDuCircuit(accepte.getId(), "APPROVED", "A_VALIDER", "ACCEPTER_LE_RISQUE", null);
+        assertThat(accepte.getStatut()).isEqualTo(StatutRisque.SOUS_SURVEILLANCE);
+        // Critique : revue à 3 mois.
+        assertThat(accepte.getDateProchaineRevue()).isEqualTo(java.time.LocalDate.now().plusMonths(3));
+
+        Risque rejete = existant(StatutRisque.A_VALIDER, MOI, MOI);
+        service.surDecisionDuCircuit(rejete.getId(), "REJECTED", "A_VALIDER", "REJETER_LE_RISQUE", "Doublon de R-2026-001");
+        assertThat(rejete.getStatut()).isEqualTo(StatutRisque.REJETE);
+        assertThat(rejete.getDateProchaineRevue()).isNull();
+
+        assertThat(RisqueService.issue("CLORE_LE_RISQUE", "CLOSED")).isEqualTo(StatutRisque.CLOS);
+        assertThat(RisqueService.issue(null, "APPROVED")).isEqualTo(StatutRisque.SOUS_SURVEILLANCE);
+    }
+
+    @Test
+    @DisplayName("Un état d'étape inconnu laisse la fiche telle quelle")
+    void etat_inconnu() {
+        Risque risque = existant(StatutRisque.EN_ANALYSE, MOI, MOI);
+
+        service.surDecisionDuCircuit(risque.getId(), "EN_COURS", "ETAPE_MAISON", null, null);
+
+        assertThat(risque.getStatut()).isEqualTo(StatutRisque.EN_ANALYSE);
+        verify(circuit, never()).designerTitulaire(any(), any());
+    }
+
+    @Test
+    @DisplayName("La validation du traitement demande l'engagement des actions proposées, une fois")
+    void engagement_des_plans() {
+        Risque risque = existant(StatutRisque.A_VALIDER, "responsable-1", MOI);
+
+        service.surDecisionDuCircuit(risque.getId(), "EN_COURS", "EN_TRAITEMENT", "VALIDER_LE_TRAITEMENT", null);
+        service.surDecisionDuCircuit(risque.getId(), "EN_COURS", "EN_TRAITEMENT", "VALIDER_LE_TRAITEMENT", null);
+
+        verify(circuit, org.mockito.Mockito.times(1)).engagerLesPlans(risque);
+    }
+
+    @Test
+    @DisplayName("Le relevé des plans ouvre la fin du traitement ; un relevé attardé est écarté")
+    void avancement_des_plans() {
+        Risque risque = existant(StatutRisque.EN_TRAITEMENT, "responsable-1", MOI);
+        java.time.Instant maintenant = java.time.Instant.now();
+
+        service.surAvancementDesPlans(risque.getId(), 2, 2, maintenant);
+        assertThat(risque.getPlansSoldes()).isEqualTo(2);
+        verify(circuit).declarer(risque.getId(), "RISQUE_PLANS_SOLDES", true);
+
+        service.surAvancementDesPlans(risque.getId(), 2, 1, maintenant.minusSeconds(5));
+        assertThat(risque.getPlansSoldes()).isEqualTo(2);
+        verify(circuit, never()).declarer(risque.getId(), "RISQUE_PLANS_SOLDES", false);
+
+        service.surAvancementDesPlans(risque.getId(), 3, 2, maintenant.plusSeconds(5));
+        assertThat(risque.getPlansTotal()).isEqualTo(3);
+        verify(circuit).declarer(risque.getId(), "RISQUE_PLANS_SOLDES", false);
+    }
+}

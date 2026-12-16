@@ -2,7 +2,11 @@ package com.qualiapproche.planification.pilotage.maitrise;
 
 import com.qualiapproche.common.dto.maitrise.AuditDuProcessusDto;
 import com.qualiapproche.common.dto.maitrise.DemandeDocumentDuProcessusDto;
+import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
+import com.qualiapproche.planification.risque.PermissionsRisques;
+import com.qualiapproche.planification.risque.RisqueResumeDto;
+import com.qualiapproche.planification.risque.RisqueService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,6 +28,7 @@ import java.util.function.Supplier;
 public class MaitriseDuProcessusService {
 
     static final String INDISPONIBLE = "Données momentanément indisponibles";
+    static final String REGISTRE_FERME = "Le registre des risques ne vous est pas ouvert";
     static final String STATUT_AUDIT_CLOS = "CLOTURE";
     static final String STATUT_AUDIT_ANNULE = "ANNULE";
     static final String DEMANDE_EN_COURS = "EN_COURS";
@@ -32,6 +37,8 @@ public class MaitriseDuProcessusService {
     private final AmeliorationClient amelioration;
     private final EvaluationClient evaluation;
     private final SupportClient support;
+    private final RisqueService risques;
+    private final PermissionChecker perm;
 
     public MaitriseDto lire(UUID processusId) {
         processus.exigerAcces(processusId);
@@ -40,7 +47,18 @@ public class MaitriseDuProcessusService {
                 onglet("non-conformités", () -> amelioration.nonConformites(processusId), nc -> !nc.close()),
                 onglet("audits", () -> evaluation.audits(processusId), MaitriseDuProcessusService::auditEnCours),
                 onglet("documents", () -> support.demandes(processusId), MaitriseDuProcessusService::demandeEnCours),
-                OngletDto.aVenir());
+                risquesDuProcessus(processusId));
+    }
+
+    /**
+     * Les risques du processus, lus dans ce service même. Comme pour les modules voisins, l'onglet
+     * est indisponible à qui le registre n'est pas ouvert, sans bloquer les autres.
+     */
+    private OngletDto<RisqueResumeDto> risquesDuProcessus(UUID processusId) {
+        if (!perm.detient(PermissionsRisques.LECTURE, PermissionsRisques.GESTION)) {
+            return OngletDto.indisponible(REGISTRE_FERME);
+        }
+        return onglet("risques", () -> risques.registre(processusId, null, false), RisqueResumeDto::enCours);
     }
 
     static boolean auditEnCours(AuditDuProcessusDto a) {

@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Risques",
+  "kicker": "Risque à analyser",
+  "titre": "Un risque vous est confié pour analyse",
+  "paragraphes": [
+    "Vous êtes désigné responsable d'un risque[ déclaré par {auteur}].",
+    "Analysez-le : causes et conséquences, cotations brute et actuelle, puis proposez une option de traitement et la cotation cible visée."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Analyser le risque",
+  "motif": "Vous recevez ce message en tant que responsable du risque."
+}

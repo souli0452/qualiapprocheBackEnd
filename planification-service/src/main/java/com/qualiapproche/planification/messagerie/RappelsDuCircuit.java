@@ -6,6 +6,7 @@ import com.qualiapproche.common.messagerie.LecteurDeMessages;
 import com.qualiapproche.common.messagerie.RappelDuCircuit;
 import com.qualiapproche.common.utils.AuteurDuGeste;
 import com.qualiapproche.planification.pilotage.resultat.ResultatService;
+import com.qualiapproche.planification.risque.RisqueService;
 import jakarta.jms.Message;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,8 +29,10 @@ import java.util.Map;
 public class RappelsDuCircuit {
 
     static final String RESULTAT_MESURE = "RESULTAT_MESURE";
+    static final String RISQUE = "RISQUE";
 
     private final ResultatService resultats;
+    private final RisqueService risques;
     private final Dedoublonnage<MessageTraite> dedoublonnage;
     private final LecteurDeMessages lecteur;
 
@@ -44,7 +47,8 @@ public class RappelsDuCircuit {
             log.error("Rappel {} écarté : type de ressource ou identifiant absent.", identifiant);
             return;
         }
-        if (!RESULTAT_MESURE.equalsIgnoreCase(rappel.getTypeRessource())) {
+        boolean risque = RISQUE.equalsIgnoreCase(rappel.getTypeRessource());
+        if (!risque && !RESULTAT_MESURE.equalsIgnoreCase(rappel.getTypeRessource())) {
             log.warn("Rappel ignoré : le type {} ne relève pas de planification-service.", rappel.getTypeRessource());
             return;
         }
@@ -53,8 +57,18 @@ public class RappelsDuCircuit {
         }
         Map<String, Object> contenu = rappel.getContenu() == null ? Map.of() : rappel.getContenu();
         Object commentaire = contenu.get("comments");
+        if (risque) {
+            AuteurDuGeste.pour(rappel.getAuteurId(), rappel.getAuteurNom(),
+                    () -> risques.surDecisionDuCircuit(rappel.getRessourceId(), texte(contenu.get("status")),
+                            texte(contenu.get("etatCode")), texte(contenu.get("decision")), texte(commentaire)));
+            return;
+        }
         AuteurDuGeste.pour(rappel.getAuteurId(), rappel.getAuteurNom(),
                 () -> resultats.surDecisionDuCircuit(rappel.getRessourceId(), (String) contenu.get("status"),
                         commentaire == null ? null : commentaire.toString(), rappel.getAuteurId(), rappel.getAuteurNom()));
+    }
+
+    private static String texte(Object valeur) {
+        return valeur == null ? null : valeur.toString();
     }
 }

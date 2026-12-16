@@ -1,0 +1,19 @@
+{
+  "ton": "INFO",
+  "module": "Risques",
+  "kicker": "Risque à réévaluer",
+  "titre": "Un risque est à réévaluer",
+  "paragraphes": [
+    "La réévaluation de ce risque est demandée[ par {auteur}].",
+    "Cotez sa criticité actuelle et comparez-la à la cible : proposez la clôture si elle est atteinte, relancez le traitement sinon."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [],
+  "actionProposee": null,
+  "libelleBouton": "Réévaluer le risque",
+  "motif": "Vous recevez ce message en tant que responsable du risque."
+}
