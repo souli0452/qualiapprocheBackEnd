@@ -15,5 +15,7 @@ public enum ActionJournal {
     /** L'autorité de validation confirme la validation du pilote. */
     CONFIRMATION,
     /** L'autorité de validation renvoie le résultat au pilote. */
-    RENVOI
+    RENVOI,
+    /** Un risque sous surveillance ou clos est rouvert : une nouvelle revue commence. */
+    REOUVERTURE
 }

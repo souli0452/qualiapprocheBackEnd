@@ -37,7 +37,14 @@ public enum FaitsDuRisque {
      * Le risque a des plans d'action, et tous sont soldés : le traitement est réalisé
      * (PLANS_ACTION_COMPLETS de la réponse C4, nommé ici comme les autres faits du risque).
      */
-    RISQUE_PLANS_SOLDES;
+    RISQUE_PLANS_SOLDES,
+    /**
+     * Revue (circuit de revue, réponse C10) : la criticité actuelle, cotée depuis l'ouverture de la
+     * réévaluation, atteint la cible — ou, sans cible (risque accepté), reste dans l'appétence.
+     */
+    RISQUE_REVUE_MAITRISE,
+    /** Revue : la criticité actuelle, cotée depuis l'ouverture de la réévaluation, n'est plus maîtrisée. */
+    RISQUE_REVUE_A_TRAITER;
 
     /** Chaque fait, établi ou non, pour cette fiche et ces réglages. */
     public static Map<FaitsDuRisque, Boolean> etablir(Risque r, ReglagesRisques reglages) {
@@ -67,6 +74,10 @@ public enum FaitsDuRisque {
         faits.put(RISQUE_CIBLE_NON_ATTEINTE, actuel != null && cible != null && actuel > cible);
         faits.put(RISQUE_CLOTURABLE, actuel != null && !reglages.horsAppetence(actuel));
         faits.put(RISQUE_PLANS_SOLDES, r.getPlansTotal() > 0 && r.getPlansSoldes() >= r.getPlansTotal());
+        boolean reevalue = r.reevalue() && actuel != null;
+        boolean maitrise = reevalue && (cible != null ? actuel <= cible : !reglages.horsAppetence(actuel));
+        faits.put(RISQUE_REVUE_MAITRISE, maitrise);
+        faits.put(RISQUE_REVUE_A_TRAITER, reevalue && !maitrise);
         return faits;
     }
 

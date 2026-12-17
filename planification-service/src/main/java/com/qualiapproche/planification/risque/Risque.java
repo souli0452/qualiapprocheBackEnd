@@ -144,6 +144,17 @@ public class Risque extends AuditEntity {
     @Column(name = "plans_releves_le")
     private java.time.Instant plansRelevesLe;
 
+    /**
+     * L'ouverture de la dernière étape de réévaluation : une revue ne se conclut que sur une
+     * criticité actuelle cotée depuis (réponse C10).
+     */
+    @Column(name = "reevaluation_ouverte_le")
+    private java.time.Instant reevaluationOuverteLe;
+
+    /** La dernière cotation de la criticité actuelle. */
+    @Column(name = "actuelle_cotee_le")
+    private java.time.Instant actuelleCoteeLe;
+
     @Column(name = "score_brut")
     private Integer scoreBrut;
 
@@ -170,6 +181,11 @@ public class Risque extends AuditEntity {
         } else {
             scoreCible = score;
         }
+    }
+
+    /** La criticité actuelle a-t-elle été cotée depuis l'ouverture de la réévaluation en cours ? */
+    public boolean reevalue() {
+        return reevaluationOuverteLe != null && actuelleCoteeLe != null && !actuelleCoteeLe.isBefore(reevaluationOuverteLe);
     }
 
     /** Ce que le journal compare d'une version à l'autre. */

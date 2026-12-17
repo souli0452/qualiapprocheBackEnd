@@ -74,4 +74,13 @@ public class RisqueController {
     public ResponseEntity<RisqueDto> modifier(@PathVariable("id") UUID id, @RequestBody RisqueSaisie saisie) {
         return ResponseEntity.ok(service.modifier(id, saisie));
     }
+
+    @Operation(summary = "Rouvrir un risque",
+            description = "Par le gestionnaire des risques (risque-manage), motif obligatoire : un risque sous surveillance "
+                    + "ou clos repart en réévaluation dans une nouvelle instance du circuit de revue.")
+    @PreAuthorize("@perm.canUpdate(this)")
+    @PostMapping("/{id}/reouverture")
+    public ResponseEntity<RisqueDto> rouvrir(@PathVariable("id") UUID id, @RequestBody ReouvertureSaisie saisie) {
+        return ResponseEntity.ok(service.rouvrir(id, saisie));
+    }
 }

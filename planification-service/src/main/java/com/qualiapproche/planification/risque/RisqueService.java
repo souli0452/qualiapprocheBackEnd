@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,6 +52,7 @@ public class RisqueService {
     private static final int TEXTE_COURT_MAX = 255;
     private static final int CATEGORIE_MAX = 100;
     private static final int ELEMENT_MAX = 500;
+    static final String MOTIF_REVUE_ECHUE = "Revue périodique échue";
 
     private final RisqueRepository depot;
     private final CotationRisqueRepository cotations;
@@ -151,6 +153,9 @@ public class RisqueService {
 
         Map<String, Object> avant = risque.releve();
         risque.noterScore(saisie.type(), score);
+        if (saisie.type() == TypeCotation.ACTUELLE) {
+            risque.setActuelleCoteeLe(Instant.now());
+        }
         Risque cote = depot.save(risque);
         journal.modifications(objet(cote), avant, cote.releve());
         declarerLesFaits(cote, seuils);
@@ -192,6 +197,11 @@ public class RisqueService {
         }
         risque.setStatut(apres);
         risque.setDateProchaineRevue(apres == StatutRisque.SOUS_SURVEILLANCE ? prochaineRevue(risque, seuils) : null);
+        boolean reevaluationOuverte = apres == StatutRisque.A_REEVALUER && avant != apres;
+        if (reevaluationOuverte) {
+            // La revue se conclura sur une criticité actuelle cotée à partir de maintenant.
+            risque.setReevaluationOuverteLe(Instant.now());
+        }
         Risque enregistre = depot.save(risque);
         if (avant != apres) {
             journal.action(objet(enregistre), actionDuJournal(apres), "statut", avant,
@@ -205,6 +215,78 @@ public class RisqueService {
             // Le traitement est validé : les actions proposées deviennent exécutoires.
             circuit.engagerLesPlans(enregistre);
         }
+        if (reevaluationOuverte) {
+            declarerLesFaits(enregistre, seuils);
+        }
+    }
+
+    /**
+     * Rouvre un risque sous surveillance ou clos, à la demande du gestionnaire des risques
+     * (réponses n° 10 et C10). Le motif est obligatoire et passe au journal.
+     *
+     * <p>Une revue commence : une nouvelle instance du circuit de revue s'ouvre à la réévaluation,
+     * confiée au responsable. Un risque rejeté ne se rouvre pas : il n'a jamais été reconnu.</p>
+     */
+    @Transactional
+    public RisqueDto rouvrir(UUID id, ReouvertureSaisie saisie) {
+        Risque risque = deLaDirection(id);
+        if (!perm.detient(PermissionsRisques.GESTION)) {
+            throw new BusinessException("Seul le gestionnaire des risques rouvre un risque.", HttpStatus.FORBIDDEN);
+        }
+        String motif = saisie == null ? null : texte(saisie.motif());
+        if (motif == null) {
+            throw refus("Le motif de la réouverture est obligatoire.");
+        }
+        if (risque.getStatut() != StatutRisque.SOUS_SURVEILLANCE && risque.getStatut() != StatutRisque.CLOS) {
+            throw new BusinessException("Le risque " + risque.getReference() + " est "
+                    + risque.getStatut().libelle().toLowerCase() + " : seul un risque sous surveillance ou clos se rouvre.",
+                    HttpStatus.CONFLICT);
+        }
+        ReglagesRisques seuils = reglages.deLaDirection(risque.getDirectionId());
+        return versDto(ouvrirUneRevue(risque, borne(motif, ELEMENT_MAX, "Le motif"), seuils), seuils);
+    }
+
+    /**
+     * Rouvre un risque sous surveillance dont la revue est échue (ronde des revues). Sans effet si,
+     * entre-temps, le risque a changé de statut ou de date de revue : la ronde peut se rejouer.
+     *
+     * @return vrai si une revue a été ouverte
+     */
+    @Transactional
+    public boolean rouvrirSiRevueEchue(UUID id, LocalDate jour) {
+        Risque risque = depot.findById(id).orElse(null);
+        if (risque == null || risque.isArchive() || risque.getStatut() != StatutRisque.SOUS_SURVEILLANCE
+                || risque.getDateProchaineRevue() == null || risque.getDateProchaineRevue().isAfter(jour)) {
+            return false;
+        }
+        ouvrirUneRevue(risque, MOTIF_REVUE_ECHUE + " (" + risque.getDateProchaineRevue() + ")",
+                reglages.deLaDirection(risque.getDirectionId()));
+        return true;
+    }
+
+    /** Les risques dont la revue est échue ce jour-là, à rouvrir par la ronde. */
+    @Transactional(readOnly = true)
+    public List<UUID> revuesEchues(LocalDate jour) {
+        return depot.findAllByStatutAndArchiveFalseAndDateProchaineRevueLessThanEqual(StatutRisque.SOUS_SURVEILLANCE, jour)
+                .stream().map(Risque::getId).toList();
+    }
+
+    /**
+     * Ouvre le circuit de revue et met la fiche à réévaluer. Les faits de l'instance précédente ne
+     * valent pas pour la nouvelle, qui n'en porte aucun : ils sont tous redéclarés.
+     */
+    private Risque ouvrirUneRevue(Risque risque, String motif, ReglagesRisques seuils) {
+        StatutRisque avant = risque.getStatut();
+        circuit.ouvrirLaRevue(risque);
+        risque.setStatut(StatutRisque.A_REEVALUER);
+        risque.setDateProchaineRevue(null);
+        risque.setReevaluationOuverteLe(Instant.now());
+        risque.setFaits(null);
+        Risque rouvert = depot.save(risque);
+        journal.action(objet(rouvert), ActionJournal.REOUVERTURE, "statut", avant,
+                StatutRisque.A_REEVALUER + " — " + motif);
+        declarerLesFaits(rouvert, seuils);
+        return rouvert;
     }
 
     /**

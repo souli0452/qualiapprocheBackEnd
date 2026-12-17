@@ -313,4 +313,103 @@ class RisqueServiceTest {
         assertThat(risque.getPlansTotal()).isEqualTo(3);
         verify(circuit).declarer(risque.getId(), "RISQUE_PLANS_SOLDES", false);
     }
+
+    @Test
+    @DisplayName("Le gestionnaire rouvre un risque sous surveillance : revue ouverte, faits redéclarés, motif au journal")
+    void reouverture() {
+        when(perm.detient(PermissionsRisques.GESTION)).thenReturn(true);
+        Risque risque = existant(StatutRisque.SOUS_SURVEILLANCE, "responsable-1", MOI);
+        risque.setDateProchaineRevue(java.time.LocalDate.now().plusMonths(2));
+        risque.setFaits("RISQUE_FICHE_COMPLETE,RISQUE_OPTION_TRAITER");
+        risque.setEvenementRedoute("Arrêt");
+        risque.setCategorie("Achats");
+        risque.setSource(SourceIdentification.AUDIT);
+        risque.setOptionTraitement(OptionTraitement.REDUIRE);
+
+        RisqueDto rouvert = service.rouvrir(risque.getId(), new ReouvertureSaisie("  Incident fournisseur  "));
+
+        assertThat(rouvert.statut().code()).isEqualTo("A_REEVALUER");
+        assertThat(risque.getDateProchaineRevue()).isNull();
+        assertThat(risque.getReevaluationOuverteLe()).isNotNull();
+        verify(circuit).ouvrirLaRevue(risque);
+        verify(journal).action(any(), eq(com.qualiapproche.planification.pilotage.journal.ActionJournal.REOUVERTURE),
+                eq("statut"), eq(StatutRisque.SOUS_SURVEILLANCE), eq("A_REEVALUER — Incident fournisseur"));
+        // La nouvelle instance ne porte aucun fait : ceux de la fiche sont redéclarés.
+        verify(circuit).declarer(risque.getId(), "RISQUE_FICHE_COMPLETE", true);
+        verify(circuit).declarer(risque.getId(), "RISQUE_OPTION_TRAITER", true);
+    }
+
+    @Test
+    @DisplayName("Un risque clos se rouvre aussi ; ni rejeté ni en cours de circuit")
+    void reouverture_selon_le_statut() {
+        when(perm.detient(PermissionsRisques.GESTION)).thenReturn(true);
+        Risque clos = existant(StatutRisque.CLOS, "responsable-1", MOI);
+        service.rouvrir(clos.getId(), new ReouvertureSaisie("Nouvelle exigence réglementaire"));
+        assertThat(clos.getStatut()).isEqualTo(StatutRisque.A_REEVALUER);
+
+        for (StatutRisque statut : List.of(StatutRisque.REJETE, StatutRisque.EN_TRAITEMENT)) {
+            Risque autre = existant(statut, "responsable-1", MOI);
+            assertThatThrownBy(() -> service.rouvrir(autre.getId(), new ReouvertureSaisie("Motif")))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting(e -> ((BusinessException) e).getStatus()).isEqualTo(HttpStatus.CONFLICT);
+            verify(circuit, never()).ouvrirLaRevue(autre);
+        }
+    }
+
+    @Test
+    @DisplayName("La réouverture exige le gestionnaire des risques et un motif")
+    void reouverture_refusee() {
+        Risque risque = existant(StatutRisque.SOUS_SURVEILLANCE, "responsable-1", MOI);
+
+        assertThatThrownBy(() -> service.rouvrir(risque.getId(), new ReouvertureSaisie("Motif")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        when(perm.detient(PermissionsRisques.GESTION)).thenReturn(true);
+        assertThatThrownBy(() -> service.rouvrir(risque.getId(), new ReouvertureSaisie("   ")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        verify(circuit, never()).ouvrirLaRevue(any());
+        assertThat(risque.getStatut()).isEqualTo(StatutRisque.SOUS_SURVEILLANCE);
+    }
+
+    @Test
+    @DisplayName("La ronde rouvre un risque dont la revue est échue, et lui seul")
+    void revue_echue() {
+        java.time.LocalDate aujourdhui = java.time.LocalDate.now();
+        Risque echu = existant(StatutRisque.SOUS_SURVEILLANCE, "responsable-1", MOI);
+        echu.setDateProchaineRevue(aujourdhui);
+        Risque aVenir = existant(StatutRisque.SOUS_SURVEILLANCE, "responsable-1", MOI);
+        aVenir.setDateProchaineRevue(aujourdhui.plusDays(1));
+        Risque archive = existant(StatutRisque.SOUS_SURVEILLANCE, "responsable-1", MOI);
+        archive.setDateProchaineRevue(aujourdhui.minusDays(3));
+        archive.setArchive(true);
+
+        assertThat(service.rouvrirSiRevueEchue(echu.getId(), aujourdhui)).isTrue();
+        assertThat(echu.getStatut()).isEqualTo(StatutRisque.A_REEVALUER);
+        verify(journal).action(any(), eq(com.qualiapproche.planification.pilotage.journal.ActionJournal.REOUVERTURE),
+                eq("statut"), eq(StatutRisque.SOUS_SURVEILLANCE),
+                eq("A_REEVALUER — " + RisqueService.MOTIF_REVUE_ECHUE + " (" + aujourdhui + ")"));
+
+        assertThat(service.rouvrirSiRevueEchue(aVenir.getId(), aujourdhui)).isFalse();
+        assertThat(service.rouvrirSiRevueEchue(archive.getId(), aujourdhui)).isFalse();
+        // Rejouée, la ronde ne rouvre pas deux fois.
+        assertThat(service.rouvrirSiRevueEchue(echu.getId(), aujourdhui)).isFalse();
+        verify(circuit, org.mockito.Mockito.times(1)).ouvrirLaRevue(any());
+    }
+
+    @Test
+    @DisplayName("Entrer en réévaluation date l'ouverture ; une cotation actuelle ultérieure ouvre la conclusion de la revue")
+    void reevaluation_datee() {
+        Risque risque = existant(StatutRisque.EN_SUIVI, MOI, MOI);
+        risque.setScoreCible(6);
+
+        service.surDecisionDuCircuit(risque.getId(), "EN_COURS", "A_REEVALUER", "DEMANDER_LA_REEVALUATION", null);
+        assertThat(risque.getReevaluationOuverteLe()).isNotNull();
+        verify(circuit, never()).declarer(risque.getId(), "RISQUE_REVUE_MAITRISE", true);
+
+        service.coter(risque.getId(), new CotationSaisie(TypeCotation.ACTUELLE, 2, 2, null));
+        assertThat(risque.getActuelleCoteeLe()).isNotNull();
+        verify(circuit).declarer(risque.getId(), "RISQUE_REVUE_MAITRISE", true);
+    }
 }

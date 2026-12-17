@@ -34,6 +34,8 @@ import java.util.UUID;
 public class CircuitDesRisques {
 
     static final String FAMILLE = "RISQUE";
+    /** La cible du circuit de revue dans la famille ({@code WorkflowDataInitializer.CIBLE_REVUE_RISQUE}). */
+    static final String CIBLE_REVUE = "REVUE";
 
     private final CircuitClient circuit;
     private final BoiteDEnvoi<MessageSortant> boiteDEnvoi;
@@ -51,6 +53,34 @@ public class CircuitDesRisques {
         } catch (FeignException e) {
             log.error("Circuit du risque {} non ouvert : {}.", risque.getReference(), e.getMessage());
             throw new BusinessException("Le moteur de circuits ne répond pas : le risque n'a pas été enregistré, réessayez.",
+                    HttpStatus.SERVICE_UNAVAILABLE);
+        }
+    }
+
+    /**
+     * Ouvre une revue du risque : une nouvelle instance du circuit de revue, à la réévaluation, avec
+     * le responsable pour titulaire (réponse C10). L'instance précédente est terminée et le reste ;
+     * l'historique du moteur garde les deux.
+     *
+     * <p>Le moteur rend le circuit par défaut quand aucun n'est réservé à la revue : l'ouvrir
+     * renverrait le risque à l'identification. La cible rendue est donc vérifiée. Rejouer
+     * l'ouverture après un échec est sans effet : le moteur rend l'instance déjà ouverte.</p>
+     */
+    public void ouvrirLaRevue(Risque risque) {
+        try {
+            WorkflowSummaryDto aOuvrir = circuit.circuitReserve(FAMILLE, CIBLE_REVUE);
+            if (aOuvrir == null || !CIBLE_REVUE.equals(aOuvrir.getCibleId())) {
+                throw new BusinessException("Aucun circuit de revue des risques n'est configuré : voyez avec l'administrateur.",
+                        HttpStatus.CONFLICT);
+            }
+            circuit.ouvrir(risque.getId(), FAMILLE, aOuvrir.getId(), risque.getReference(),
+                    risque.getProcessusId().toString(), risque.getResponsableId());
+        } catch (FeignException.Conflict e) {
+            throw new BusinessException("Un circuit est déjà en cours sur le risque " + risque.getReference()
+                    + " : il ne peut pas être rouvert.", HttpStatus.CONFLICT);
+        } catch (FeignException e) {
+            log.error("Revue du risque {} non ouverte : {}.", risque.getReference(), e.getMessage());
+            throw new BusinessException("Le moteur de circuits ne répond pas : le risque n'a pas été rouvert, réessayez.",
                     HttpStatus.SERVICE_UNAVAILABLE);
         }
     }

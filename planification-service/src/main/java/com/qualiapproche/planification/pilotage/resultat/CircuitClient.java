@@ -23,6 +23,13 @@ public interface CircuitClient {
     WorkflowSummaryDto circuitAOuvrir(@RequestParam("famille") String famille);
 
     /**
+     * Le circuit réservé à une cible de la famille ; à défaut, le moteur rend le circuit par défaut
+     * de la famille — à l'appelant de vérifier la cible rendue.
+     */
+    @GetMapping("/api/v1/workflows/actif")
+    WorkflowSummaryDto circuitReserve(@RequestParam("famille") String famille, @RequestParam("cible") String cible);
+
+    /**
      * Ouvre le circuit dans la structure du processus, avec pour titulaire le pilote nommé : une étape
      * réservée au titulaire ({@code @TITULAIRE}) n'admet que lui. Sans titulaire (transition), le
      * circuit s'en tient à l'habilitation par rôle de l'étape.

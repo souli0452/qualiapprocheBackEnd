@@ -210,10 +210,16 @@ public class WorkflowDataInitializer implements CommandLineRunner {
             log.info("Default DOCUMENT workflow already exists.");
         }
 
-        if (workflowRepository.findByResourceType("RISQUE").isEmpty()) {
+        List<Workflow> circuitsDesRisques = workflowRepository.findByResourceType("RISQUE");
+        if (circuitsDesRisques.stream().noneMatch(Workflow::estLeCircuitParDefaut)) {
             log.info("No default RISQUE workflow found. Creating one...");
             workflowRepository.save(circuitRisqueParDefaut());
             log.info("Default RISQUE workflow created successfully.");
+        }
+        if (circuitsDesRisques.stream().noneMatch(w -> CIBLE_REVUE_RISQUE.equals(w.getCibleId()))) {
+            log.info("No RISQUE review workflow found. Creating one...");
+            workflowRepository.save(circuitRevueRisque());
+            log.info("RISQUE review workflow created successfully.");
         }
 
         if (workflowRepository.findByResourceType("RESULTAT_MESURE").isEmpty()) {
@@ -1048,6 +1054,15 @@ public class WorkflowDataInitializer implements CommandLineRunner {
     static final String FAIT_RISQUE_CIBLE_NON_ATTEINTE = "RISQUE_CIBLE_NON_ATTEINTE";
     static final String FAIT_RISQUE_CLOTURABLE = "RISQUE_CLOTURABLE";
     static final String FAIT_RISQUE_PLANS_SOLDES = "RISQUE_PLANS_SOLDES";
+    static final String FAIT_RISQUE_REVUE_MAITRISE = "RISQUE_REVUE_MAITRISE";
+    static final String FAIT_RISQUE_REVUE_A_TRAITER = "RISQUE_REVUE_A_TRAITER";
+
+    /**
+     * Cible du circuit de revue d'un risque, dans la famille RISQUE : planification-service la
+     * demande à la réouverture ({@code CircuitDesRisques.CIBLE_REVUE}). Le circuit par défaut,
+     * sans cible, reste celui de la déclaration.
+     */
+    static final String CIBLE_REVUE_RISQUE = "REVUE";
 
     /**
      * Circuit par défaut d'un risque (module Risques et opportunités, planification-service).
@@ -1159,6 +1174,102 @@ public class WorkflowDataInitializer implements CommandLineRunner {
 
         for (WorkflowStep etape : List.of(identification, analyse, validation, arbitrage, traitement, suivi,
                 reevaluation, cloture)) {
+            workflow.addStep(etape);
+        }
+        return workflow;
+    }
+
+    /**
+     * Circuit de revue d'un risque déjà validé, ouvert à chaque réouverture (réponse C10).
+     *
+     * <p>Un risque sous surveillance ou clos a terminé son circuit, et une instance terminée ne se
+     * rouvre pas : chaque revue — date échue, événement, décision du gestionnaire — ouvre une
+     * instance de ce circuit. Il commence à la réévaluation ; si la criticité actuelle n'est plus
+     * maîtrisée, il repasse par la validation (et l'arbitrage hors appétence) avant un nouveau
+     * traitement, puis le suivi ; il finit à la clôture, comme le circuit par défaut. Pas
+     * d'identification ni de rejet : le risque a déjà été reconnu.</p>
+     *
+     * <p>Mêmes états et mêmes codes d'issue que le circuit par défaut : le registre lit les deux
+     * de la même façon. La réévaluation exige une criticité actuelle cotée depuis l'ouverture de
+     * l'étape (faits {@code RISQUE_REVUE_*}) : on ne remet pas un risque sous surveillance sur la
+     * foi de la cotation précédente.</p>
+     */
+    static Workflow circuitRevueRisque() {
+        Workflow workflow = Workflow.builder()
+                .nom("Workflow Revue Risque")
+                .description("Réévaluation d'un risque sous surveillance ou clos, et nouveau traitement s'il le faut")
+                .resourceType("RISQUE")
+                .cibleId(CIBLE_REVUE_RISQUE)
+                .build();
+
+        WorkflowStep reevaluation = etapeRisque("RISQUE_REEVALUATION", "Réévaluation", 1, "A_REEVALUER",
+                HABILITATION_TITULAIRE, "risqueAReevaluer",
+                "Le responsable cote la criticité actuelle et dit si le risque reste maîtrisé");
+        WorkflowStep validation = etapeRisque("RISQUE_VALIDATION", "Validation", 2, "A_VALIDER",
+                "RESPONSABLE_QUALITE", "risqueAValider", "Le responsable qualité valide le nouveau traitement proposé");
+        WorkflowStep arbitrage = etapeRisque("RISQUE_ARBITRAGE", "Arbitrage direction", 3, "A_VALIDER",
+                "DIRECTION", "risqueAArbitrer", "La direction arbitre un risque hors appétence");
+        WorkflowStep traitement = etapeRisque("RISQUE_TRAITEMENT", "Traitement", 4, "EN_TRAITEMENT",
+                HABILITATION_TITULAIRE, "risqueATraiter", "Le responsable met en œuvre le traitement validé");
+        WorkflowStep suivi = etapeRisque("RISQUE_SUIVI", "Suivi", 5, "EN_SUIVI",
+                HABILITATION_TITULAIRE, "risqueASuivre", "Le pilote du processus observe le risque traité");
+        WorkflowStep cloture = etapeRisque("RISQUE_CLOTURE", "Clôture", 6, "A_CLOTURER",
+                "RISK_MANAGER", "risqueACloturer", "Le gestionnaire des risques remet le risque sous surveillance ou le clôt");
+
+        reevaluation.getTransitions().add(transitionRisque(reevaluation, "PROPOSER_LA_CLOTURE", StepDecision.APPROUVE,
+                "Le risque reste maîtrisé", cloture, HABILITATION_TITULAIRE, FAIT_RISQUE_REVUE_MAITRISE,
+                "la criticité actuelle, cotée pendant cette revue, atteint la cible (ou, sans cible, reste dans "
+                        + "l'appétence)", "pi pi-send", SeveriteAction.PRIMARY));
+        reevaluation.getTransitions().add(transitionRisque(reevaluation, "PROPOSER_UN_TRAITEMENT", StepDecision.APPROUVE,
+                "Proposer un nouveau traitement", validation, HABILITATION_TITULAIRE, FAIT_RISQUE_REVUE_A_TRAITER,
+                "la criticité actuelle, cotée pendant cette revue, n'est plus maîtrisée", "pi pi-replay",
+                SeveriteAction.WARN));
+
+        validation.getTransitions().add(transitionRisque(validation, "VALIDER_LE_TRAITEMENT", StepDecision.APPROUVE,
+                "Valider le traitement", traitement, "RESPONSABLE_QUALITE", FAIT_RISQUE_VERS_TRAITEMENT,
+                "le traitement est proposé et le risque reste dans l'appétence (sinon : transmettre à la direction)",
+                "pi pi-check", SeveriteAction.SUCCESS));
+        validation.getTransitions().add(transitionRisque(validation, "ACCEPTER_LE_RISQUE", StepDecision.APPROUVE,
+                "Accepter le risque", null, "RESPONSABLE_QUALITE", FAIT_RISQUE_VERS_ACCEPTATION,
+                "l'acceptation est proposée et le risque reste dans l'appétence (sinon : transmettre à la direction)",
+                "pi pi-check-circle", SeveriteAction.SUCCESS));
+        validation.getTransitions().add(transitionRisque(validation, "TRANSMETTRE_A_LA_DIRECTION", StepDecision.APPROUVE,
+                "Transmettre à la direction", arbitrage, "RESPONSABLE_QUALITE", FAIT_RISQUE_VERS_ARBITRAGE,
+                "la criticité dépasse l'appétence et l'arbitrage de la direction est requis",
+                "pi pi-arrow-up", SeveriteAction.WARN));
+        validation.getTransitions().add(transitionRisque(validation, "RENVOYER_A_LA_REEVALUATION", StepDecision.REJETE,
+                "Renvoyer à la réévaluation", reevaluation, "RESPONSABLE_QUALITE", null, null, "pi pi-undo",
+                SeveriteAction.WARN));
+
+        arbitrage.getTransitions().add(transitionRisque(arbitrage, "ENGAGER_LE_TRAITEMENT", StepDecision.APPROUVE,
+                "Engager le traitement", traitement, "DIRECTION", FAIT_RISQUE_OPTION_TRAITER,
+                "l'option proposée est de traiter le risque", "pi pi-check", SeveriteAction.SUCCESS));
+        arbitrage.getTransitions().add(transitionRisque(arbitrage, "ACCEPTER_LE_RISQUE", StepDecision.APPROUVE,
+                "Accepter le risque", null, "DIRECTION", FAIT_RISQUE_OPTION_ACCEPTER,
+                "l'option proposée est d'accepter le risque", "pi pi-check-circle", SeveriteAction.SUCCESS));
+        arbitrage.getTransitions().add(transitionRisque(arbitrage, "RENVOYER_A_LA_REEVALUATION", StepDecision.REJETE,
+                "Renvoyer à la réévaluation", reevaluation, "DIRECTION", null, null, "pi pi-undo", SeveriteAction.WARN));
+
+        traitement.getTransitions().add(transitionRisque(traitement, "TRAITEMENT_REALISE", StepDecision.APPROUVE,
+                "Traitement réalisé", suivi, HABILITATION_TITULAIRE, FAIT_RISQUE_PLANS_SOLDES,
+                "toutes les actions du risque sont soldées", "pi pi-check", SeveriteAction.SUCCESS));
+
+        suivi.getTransitions().add(transitionRisque(suivi, "DEMANDER_LA_REEVALUATION", StepDecision.APPROUVE,
+                "Demander la réévaluation", reevaluation, HABILITATION_TITULAIRE, null, null,
+                "pi pi-refresh", SeveriteAction.PRIMARY));
+        suivi.getTransitions().add(transitionRisque(suivi, "RISQUE_SURVENU", StepDecision.REJETE,
+                "Le risque s'est produit", reevaluation, HABILITATION_TITULAIRE, null, null,
+                "pi pi-exclamation-triangle", SeveriteAction.DANGER));
+
+        cloture.getTransitions().add(transitionRisque(cloture, "METTRE_SOUS_SURVEILLANCE", StepDecision.APPROUVE,
+                "Remettre sous surveillance", null, "RISK_MANAGER", null, null, "pi pi-eye", SeveriteAction.SUCCESS));
+        cloture.getTransitions().add(transitionRisque(cloture, "CLORE_LE_RISQUE", StepDecision.CLOTURE,
+                "Clore le risque", null, "RISK_MANAGER", FAIT_RISQUE_CLOTURABLE,
+                "la criticité actuelle est revenue dans l'appétence", "pi pi-lock", SeveriteAction.WARN));
+        cloture.getTransitions().add(transitionRisque(cloture, "REFUSER_LA_CLOTURE", StepDecision.REJETE,
+                "Refuser la clôture", reevaluation, "RISK_MANAGER", null, null, "pi pi-undo", SeveriteAction.DANGER));
+
+        for (WorkflowStep etape : List.of(reevaluation, validation, arbitrage, traitement, suivi, cloture)) {
             workflow.addStep(etape);
         }
         return workflow;

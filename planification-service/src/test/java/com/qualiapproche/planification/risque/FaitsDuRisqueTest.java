@@ -85,4 +85,45 @@ class FaitsDuRisqueTest {
         r.setPlansSoldes(3);
         assertThat(FaitsDuRisque.etablir(r, reglages).get(FaitsDuRisque.RISQUE_PLANS_SOLDES)).isTrue();
     }
+
+    @Test
+    @DisplayName("Revue : rien ne se conclut tant que la criticité actuelle n'a pas été recotée pendant la revue")
+    void revue_sans_nouvelle_cotation() {
+        Risque r = analyse(OptionTraitement.REDUIRE, 4, 6, null);
+        java.time.Instant ouverture = java.time.Instant.now();
+        r.setActuelleCoteeLe(ouverture.minusSeconds(3600));
+        r.setReevaluationOuverteLe(ouverture);
+
+        Map<FaitsDuRisque, Boolean> faits = FaitsDuRisque.etablir(r, reglages);
+        assertThat(faits.get(FaitsDuRisque.RISQUE_REVUE_MAITRISE)).isFalse();
+        assertThat(faits.get(FaitsDuRisque.RISQUE_REVUE_A_TRAITER)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Revue : cible atteinte, ou sans cible dans l'appétence, le risque reste maîtrisé ; sinon à traiter")
+    void revue_apres_nouvelle_cotation() {
+        java.time.Instant ouverture = java.time.Instant.now();
+
+        Risque atteinte = analyse(OptionTraitement.REDUIRE, 4, 6, null);
+        atteinte.setReevaluationOuverteLe(ouverture);
+        atteinte.setActuelleCoteeLe(ouverture.plusSeconds(60));
+        assertThat(FaitsDuRisque.etablir(atteinte, reglages).get(FaitsDuRisque.RISQUE_REVUE_MAITRISE)).isTrue();
+
+        Risque manquee = analyse(OptionTraitement.REDUIRE, 12, 6, null);
+        manquee.setReevaluationOuverteLe(ouverture);
+        manquee.setActuelleCoteeLe(ouverture.plusSeconds(60));
+        Map<FaitsDuRisque, Boolean> faits = FaitsDuRisque.etablir(manquee, reglages);
+        assertThat(faits.get(FaitsDuRisque.RISQUE_REVUE_MAITRISE)).isFalse();
+        assertThat(faits.get(FaitsDuRisque.RISQUE_REVUE_A_TRAITER)).isTrue();
+
+        Risque accepteDansLAppetence = analyse(OptionTraitement.ACCEPTER, 6, null, "Coût disproportionné");
+        accepteDansLAppetence.setReevaluationOuverteLe(ouverture);
+        accepteDansLAppetence.setActuelleCoteeLe(ouverture.plusSeconds(60));
+        assertThat(FaitsDuRisque.etablir(accepteDansLAppetence, reglages).get(FaitsDuRisque.RISQUE_REVUE_MAITRISE)).isTrue();
+
+        Risque accepteHorsAppetence = analyse(OptionTraitement.ACCEPTER, 16, null, "Coût disproportionné");
+        accepteHorsAppetence.setReevaluationOuverteLe(ouverture);
+        accepteHorsAppetence.setActuelleCoteeLe(ouverture.plusSeconds(60));
+        assertThat(FaitsDuRisque.etablir(accepteHorsAppetence, reglages).get(FaitsDuRisque.RISQUE_REVUE_A_TRAITER)).isTrue();
+    }
 }
