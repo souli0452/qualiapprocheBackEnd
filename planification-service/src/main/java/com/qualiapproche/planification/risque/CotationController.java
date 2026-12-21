@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/** Les cotations d'un risque : se lisent avec le registre, se saisissent avec {@code risque-assess}. */
+/** Les cotations d'un risque : se lisent avec le registre, se saisissent avec {@code RSK_ASSESS}. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping(UrlsRisques.RISQUES + "/{id}/cotations")

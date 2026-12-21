@@ -222,6 +222,13 @@ public class WorkflowDataInitializer implements CommandLineRunner {
             log.info("RISQUE review workflow created successfully.");
         }
 
+        if (workflowRepository.findByResourceType("OPPORTUNITE").stream()
+                .noneMatch(Workflow::estLeCircuitParDefaut)) {
+            log.info("No default OPPORTUNITE workflow found. Creating one...");
+            workflowRepository.save(circuitOpportuniteParDefaut());
+            log.info("Default OPPORTUNITE workflow created successfully.");
+        }
+
         if (workflowRepository.findByResourceType("RESULTAT_MESURE").isEmpty()) {
             log.info("No default RESULTAT_MESURE workflow found. Creating one...");
             workflowRepository.save(circuitResultatMesureParDefaut());
@@ -1168,7 +1175,7 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 "Mettre sous surveillance", null, "RISK_MANAGER", null, null, "pi pi-eye", SeveriteAction.SUCCESS));
         cloture.getTransitions().add(transitionRisque(cloture, "CLORE_LE_RISQUE", StepDecision.CLOTURE,
                 "Clore le risque", null, "RISK_MANAGER", FAIT_RISQUE_CLOTURABLE,
-                "la criticité actuelle est revenue dans l'appétence", "pi pi-lock", SeveriteAction.WARN));
+                "la criticité actuelle est revenue dans l'appétence et aucune action du risque n'est en cours", "pi pi-lock", SeveriteAction.WARN));
         cloture.getTransitions().add(transitionRisque(cloture, "REFUSER_LA_CLOTURE", StepDecision.REJETE,
                 "Refuser la clôture", reevaluation, "RISK_MANAGER", null, null, "pi pi-undo", SeveriteAction.DANGER));
 
@@ -1265,7 +1272,7 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 "Remettre sous surveillance", null, "RISK_MANAGER", null, null, "pi pi-eye", SeveriteAction.SUCCESS));
         cloture.getTransitions().add(transitionRisque(cloture, "CLORE_LE_RISQUE", StepDecision.CLOTURE,
                 "Clore le risque", null, "RISK_MANAGER", FAIT_RISQUE_CLOTURABLE,
-                "la criticité actuelle est revenue dans l'appétence", "pi pi-lock", SeveriteAction.WARN));
+                "la criticité actuelle est revenue dans l'appétence et aucune action du risque n'est en cours", "pi pi-lock", SeveriteAction.WARN));
         cloture.getTransitions().add(transitionRisque(cloture, "REFUSER_LA_CLOTURE", StepDecision.REJETE,
                 "Refuser la clôture", reevaluation, "RISK_MANAGER", null, null, "pi pi-undo", SeveriteAction.DANGER));
 
@@ -1273,6 +1280,128 @@ public class WorkflowDataInitializer implements CommandLineRunner {
             workflow.addStep(etape);
         }
         return workflow;
+    }
+
+    static final String FAIT_OPPORTUNITE_FICHE_COMPLETE = "OPPORTUNITE_FICHE_COMPLETE";
+    static final String FAIT_OPPORTUNITE_COTATION_COMPLETE = "OPPORTUNITE_COTATION_COMPLETE";
+    static final String FAIT_OPPORTUNITE_PLANS_ACTION_SOLDES = "OPPORTUNITE_PLANS_ACTION_SOLDES";
+    static final String FAIT_OPPORTUNITE_BENEFICES_MESURES = "OPPORTUNITE_BENEFICES_MESURES";
+
+    static final String CHAMP_OPPORTUNITE_STRATEGIE = "strategie";
+    static final String CHAMP_OPPORTUNITE_DATE_REEXAMEN = "dateReexamen";
+    static final String CHAMP_OPPORTUNITE_MOTIF_ABANDON = "motifAbandon";
+
+    /** Circuit léger d'une opportunité, distinct du circuit de risque (annexe A3). */
+    static Workflow circuitOpportuniteParDefaut() {
+        Workflow workflow = Workflow.builder()
+                .nom("Workflow Défaut Opportunité")
+                .description("Identification, évaluation, décision, concrétisation et bilan d'une opportunité")
+                .resourceType("OPPORTUNITE")
+                .build();
+
+        WorkflowStep identification = etapeOpportunite("OPPORTUNITE_IDENTIFICATION", "Identification", 1,
+                "BROUILLON", HABILITATION_CREATEUR, "opportuniteAIdentifier",
+                "Le déclarant complète l'opportunité et la soumet à son porteur");
+        WorkflowStep evaluation = etapeOpportunite("OPPORTUNITE_EVALUATION", "Évaluation", 2,
+                "IDENTIFIEE", HABILITATION_TITULAIRE, "opportuniteAEvaluer",
+                "Le porteur cote l'attractivité et la faisabilité, puis décrit le bénéfice attendu");
+        WorkflowStep decision = etapeOpportunite("OPPORTUNITE_DECISION", "Décision", 3,
+                "EVALUEE", "DIRECTION", "opportuniteADecider",
+                "La direction retient, reporte, abandonne ou renvoie l'opportunité à compléter");
+        WorkflowStep concretisation = etapeOpportunite("OPPORTUNITE_CONCRETISATION", "Concrétisation", 4,
+                "EN_CONCRETISATION", HABILITATION_TITULAIRE, "opportuniteAConcretiser",
+                "Le porteur mène les actions et fait mesurer les bénéfices");
+        WorkflowStep bilan = etapeOpportunite("OPPORTUNITE_BILAN", "Bilan et clôture", 5,
+                "EN_CONCRETISATION", "RISK_MANAGER", "opportuniteABilan",
+                "Le gestionnaire des risques déclare l'opportunité réalisée ou abandonnée");
+
+        identification.getTransitions().add(transitionOpportunite(identification, "SOUMETTRE",
+                StepDecision.APPROUVE, "Soumettre", evaluation, FAIT_OPPORTUNITE_FICHE_COMPLETE,
+                "la fiche et son porteur sont renseignés", null, "pi pi-send", SeveriteAction.PRIMARY));
+        evaluation.getTransitions().add(transitionOpportunite(evaluation, "EVALUER",
+                StepDecision.APPROUVE, "Soumettre à la décision", decision, FAIT_OPPORTUNITE_COTATION_COMPLETE,
+                "l'attractivité et la faisabilité sont cotées et le bénéfice attendu est renseigné",
+                null, "pi pi-send", SeveriteAction.PRIMARY));
+
+        decision.getTransitions().add(transitionOpportunite(decision, "RETENIR",
+                StepDecision.APPROUVE, "Retenir et concrétiser", concretisation, null, null,
+                "opportuniteRetenue", "pi pi-check", SeveriteAction.SUCCESS));
+        decision.getTransitions().add(transitionOpportunite(decision, "REPORTER",
+                StepDecision.REJETE, "Reporter", null, null, null,
+                "opportuniteReportee", "pi pi-calendar", SeveriteAction.WARN));
+        decision.getTransitions().add(transitionOpportunite(decision, "ABANDONNER",
+                StepDecision.REJETE, "Abandonner", null, null, null,
+                "opportuniteAbandonnee", "pi pi-times-circle", SeveriteAction.DANGER));
+        decision.getTransitions().add(transitionOpportunite(decision, "DEMANDER_COMPLEMENT",
+                StepDecision.REJETE, "Renvoyer à compléter", evaluation, null, null,
+                "opportuniteACompleter", "pi pi-undo", SeveriteAction.WARN));
+
+        concretisation.getTransitions().add(transitionOpportunite(concretisation, "CONCRETISATION_TERMINEE",
+                StepDecision.APPROUVE, "Présenter le bilan", bilan, FAIT_OPPORTUNITE_PLANS_ACTION_SOLDES,
+                "toutes les actions de concrétisation sont soldées", "opportunitePretePourBilan",
+                "pi pi-flag", SeveriteAction.SUCCESS));
+        bilan.getTransitions().add(transitionOpportunite(bilan, "DECLARER_REALISEE",
+                StepDecision.CLOTURE, "Déclarer exploitée", null, FAIT_OPPORTUNITE_BENEFICES_MESURES,
+                "les bénéfices obtenus ont été mesurés et comparés à la cible", "opportuniteRealisee",
+                "pi pi-check-circle", SeveriteAction.SUCCESS));
+        bilan.getTransitions().add(transitionOpportunite(bilan, "ABANDONNER",
+                StepDecision.REJETE, "Abandonner", null, null, null,
+                "opportuniteAbandonnee", "pi pi-times-circle", SeveriteAction.DANGER));
+
+        decision.getFields().add(champOpportunite(decision, CHAMP_OPPORTUNITE_STRATEGIE,
+                "Stratégie de concrétisation", FieldType.SELECT, "RETENIR",
+                "[\"EXPLOITER\",\"PARTAGER\",\"AMELIORER\"]"));
+        decision.getFields().add(champOpportunite(decision, CHAMP_OPPORTUNITE_DATE_REEXAMEN,
+                "Date de réexamen", FieldType.DATE, "REPORTER", null));
+        decision.getFields().add(champOpportunite(decision, CHAMP_OPPORTUNITE_MOTIF_ABANDON,
+                "Motif de l'abandon", FieldType.TEXT, "ABANDONNER", null));
+        bilan.getFields().add(champOpportunite(bilan, CHAMP_OPPORTUNITE_MOTIF_ABANDON,
+                "Motif de l'abandon", FieldType.TEXT, "ABANDONNER", null));
+
+        for (WorkflowStep etape : List.of(identification, evaluation, decision, concretisation, bilan)) {
+            workflow.addStep(etape);
+        }
+        return workflow;
+    }
+
+    private static WorkflowStep etapeOpportunite(String code, String nom, int ordre, String etat,
+                                                 String responsable, String gabarit, String description) {
+        return WorkflowStep.builder()
+                .code(code).nomEtape(nom).stepOrder(ordre).etatTraitement(etat)
+                .responsableRole(responsable).emailTemplateCode(gabarit).description(description)
+                .build();
+    }
+
+    private static WorkflowTransition transitionOpportunite(
+            WorkflowStep depuis, String code, StepDecision decision, String libelle, WorkflowStep vers,
+            String fait, String sensDuFait, String gabarit, String icone, SeveriteAction couleur) {
+        return WorkflowTransition.builder()
+                .fromStep(depuis).code(code).decision(decision).label(libelle).toStep(vers)
+                .terminal(vers == null).requiredRole(depuis.getResponsableRole())
+                .requiredPermission(permissionOpportunite(depuis, code))
+                .conditionRequise(fait).conditionLibelle(sensDuFait).emailTemplateCode(gabarit)
+                .icon(icone).severity(couleur).build();
+    }
+
+    private static String permissionOpportunite(WorkflowStep etape, String action) {
+        if ("ABANDONNER".equals(action)) {
+            return "OPPORTUNITE_BILAN".equals(etape.getCode()) ? "RSK_MANAGE" : "RSK_ACCEPT_HIGH";
+        }
+        return switch (action) {
+            case "SOUMETTRE" -> "RSK_SUBMIT";
+            case "EVALUER" -> "RSK_ASSESS";
+            case "RETENIR", "REPORTER", "DEMANDER_COMPLEMENT" -> "RSK_ACCEPT_HIGH";
+            case "CONCRETISATION_TERMINEE" -> "RSK_TREAT";
+            case "DECLARER_REALISEE" -> "RSK_MANAGE";
+            default -> null;
+        };
+    }
+
+    private static WorkflowStepField champOpportunite(
+            WorkflowStep etape, String nom, String libelle, FieldType type, String action, String options) {
+        return WorkflowStepField.builder()
+                .step(etape).fieldName(nom).fieldLabel(libelle).type(type)
+                .isRequired(true).actionCode(action).options(options).build();
     }
 
     private static WorkflowStep etapeRisque(String code, String nom, int ordre, String etat, String responsable,
@@ -1285,7 +1414,20 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .description(description)
                 .responsableRole(responsable)
                 .emailTemplateCode(gabarit)
+                .delaiJours(delaiRisque(code))
+                .roleEscalade("RISQUE_REEVALUATION".equals(code) || "RISQUE_SUIVI".equals(code)
+                        ? "RISK_MANAGER" : null)
                 .build();
+    }
+
+    private static Integer delaiRisque(String code) {
+        if ("RISQUE_REEVALUATION".equals(code)) {
+            return 10;
+        }
+        if ("RISQUE_SUIVI".equals(code)) {
+            return 30;
+        }
+        return null;
     }
 
     /** Une transition du circuit d'un risque ; sans destination, elle termine le circuit. */
@@ -1301,10 +1443,44 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .toStep(vers)
                 .terminal(vers == null)
                 .requiredRole(habilitation)
+                .requiredPermission(permissionRisque(depuis, code))
+                .emailTemplateCode(gabaritDecisionRisque(code))
                 .conditionRequise(fait)
                 .conditionLibelle(sensDuFait)
                 .icon(icone)
                 .severity(couleur)
                 .build();
+    }
+
+    private static String gabaritDecisionRisque(String action) {
+        return switch (action) {
+            case "REJETER_LE_RISQUE" -> "risqueRejete";
+            case "ACCEPTER_LE_RISQUE" -> "risqueAccepte";
+            case "METTRE_SOUS_SURVEILLANCE" -> "risqueSousSurveillance";
+            case "CLORE_LE_RISQUE" -> "risqueClos";
+            default -> null;
+        };
+    }
+
+    private static String permissionRisque(WorkflowStep etape, String action) {
+        if ("SOUMETTRE".equals(action)) {
+            return "RSK_SUBMIT";
+        }
+        if ("ACCEPTER_LE_RISQUE".equals(action)) {
+            return "RISQUE_ARBITRAGE".equals(etape.getCode()) ? "RSK_ACCEPT_HIGH" : "RSK_ACCEPT";
+        }
+        if ("ENGAGER_LE_TRAITEMENT".equals(action)
+                || ("RENVOYER_A_L_ANALYSE".equals(action) && "RISQUE_ARBITRAGE".equals(etape.getCode()))) {
+            return "RSK_ACCEPT";
+        }
+        return switch (action) {
+            case "PROPOSER_A_LA_VALIDATION", "PROPOSER_LA_CLOTURE", "RELANCER_LE_TRAITEMENT",
+                    "REANALYSER", "PROPOSER_UN_TRAITEMENT" -> "RSK_ASSESS";
+            case "VALIDER_LE_TRAITEMENT", "TRANSMETTRE_A_LA_DIRECTION", "RENVOYER_A_L_ANALYSE",
+                    "REJETER_LE_RISQUE", "RENVOYER_A_LA_REEVALUATION" -> "RSK_VALIDATE";
+            case "TRAITEMENT_REALISE", "DEMANDER_LA_REEVALUATION", "RISQUE_SURVENU" -> "RSK_TREAT";
+            case "METTRE_SOUS_SURVEILLANCE", "CLORE_LE_RISQUE", "REFUSER_LA_CLOTURE" -> "RSK_MANAGE";
+            default -> null;
+        };
     }
 }

@@ -86,6 +86,14 @@ spring:
           writetimeout: ${MAIL_TIMEOUT_MS:10000}
 
 workflow:
+  relances:
+    actif: ${WORKFLOW_RELANCES_ACTIF:true}
+    cron: ${WORKFLOW_RELANCES_CRON:0 15 6 * * *}
+    fuseau: ${WORKFLOW_RELANCES_FUSEAU:Africa/Ouagadougou}
+    # Jours calendaires après l'échéance de l'étape. V1 : pas de calendrier de jours fériés.
+    r1-decalage-jours: ${WORKFLOW_RELANCE_R1_JOURS:0}
+    r2-decalage-jours: ${WORKFLOW_RELANCE_R2_JOURS:1}
+    escalade-decalage-jours: ${WORKFLOW_ESCALADE_JOURS:2}
   gabarits-courriel:
     # Rétablit au démarrage les gabarits de courriel livrés avec la version, par-dessus ceux de la
     # base. Sans cela, une refonte des gabarits n'atteint jamais une installation déjà démarrée :
@@ -120,6 +128,8 @@ workflow:
       DEMANDE_DOCUMENT: /gestion-documentaire/demandes?demandeId={resourceId}
       NON_CONFORMITE: /non-conformite/suivi?ncId={resourceId}
       PLAN_ACTION: /non-conformite/actions?planId={resourceId}
+      RISQUE: /risques?risqueId={resourceId}
+      OPPORTUNITE: /opportunites?opportuniteId={resourceId}
     # Ancien motif unique, conservé en repli pour un type absent de la table.
     motif-lien: ${WORKFLOW_LIEN_MOTIF:}
 

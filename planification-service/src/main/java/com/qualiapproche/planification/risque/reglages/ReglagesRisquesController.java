@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Les réglages du module Risques : se lisent avec le registre, se modifient avec {@code risque-config}. */
+/** Les réglages du module Risques : se lisent avec le registre, se modifient avec {@code RSK_CONFIG}. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping(UrlsRisques.REGLAGES)

@@ -41,6 +41,9 @@ import org.springframework.data.domain.Pageable;
 import org.springdoc.core.annotations.ParameterObject;
 
 import com.qualiapproche.amelioration.service.NonConformiteService;
+import com.qualiapproche.amelioration.service.DeclarationRemonteeService;
+import com.qualiapproche.amelioration.service.impl.AccesAuxDossiers;
+import com.qualiapproche.common.dto.RemonteesDeClotureDto;
 import com.qualiapproche.common.service.GenericService;
 import com.qualiapproche.common.web.AbstractController;
 
@@ -71,6 +74,8 @@ public class NonConformiteController extends AbstractController<NonConformiteDto
     private final WorkflowClient workflowClient;
     private final FicheClotureNonConformiteService ficheClotureService;
     private final NotificationsDeLUtilisateurService notificationsService;
+    private final DeclarationRemonteeService declarationRemonteeService;
+    private final AccesAuxDossiers accesAuxDossiers;
 
     /**
      * La recherche est héritée : {@code POST /search} vient de {@link AbstractController},
@@ -317,9 +322,29 @@ public class NonConformiteController extends AbstractController<NonConformiteDto
     @GetMapping(GET_NON_CONFORMITE_BY_ID)
     public ResponseEntity<NonConformiteDto> getNonConformiteById(@PathVariable UUID id) {
         NonConformiteDto nonConformite = nonConformiteService.getNonConformiteById(id);
+        nonConformite.setRemontees(declarationRemonteeService.lire(id));
         nonConformite.setWorkflowState(etatWorkflow(id));
         joindreLEtatDesPlans(nonConformite);
         return new ResponseEntity<>(nonConformite, HttpStatus.OK);
+    }
+
+    @Operation(summary = "Lire les risques et opportunités déclarés à la clôture")
+    @PreAuthorize("@perm.canRead(this)")
+    @GetMapping("/{id}/remontees")
+    public ResponseEntity<RemonteesDeClotureDto> lireLesRemontees(@PathVariable UUID id) {
+        accesAuxDossiers.exigerLaNonConformite(id);
+        return ResponseEntity.ok(declarationRemonteeService.lire(id));
+    }
+
+    @Operation(summary = "Enregistrer les risques et opportunités avant la clôture",
+            description = "Enregistre le brouillon sans le publier. Le retour du circuit publie les déclarations "
+                    + "quand la clôture est franchie, après validation de la réponse obligatoire.")
+    @PreAuthorize("@perm.canUpdate(this)")
+    @PutMapping("/{id}/remontees")
+    public ResponseEntity<RemonteesDeClotureDto> enregistrerLesRemontees(
+            @PathVariable UUID id, @RequestBody RemonteesDeClotureDto saisie) {
+        accesAuxDossiers.exigerLaNonConformite(id);
+        return ResponseEntity.ok(declarationRemonteeService.enregistrer(id, saisie));
     }
 
     /**

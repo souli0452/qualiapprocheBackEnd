@@ -1,19 +1,28 @@
 package com.qualiapproche.planification.risque;
 
+import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
+import com.qualiapproche.planification.pilotage.processus.ProcessusService;
 import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.common.dto.DestinataireDto;
 import com.qualiapproche.common.dto.StructureDto;
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.common.utils.SecurityUtils;
-import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
 import com.qualiapproche.planification.pilotage.journal.ActionJournal;
 import com.qualiapproche.planification.pilotage.journal.Journal;
-import com.qualiapproche.planification.pilotage.processus.ProcessusService;
+import com.qualiapproche.planification.pilotage.journal.JournalPilotageRepository;
+import com.qualiapproche.planification.pilotage.journal.JournalDto;
+import com.qualiapproche.planification.risque.categorie.CategorieService;
+import com.qualiapproche.planification.risque.reglages.Evaluation;
+import com.qualiapproche.planification.risque.reglages.ParametrageParDefaut;
 import com.qualiapproche.planification.risque.reglages.ReglagesRisques;
+import com.qualiapproche.planification.risque.reglages.ReglagesRisquesModifies;
 import com.qualiapproche.planification.risque.reglages.ReglagesRisquesService;
+import com.qualiapproche.planification.risque.reglages.RegleCalcul;
+import com.qualiapproche.planification.surveillance.TypeElementRO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,9 +45,9 @@ import java.util.UUID;
  * chaque modification, les faits de la fiche sont déclarés au moteur : ce sont eux qui ouvrent
  * les actions du circuit (soumettre, proposer à la validation, traiter, accepter…).</p>
  *
- * <p>Le registre se lit dans toute la direction avec {@code risque-read}. La fiche se modifie par
+ * <p>Le registre se lit dans toute la direction avec {@code RSK_READ}. La fiche se modifie par
  * son responsable, par son déclarant tant qu'elle est au brouillon, et par le gestionnaire des
- * risques ({@code risque-manage}) ; plus du tout une fois close ou rejetée.</p>
+ * risques ({@code RSK_MANAGE}) ; plus du tout une fois close, rejetée ou archivée.</p>
  */
 @Slf4j
 @Service
@@ -50,7 +59,6 @@ public class RisqueService {
     static final String EN_COURS = "EN_COURS";
     private static final int INTITULE_MIN = 5;
     private static final int TEXTE_COURT_MAX = 255;
-    private static final int CATEGORIE_MAX = 100;
     private static final int ELEMENT_MAX = 500;
     static final String MOTIF_REVUE_ECHUE = "Revue périodique échue";
 
@@ -61,22 +69,36 @@ public class RisqueService {
     private final Habilitations habilitations;
     private final NumerotationDesRisques numerotation;
     private final Journal journal;
+    private final JournalPilotageRepository historique;
     private final PermissionChecker perm;
     private final CircuitDesRisques circuit;
+    private final MoyenMaitriseRepository moyens;
+    private final CategorieService categories;
 
     /** Le registre de la direction, d'un processus et d'un statut si on les précise ; les archivés sur demande. */
     @Transactional(readOnly = true)
     public List<RisqueResumeDto> registre(UUID processusId, StatutRisque statut, boolean archives) {
+        return registre(FiltreRisques.duProcessus(processusId, statut, archives));
+    }
+
+    /** Le registre filtré : par processus, statut, catégorie, niveau, case de la matrice ou appétence. */
+    @Transactional(readOnly = true)
+    public List<RisqueResumeDto> registre(FiltreRisques filtre) {
+        ReglagesRisques seuils = reglages.deLaDirection(DirectionCourante.exiger());
+        return selection(filtre).stream().map(r -> resume(r, seuils)).toList();
+    }
+
+    /** Les fiches de la direction de l'appelant que ces filtres retiennent, de la plus récente à la plus ancienne. */
+    @Transactional(readOnly = true)
+    public List<Risque> selection(FiltreRisques filtre) {
         UUID directionId = DirectionCourante.exiger();
-        List<Risque> risques = processusId == null
+        FiltreRisques f = filtre == null ? FiltreRisques.aucun() : filtre;
+        List<Risque> risques = f.processusId() == null
                 ? depot.findAllByDirectionIdOrderByReferenceDesc(directionId)
-                : depot.findAllByDirectionIdAndProcessusIdOrderByReferenceDesc(directionId, processusId);
+                : depot.findAllByDirectionIdAndProcessusIdOrderByReferenceDesc(directionId, f.processusId());
         ReglagesRisques seuils = reglages.deLaDirection(directionId);
-        return risques.stream()
-                .filter(r -> statut == null || statut == r.getStatut())
-                .filter(r -> archives || !r.isArchive())
-                .map(r -> resume(r, seuils))
-                .toList();
+        Set<UUID> retenues = f.categorieId() == null ? null : categories.etSesSousCategories(f.categorieId());
+        return risques.stream().filter(r -> f.retient(r, seuils, retenues)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -135,9 +157,13 @@ public class RisqueService {
         if (saisie == null || saisie.type() == null) {
             throw refus("Le type de cotation (brute, actuelle ou cible) est obligatoire.");
         }
-        int probabilite = surLEchelle(saisie.probabilite(), "probabilité", seuils.getEchelle());
-        int gravite = surLEchelle(saisie.gravite(), "gravité", seuils.getEchelle());
-        int score = probabilite * gravite;
+        int probabilite = surLEchelle(saisie.probabilite(), "probabilité", seuils.getEchelleProbabilite());
+        int gravite = surLEchelle(saisie.gravite(), "gravité", seuils.getEchelleGravite());
+        Integer maitrise = maitrise(saisie, seuils);
+        Evaluation evaluation = seuils.evaluer(probabilite, gravite, maitrise);
+        int score = evaluation.score();
+        String commentaire = texte(saisie.commentaire());
+        verifierCoherenceDesCotations(risque, saisie.type(), score, commentaire);
 
         CotationRisque cotation = CotationRisque.builder()
                 .risqueId(risque.getId())
@@ -145,14 +171,20 @@ public class RisqueService {
                 .probabilite(probabilite)
                 .gravite(gravite)
                 .score(score)
-                .niveau(seuils.niveau(score))
-                .commentaire(texte(saisie.commentaire()))
+                .niveau(evaluation.niveau())
+                .commentaire(commentaire)
+                .maitrise(maitrise)
+                .coefficientMaitrise(maitrise == null ? null : seuils.coefficient(maitrise))
+                .regleCalcul(seuils.getRegleCalcul())
+                .echelleProbabilite(seuils.getEchelleProbabilite())
+                .echelleGravite(seuils.getEchelleGravite())
+                .versionReglages(seuils.getVersion())
                 .build();
         cotation.setDirectionId(risque.getDirectionId());
         cotations.save(cotation);
 
         Map<String, Object> avant = risque.releve();
-        risque.noterScore(saisie.type(), score);
+        risque.noter(saisie.type(), probabilite, gravite, maitrise, score);
         if (saisie.type() == TypeCotation.ACTUELLE) {
             risque.setActuelleCoteeLe(Instant.now());
         }
@@ -166,6 +198,13 @@ public class RisqueService {
     public List<CotationDto> cotations(UUID id) {
         Risque risque = deLaDirection(id);
         return cotations.findAllByRisqueIdOrderByCreatedAtDesc(risque.getId()).stream().map(CotationDto::de).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<JournalDto> historique(UUID id) {
+        Risque risque = deLaDirection(id);
+        return historique.findAllByDirectionIdAndEntiteIdOrderByCreatedAtDesc(risque.getDirectionId(), risque.getId())
+                .stream().map(JournalDto::de).toList();
     }
 
     /**
@@ -197,6 +236,11 @@ public class RisqueService {
         }
         risque.setStatut(apres);
         risque.setDateProchaineRevue(apres == StatutRisque.SOUS_SURVEILLANCE ? prochaineRevue(risque, seuils) : null);
+        if (apres == StatutRisque.EN_TRAITEMENT && avant != apres) {
+            risque.setDateEcheanceTraitement(echeanceTraitement(risque, seuils, LocalDate.now()));
+        } else if (apres != StatutRisque.EN_TRAITEMENT) {
+            risque.setDateEcheanceTraitement(null);
+        }
         boolean reevaluationOuverte = apres == StatutRisque.A_REEVALUER && avant != apres;
         if (reevaluationOuverte) {
             // La revue se conclura sur une criticité actuelle cotée à partir de maintenant.
@@ -230,8 +274,10 @@ public class RisqueService {
     @Transactional
     public RisqueDto rouvrir(UUID id, ReouvertureSaisie saisie) {
         Risque risque = deLaDirection(id);
-        if (!perm.detient(PermissionsRisques.GESTION)) {
-            throw new BusinessException("Seul le gestionnaire des risques rouvre un risque.", HttpStatus.FORBIDDEN);
+        exigerGestion();
+        if (risque.isArchive()) {
+            throw new BusinessException("Un risque archivé doit être désarchivé avant de pouvoir être rouvert.",
+                    HttpStatus.CONFLICT);
         }
         String motif = saisie == null ? null : texte(saisie.motif());
         if (motif == null) {
@@ -244,6 +290,36 @@ public class RisqueService {
         }
         ReglagesRisques seuils = reglages.deLaDirection(risque.getDirectionId());
         return versDto(ouvrirUneRevue(risque, borne(motif, ELEMENT_MAX, "Le motif"), seuils), seuils);
+    }
+
+    @Transactional
+    public RisqueDto archiver(UUID id) {
+        Risque risque = deLaDirection(id);
+        exigerGestion();
+        if (risque.isArchive()) {
+            return versDto(risque, reglages.deLaDirection(risque.getDirectionId()));
+        }
+        if (risque.getStatut() != StatutRisque.SOUS_SURVEILLANCE && !risque.getStatut().termine()) {
+            throw new BusinessException("Seul un risque sous surveillance, clos ou rejeté peut être archivé.",
+                    HttpStatus.CONFLICT);
+        }
+        risque.setArchive(true);
+        Risque archive = depot.save(risque);
+        journal.action(objet(archive), ActionJournal.ARCHIVAGE, "archive", false, true);
+        return versDto(archive, reglages.deLaDirection(archive.getDirectionId()));
+    }
+
+    @Transactional
+    public RisqueDto desarchiver(UUID id) {
+        Risque risque = deLaDirection(id);
+        exigerGestion();
+        if (!risque.isArchive()) {
+            return versDto(risque, reglages.deLaDirection(risque.getDirectionId()));
+        }
+        risque.setArchive(false);
+        Risque desarchive = depot.save(risque);
+        journal.action(objet(desarchive), ActionJournal.DESARCHIVAGE, "archive", true, false);
+        return versDto(desarchive, reglages.deLaDirection(desarchive.getDirectionId()));
     }
 
     /**
@@ -262,6 +338,84 @@ public class RisqueService {
         ouvrirUneRevue(risque, MOTIF_REVUE_ECHUE + " (" + risque.getDateProchaineRevue() + ")",
                 reglages.deLaDirection(risque.getDirectionId()));
         return true;
+    }
+
+    /**
+     * La réévaluation demandée depuis une alerte de surveillance (UC-26, UC-32), par le responsable
+     * du risque ou le gestionnaire : l'alerte a déjà vérifié qui la demande.
+     *
+     * <p>Réponse n° 27 : un risque sous surveillance est rouvert en réévaluation ; un risque déjà
+     * dans son circuit garde son statut, l'alerte suffisant à prévenir son responsable. Un risque
+     * clos, rejeté ou archivé ne se rouvre pas ainsi : sa réouverture revient au gestionnaire des
+     * risques, avec son propre motif. Le refus annule la demande, et l'alerte reste ouverte.</p>
+     *
+     * @return vrai si une revue a été ouverte
+     */
+    @Transactional
+    public boolean rouvrirSurAlerte(UUID id, String motif) {
+        Risque risque = deLaDirection(id);
+        if (risque.isArchive() || risque.getStatut().termine()) {
+            throw new BusinessException("Le risque " + risque.getReference() + " est "
+                    + (risque.isArchive() ? "archivé" : risque.getStatut().libelle().toLowerCase())
+                    + " : seul le gestionnaire des risques peut le rouvrir. Classez l'alerte ou adressez-vous à lui.",
+                    HttpStatus.CONFLICT);
+        }
+        if (risque.getStatut() != StatutRisque.SOUS_SURVEILLANCE) {
+            return false;
+        }
+        String raison = texte(motif);
+        ouvrirUneRevue(risque, borne(raison == null ? "Réévaluation demandée depuis une alerte" : raison,
+                ELEMENT_MAX, "Le motif"), reglages.deLaDirection(risque.getDirectionId()));
+        return true;
+    }
+
+    /**
+     * Le paramétrage de la direction a changé (UC-03) : les cotations des fiches sont projetées sur
+     * les nouvelles échelles et recalculées selon la règle, puis les faits redéclarés au moteur,
+     * car l'appétence et la cible se lisent sur le nouveau classement. L'historique des cotations,
+     * lui, garde ses échelles d'origine. Synchrone : un échec annule la modification du paramétrage.
+     */
+    @EventListener
+    @Transactional
+    public void surReglagesModifies(ReglagesRisquesModifies modifies) {
+        ReglagesRisques seuils = reglages.deLaDirection(modifies.directionId());
+        int reclasses = 0;
+        for (Risque risque : depot.findAllByDirectionIdOrderByReferenceDesc(modifies.directionId())) {
+            Map<String, Object> avant = risque.releve();
+            if (projeter(risque, modifies, seuils)) {
+                reclasses++;
+                Risque projete = depot.save(risque);
+                journal.modifications(objet(projete), avant, projete.releve());
+            }
+            if (!risque.isArchive() && !risque.getStatut().termine()) {
+                declarerLesFaits(risque, seuils);
+            }
+        }
+        log.info("Paramétrage des risques de la direction {} modifié : {} fiche(s) recotée(s).",
+                modifies.directionId(), reclasses);
+    }
+
+    /** Projette les trois cotations de la fiche ; vrai si l'une d'elles a changé. */
+    private static boolean projeter(Risque risque, ReglagesRisquesModifies avant, ReglagesRisques seuils) {
+        boolean change = false;
+        for (TypeCotation type : TypeCotation.values()) {
+            CoteDuRisque cote = risque.cote(type);
+            if (cote == null || cote.probabilite() == null || cote.gravite() == null) {
+                continue;
+            }
+            int probabilite = ParametrageParDefaut.projeter(cote.probabilite(), avant.echelleProbabilite(),
+                    seuils.getEchelleProbabilite());
+            int gravite = ParametrageParDefaut.projeter(cote.gravite(), avant.echelleGravite(), seuils.getEchelleGravite());
+            Integer maitrise = cote.maitrise() == null ? null
+                    : ParametrageParDefaut.projeter(cote.maitrise(), avant.niveauxMaitrise(), seuils.getNiveauxMaitrise().size());
+            int score = seuils.score(probabilite, gravite, maitrise);
+            if (probabilite != cote.probabilite() || gravite != cote.gravite()
+                    || !Objects.equals(maitrise, cote.maitrise()) || score != cote.score()) {
+                risque.noter(type, probabilite, gravite, maitrise, score);
+                change = true;
+            }
+        }
+        return change;
     }
 
     /** Les risques dont la revue est échue ce jour-là, à rouvrir par la ronde. */
@@ -357,9 +511,43 @@ public class RisqueService {
     }
 
     private static LocalDate prochaineRevue(Risque r, ReglagesRisques seuils) {
-        Integer score = r.scoreCourant();
-        NiveauCriticite niveau = score == null ? NiveauCriticite.FAIBLE : seuils.niveau(score);
+        Evaluation courante = seuils.evaluer(r.coteCourante());
+        NiveauCriticite niveau = courante == null ? NiveauCriticite.FAIBLE : courante.niveau();
         return LocalDate.now().plusMonths(seuils.revueMois(niveau));
+    }
+
+    /** Le délai court à partir de la validation ; la cotation ultérieure ne le déplace plus. */
+    private static LocalDate echeanceTraitement(Risque r, ReglagesRisques seuils, LocalDate ouverture) {
+        Evaluation courante = seuils.evaluer(r.coteCourante());
+        Integer delai = courante == null ? null : seuils.delaiTraitementJours(courante.niveau());
+        return delai == null ? null : ouverture.plusDays(delai);
+    }
+
+    /**
+     * Le rang de maîtrise de la cotation : sans objet pour la brute (le risque inhérent), exigé
+     * pour l'actuelle et la cible quand la règle de calcul en tient compte.
+     */
+    private static Integer maitrise(CotationSaisie saisie, ReglagesRisques seuils) {
+        if (saisie.type() == TypeCotation.BRUTE) {
+            return null;
+        }
+        int niveaux = seuils.getNiveauxMaitrise().size();
+        if (saisie.maitrise() == null) {
+            if (seuils.getRegleCalcul() == RegleCalcul.PRODUIT_MAITRISE) {
+                throw refus("La règle de calcul tient compte de la maîtrise : choisissez le niveau de maîtrise "
+                        + "des moyens existants.");
+            }
+            return null;
+        }
+        if (saisie.maitrise() < 1 || saisie.maitrise() > niveaux) {
+            throw refus("Le niveau de maîtrise va de 1 à " + niveaux + ".");
+        }
+        return saisie.maitrise();
+    }
+
+    public static boolean traitementEnRetard(Risque r) {
+        return r.getStatut() == StatutRisque.EN_TRAITEMENT && r.getDateEcheanceTraitement() != null
+                && r.getDateEcheanceTraitement().isBefore(LocalDate.now());
     }
 
     private static ActionJournal actionDuJournal(StatutRisque statut) {
@@ -395,7 +583,11 @@ public class RisqueService {
                 .orElseThrow(() -> new BusinessException("Aucun risque ne porte cet identifiant : " + id, HttpStatus.NOT_FOUND));
     }
 
-    private void exigerDePouvoirModifier(Risque risque) {
+    void exigerDePouvoirModifier(Risque risque) {
+        if (risque.isArchive()) {
+            throw new BusinessException("Le risque " + risque.getReference()
+                    + " est archivé : désarchivez-le avant de le modifier.", HttpStatus.CONFLICT);
+        }
         if (risque.getStatut().termine()) {
             throw new BusinessException("Le risque " + risque.getReference() + " est "
                     + risque.getStatut().libelle().toLowerCase() + " : sa fiche ne se modifie plus.", HttpStatus.CONFLICT);
@@ -406,6 +598,12 @@ public class RisqueService {
         if (!responsable && !declarant && !perm.detient(PermissionsRisques.GESTION)) {
             throw new BusinessException("Seuls le responsable du risque, son déclarant tant qu'il est au brouillon, "
                     + "et le gestionnaire des risques modifient cette fiche.", HttpStatus.FORBIDDEN);
+        }
+    }
+
+    private void exigerGestion() {
+        if (!perm.detient(PermissionsRisques.GESTION)) {
+            throw new BusinessException("Cette action est réservée au gestionnaire des risques.", HttpStatus.FORBIDDEN);
         }
     }
 
@@ -427,7 +625,8 @@ public class RisqueService {
         }
         cible.setIntitule(borne(intitule, TEXTE_COURT_MAX, "L'intitulé"));
         cible.setEvenementRedoute(texte(saisie.evenementRedoute()));
-        cible.setCategorie(borne(texte(saisie.categorie()), CATEGORIE_MAX, "La catégorie"));
+        cible.setCategorie(categories.exigerPour(saisie.categorieId(), TypeElementRO.RISQUE, cible.getCategorieId()));
+        cible.setCategorieId(saisie.categorieId());
         cible.setSource(saisie.source());
         cible.setResponsableId(texte(saisie.responsableId()));
         cible.setResponsableNom(cible.getResponsableId() == null ? null : texte(saisie.responsableNom()));
@@ -472,7 +671,7 @@ public class RisqueService {
         if (r.getEvenementRedoute() == null) {
             manquants.add("Événement redouté");
         }
-        if (r.getCategorie() == null) {
+        if (r.getCategorieId() == null) {
             manquants.add("Catégorie");
         }
         if (r.getSource() == null) {
@@ -488,22 +687,40 @@ public class RisqueService {
         return new Journal.Objet(ENTITE, r.getId(), r.getReference(), r.getProcessusId(), r.getDirectionId());
     }
 
-    static RisqueResumeDto resume(Risque r, ReglagesRisques seuils) {
+    public static RisqueResumeDto resume(Risque r, ReglagesRisques seuils) {
         return new RisqueResumeDto(r.getId(), r.getReference(), r.getIntitule(), r.getProcessusId(),
                 r.getProcessusLibelle(), ValeurDto.de(r.getStatut()), r.getResponsableNom(),
-                CriticiteDto.de(r.scoreCourant(), seuils), CriticiteDto.de(r.getScoreCible(), seuils), r.isArchive());
+                CriticiteDto.de(r.coteCourante(), seuils), CriticiteDto.de(r.cote(TypeCotation.CIBLE), seuils),
+                r.getDateEcheanceTraitement(), traitementEnRetard(r), r.isArchive());
     }
 
-    private static RisqueDto versDto(Risque r, ReglagesRisques seuils) {
+    private RisqueDto versDto(Risque r, ReglagesRisques seuils) {
         return new RisqueDto(r.getId(), r.getReference(), r.getIntitule(), r.getEvenementRedoute(), r.getProcessusId(),
-                r.getProcessusLibelle(), r.getCategorie(), ValeurDto.de(r.getSource()), r.getResponsableId(),
+                r.getProcessusLibelle(), r.getCategorieId(), r.getCategorie(), ValeurDto.de(r.getSource()), r.getResponsableId(),
                 r.getResponsableNom(), r.getPiloteId(), r.getPiloteNom(), r.getActivite(), r.getPerimetre(),
                 r.getObjectifsImpactes(), List.copyOf(r.getCauses()), List.copyOf(r.getConsequences()),
                 ValeurDto.de(r.getStatut()), ValeurDto.de(r.getOptionTraitement()), r.getJustificationTraitement(),
-                r.isArchive(), r.getDateProchaineRevue(), CriticiteDto.de(r.getScoreBrut(), seuils), CriticiteDto.de(r.getScoreActuel(), seuils),
-                CriticiteDto.de(r.getScoreCible(), seuils), CriticiteDto.de(r.scoreCourant(), seuils),
+                r.isArchive(), r.getDateProchaineRevue(), r.getDateEcheanceTraitement(), traitementEnRetard(r),
+                CriticiteDto.de(r.cote(TypeCotation.BRUTE), seuils), CriticiteDto.de(r.cote(TypeCotation.ACTUELLE), seuils),
+                CriticiteDto.de(r.cote(TypeCotation.CIBLE), seuils), CriticiteDto.de(r.coteCourante(), seuils),
                 r.getPlansTotal(), r.getPlansSoldes(), manquants(r),
+                moyens.findAllByRisqueIdOrderByCreatedAtAsc(r.getId()).stream().map(MoyenMaitriseDto::de).toList(),
                 r.getCurrentUserfullName(), r.getCreatedAt(), r.getVersion());
+    }
+
+    private void verifierCoherenceDesCotations(Risque risque, TypeCotation type, int score, String commentaire) {
+        if (type == TypeCotation.ACTUELLE && risque.getScoreBrut() != null && score > risque.getScoreBrut()
+                && commentaire == null) {
+            throw refus("La cotation actuelle ne peut dépasser la brute qu'avec un commentaire justificatif.");
+        }
+        if (type == TypeCotation.BRUTE && risque.getScoreActuel() != null && risque.getScoreActuel() > score) {
+            CotationRisque actuelle = cotations.findFirstByRisqueIdAndTypeOrderByCreatedAtDesc(
+                    risque.getId(), TypeCotation.ACTUELLE);
+            if (actuelle == null || texte(actuelle.getCommentaire()) == null) {
+                throw refus("La nouvelle cotation brute devient inférieure à l'actuelle : la cotation actuelle doit "
+                        + "porter un commentaire justificatif.");
+            }
+        }
     }
 
     private static int surLEchelle(Integer valeur, String axe, int echelle) {

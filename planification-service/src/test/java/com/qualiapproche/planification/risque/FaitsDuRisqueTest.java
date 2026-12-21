@@ -17,7 +17,7 @@ class FaitsDuRisqueTest {
 
     private static Risque analyse(OptionTraitement option, int actuel, Integer cible, String justification) {
         Risque r = Risque.builder().reference("R-2026-001").intitule("Risque").processusId(UUID.randomUUID())
-                .evenementRedoute("Événement").categorie("Achats").source(SourceIdentification.AUDIT)
+                .evenementRedoute("Événement").categorie("Achats").categorieId(UUID.randomUUID()).source(SourceIdentification.AUDIT)
                 .responsableId("resp").optionTraitement(option).justificationTraitement(justification)
                 .scoreBrut(20).scoreActuel(actuel).scoreCible(cible).build();
         r.getCauses().addAll(List.of("Cause"));
@@ -84,6 +84,32 @@ class FaitsDuRisqueTest {
 
         r.setPlansSoldes(3);
         assertThat(FaitsDuRisque.etablir(r, reglages).get(FaitsDuRisque.RISQUE_PLANS_SOLDES)).isTrue();
+    }
+
+    @Test
+    @DisplayName("La clôture n'a aucun plan non soldé, y compris quand le risque n'a aucun plan")
+    void aucun_plan_non_solde() {
+        Risque r = analyse(OptionTraitement.REDUIRE, 4, 6, null);
+        assertThat(FaitsDuRisque.etablir(r, reglages).get(FaitsDuRisque.RISQUE_AUCUN_PLAN_NON_SOLDE)).isTrue();
+
+        r.setPlansTotal(2);
+        r.setPlansSoldes(1);
+        assertThat(FaitsDuRisque.etablir(r, reglages).get(FaitsDuRisque.RISQUE_AUCUN_PLAN_NON_SOLDE)).isFalse();
+
+        r.setPlansSoldes(2);
+        assertThat(FaitsDuRisque.etablir(r, reglages).get(FaitsDuRisque.RISQUE_AUCUN_PLAN_NON_SOLDE)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Une action encore en cours ferme la clôture, même dans l'appétence (réponse n° 9)")
+    void cloture_fermee_par_une_action_en_cours() {
+        Risque r = analyse(OptionTraitement.REDUIRE, 4, 6, null);
+        r.setPlansTotal(3);
+        r.setPlansSoldes(2);
+        assertThat(FaitsDuRisque.etablir(r, reglages).get(FaitsDuRisque.RISQUE_CLOTURABLE)).isFalse();
+
+        r.setPlansSoldes(3);
+        assertThat(FaitsDuRisque.etablir(r, reglages).get(FaitsDuRisque.RISQUE_CLOTURABLE)).isTrue();
     }
 
     @Test

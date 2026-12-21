@@ -5,6 +5,7 @@ import com.qualiapproche.common.messagerie.Dedoublonnage;
 import com.qualiapproche.common.messagerie.LecteurDeMessages;
 import com.qualiapproche.common.messagerie.RappelDuCircuit;
 import com.qualiapproche.common.utils.AuteurDuGeste;
+import com.qualiapproche.planification.opportunite.OpportuniteService;
 import com.qualiapproche.planification.pilotage.resultat.ResultatService;
 import com.qualiapproche.planification.risque.RisqueService;
 import jakarta.jms.Message;
@@ -14,14 +15,12 @@ import org.springframework.jms.annotation.JmsListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Ce que le moteur de circuit dit des résultats de mesure, après chaque décision.
- *
- * <p>Une décision prise depuis l'espace de pilotage est déjà appliquée quand le rappel arrive : il
- * est alors sans effet. Il compte pour celle prise depuis l'écran du circuit (« mes tâches »).
- * Un rappel relivré est écarté par le dédoublonnage ; une exception rend le message au courtier.</p>
+ * Les décisions du moteur qui reviennent à planification-service : celles des résultats de mesure
+ * du pilotage, des risques et des opportunités du registre. Un rappel d'une autre famille est écarté.
  */
 @Slf4j
 @Component
@@ -30,9 +29,11 @@ public class RappelsDuCircuit {
 
     static final String RESULTAT_MESURE = "RESULTAT_MESURE";
     static final String RISQUE = "RISQUE";
+    static final String OPPORTUNITE = "OPPORTUNITE";
 
     private final ResultatService resultats;
     private final RisqueService risques;
+    private final OpportuniteService opportunites;
     private final Dedoublonnage<MessageTraite> dedoublonnage;
     private final LecteurDeMessages lecteur;
 
@@ -47,8 +48,8 @@ public class RappelsDuCircuit {
             log.error("Rappel {} écarté : type de ressource ou identifiant absent.", identifiant);
             return;
         }
-        boolean risque = RISQUE.equalsIgnoreCase(rappel.getTypeRessource());
-        if (!risque && !RESULTAT_MESURE.equalsIgnoreCase(rappel.getTypeRessource())) {
+        String type = rappel.getTypeRessource().toUpperCase();
+        if (!RESULTAT_MESURE.equals(type) && !RISQUE.equals(type) && !OPPORTUNITE.equals(type)) {
             log.warn("Rappel ignoré : le type {} ne relève pas de planification-service.", rappel.getTypeRessource());
             return;
         }
@@ -56,16 +57,33 @@ public class RappelsDuCircuit {
             return;
         }
         Map<String, Object> contenu = rappel.getContenu() == null ? Map.of() : rappel.getContenu();
-        Object commentaire = contenu.get("comments");
-        if (risque) {
-            AuteurDuGeste.pour(rappel.getAuteurId(), rappel.getAuteurNom(),
-                    () -> risques.surDecisionDuCircuit(rappel.getRessourceId(), texte(contenu.get("status")),
-                            texte(contenu.get("etatCode")), texte(contenu.get("decision")), texte(commentaire)));
-            return;
+        String statut = texte(contenu.get("status"));
+        String commentaire = texte(contenu.get("comments"));
+        String etat = texte(contenu.get("etatCode"));
+        String decision = texte(contenu.get("decision"));
+        AuteurDuGeste.pour(rappel.getAuteurId(), rappel.getAuteurNom(), () -> {
+            switch (type) {
+                case RESULTAT_MESURE -> resultats.surDecisionDuCircuit(rappel.getRessourceId(), statut, commentaire,
+                        rappel.getAuteurId(), rappel.getAuteurNom());
+                case RISQUE -> risques.surDecisionDuCircuit(rappel.getRessourceId(), statut, etat, decision, commentaire);
+                default -> opportunites.surDecisionDuCircuit(rappel.getRessourceId(), statut, etat, decision, commentaire,
+                        champs(contenu.get("fields")));
+            }
+        });
+    }
+
+    /** Les champs saisis sur la transition, indexés par nom ; vides s'ils manquent ou sont illisibles. */
+    private static Map<String, Object> champs(Object valeur) {
+        if (!(valeur instanceof Map<?, ?> brut)) {
+            return Map.of();
         }
-        AuteurDuGeste.pour(rappel.getAuteurId(), rappel.getAuteurNom(),
-                () -> resultats.surDecisionDuCircuit(rappel.getRessourceId(), (String) contenu.get("status"),
-                        commentaire == null ? null : commentaire.toString(), rappel.getAuteurId(), rappel.getAuteurNom()));
+        Map<String, Object> champs = new HashMap<>();
+        brut.forEach((nom, contenu) -> {
+            if (nom != null) {
+                champs.put(nom.toString(), contenu);
+            }
+        });
+        return champs;
     }
 
     private static String texte(Object valeur) {

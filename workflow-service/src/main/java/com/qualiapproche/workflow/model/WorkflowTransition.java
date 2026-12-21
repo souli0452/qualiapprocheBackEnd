@@ -80,6 +80,14 @@ public class WorkflowTransition {
 
     private String requiredRole;
 
+    /** Permission applicative exigée en plus du rôle ou de la désignation personnelle. */
+    @Column(name = "required_permission", length = 100)
+    private String requiredPermission;
+
+    /** Modèle propre à cette décision ; à défaut, celui de l'étape d'origine s'applique. */
+    @Column(name = "email_template_code")
+    private String emailTemplateCode;
+
     /** Libellé du bouton d'action. À défaut, le nom de la décision est repris. */
     private String label;
 

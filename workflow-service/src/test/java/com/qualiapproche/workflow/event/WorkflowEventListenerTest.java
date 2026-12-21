@@ -331,6 +331,39 @@ class WorkflowEventListenerTest {
     }
 
     @Test
+    @DisplayName("Le rappel expose le code métier de la décision et conserve l'identifiant technique")
+    void rappel_codeMetierDeLaDecision() {
+        instanceExistante();
+        when(transitionRepository.findById(42L)).thenReturn(Optional.of(
+                com.qualiapproche.workflow.model.WorkflowTransition.builder().id(42L).code("REPORTER").build()));
+
+        listener.enregistrerNotification(evenement());
+
+        assertThat(chargeDeposee()).containsEntry("decision", "REPORTER")
+                .containsEntry("transitionId", "42");
+    }
+
+    @Test
+    @DisplayName("Une issue terminale utilise l'étape d'origine et le modèle de sa transition")
+    void etatTerminal_notifieAvecLaTransition() {
+        com.qualiapproche.workflow.model.WorkflowStep origine =
+                com.qualiapproche.workflow.model.WorkflowStep.builder().id(1L).code("DECISION")
+                        .nomEtape("Décision").emailTemplateCode("modeleEtape").build();
+        com.qualiapproche.workflow.model.WorkflowTransition transition =
+                com.qualiapproche.workflow.model.WorkflowTransition.builder().id(42L).fromStep(origine)
+                        .emailTemplateCode("modeleDecision").build();
+        when(transitionRepository.findById(42L)).thenReturn(Optional.of(transition));
+        TransitionFranchieEvent aEvenement = new TransitionFranchieEvent(
+                WorkflowValidationInstance.class.getName(), instanceId.toString(), "circuit", "42",
+                "1", "TERMINATED_REJETE", "agent", "motif");
+
+        listener.remettreNotification(aEvenement);
+
+        verify(notificateurParEmail).notifier(origine, transition, aEvenement);
+        verify(notificateurEnBase, never()).notifier(any(), any());
+    }
+
+    @Test
     @DisplayName("Un geste sans appelant (automatique) transmet l'identifiant seul, sans nom emprunté")
     void rappelSansAppelant() {
         instanceExistante();

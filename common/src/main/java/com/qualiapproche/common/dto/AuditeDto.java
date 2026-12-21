@@ -53,9 +53,6 @@ public class AuditeDto extends AuditEntityDto {
             example = "Audit interne")
     private String typeAudite;
 
-    @Schema(description = "Risques mis en évidence par le contrôle.")
-    private List<RisqueDto> risques;
-
     @Schema(description = "Écarts relevés au cours du contrôle.")
     private List<NonConformiteDto> nonConformites;
 }

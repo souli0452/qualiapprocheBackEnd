@@ -32,6 +32,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -62,6 +63,7 @@ class CircuitDeTraitementTest {
     @Mock private PlanActionRepository planActionRepository;
     @Mock private WorkflowClient workflowClient;
     @Mock private PlansActionDeLaNonConformiteService plansActionService;
+    @Mock private DeclarationRemonteeService declarationRemonteeService;
 
     @InjectMocks private NonConformiteServiceImpl service;
 
@@ -123,6 +125,16 @@ class CircuitDeTraitementTest {
         decision(Map.of("circuitTraitement", "Quelque chose d'autre"));
 
         assertThat(nc.getCircuit()).isEqualTo(Circuit.ACTION_CORRECTIVE);
+    }
+
+    @Test
+    @DisplayName("Le franchissement de la clôture valide et publie les remontées enregistrées")
+    void cloture_declencheLaPublicationDesRemontees() {
+        NonConformite nc = dossier(Circuit.ACTION_CORRECTIVE);
+
+        service.updateWorkflowState(ncId, "CLOSED", null, null, Map.of(), null);
+
+        verify(declarationRemonteeService).publierALaCloture(nc);
     }
 
     @Test

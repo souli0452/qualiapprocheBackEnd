@@ -15,6 +15,10 @@ public interface NonConformiteMapper extends EntityMapper<NonConformiteDto, NonC
     @Mapping(target = "docRejet", ignore = true)
     NonConformite toEntity(NonConformiteDto dto);
 
+    @Override
+    @Mapping(target = "remontees", ignore = true)
+    NonConformiteDto toDto(NonConformite entity);
+
     /**
      * Recopie sur le dossier ce que la fiche a modifié.
      *

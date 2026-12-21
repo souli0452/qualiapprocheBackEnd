@@ -98,6 +98,18 @@ qualisira:
       # règle — les porteurs des rôles PILOTE et COPILOTE dans sa structure. À fermer (false) une
       # fois les pilotes et copilotes saisis dans Configurations › Pilotage › Habilitations.
       repli-sur-roles: ${PILOTAGE_REPLI_SUR_ROLES:true}
+  # Le registre des risques et des opportunités, hébergé à côté du pilotage.
+  risques:
+    # Les rondes du matin : revues échues, délais de traitement, mesures des indicateurs (KRI).
+    revues-cron: ${RISQUES_REVUES_CRON:0 30 6 * * *}
+    delais-cron: ${RISQUES_DELAIS_CRON:0 15 6 * * *}
+    mesures-cron: ${RISQUES_MESURES_CRON:0 0 7 * * *}
+    # Lien des notifications vers le registre ; {id} y devient le processus.
+    lien-processus: ${FRONTEND_URL:http://localhost:4200}/risques?processusId={id}
+  opportunites:
+    reexamens-cron: ${OPPORTUNITES_REEXAMENS_CRON:0 40 6 * * *}
+  remontees:
+    hors-delai-cron: ${REMONTEES_HORS_DELAI_CRON:0 0 7 * * *}
 
 ---
 # Surface d'exposition : la sonde de santé seule ; OpenAPI rallumable en développement.

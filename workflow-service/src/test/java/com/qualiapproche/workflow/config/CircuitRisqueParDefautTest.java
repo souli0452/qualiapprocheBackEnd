@@ -63,6 +63,37 @@ class CircuitRisqueParDefautTest {
     }
 
     @Test
+    @DisplayName("Les permissions métier s'ajoutent aux rôles et désignations")
+    void permissionsCumulatives() {
+        assertThat(etape("RISQUE_ANALYSE").getTransitions())
+                .extracting(WorkflowTransition::getRequiredPermission).containsOnly("RSK_ASSESS");
+        assertThat(etape("RISQUE_ANALYSE").getTransitions())
+                .extracting(WorkflowTransition::getRequiredRole).containsOnly("@TITULAIRE");
+        assertThat(etape("RISQUE_TRAITEMENT").getTransitions())
+                .extracting(WorkflowTransition::getRequiredPermission).containsOnly("RSK_TREAT");
+        assertThat(etape("RISQUE_CLOTURE").getTransitions())
+                .extracting(WorkflowTransition::getRequiredPermission).containsOnly("RSK_MANAGE");
+
+        WorkflowTransition accepter = etape("RISQUE_VALIDATION").getTransitions().stream()
+                .filter(t -> "ACCEPTER_LE_RISQUE".equals(t.getCode())).findFirst().orElseThrow();
+        WorkflowTransition accepterHaut = etape("RISQUE_ARBITRAGE").getTransitions().stream()
+                .filter(t -> "ACCEPTER_LE_RISQUE".equals(t.getCode())).findFirst().orElseThrow();
+        assertThat(accepter.getRequiredPermission()).isEqualTo("RSK_ACCEPT");
+        assertThat(accepterHaut.getRequiredPermission()).isEqualTo("RSK_ACCEPT_HIGH");
+        assertThat(etape("RISQUE_VALIDATION").getTransitions().stream()
+                .filter(t -> "VALIDER_LE_TRAITEMENT".equals(t.getCode())).findFirst().orElseThrow()
+                .getRequiredPermission()).isEqualTo("RSK_VALIDATE");
+    }
+
+    @Test
+    @DisplayName("Les étapes à délai par défaut désignent leur rôle d'escalade")
+    void delaisParDefaut() {
+        assertThat(etape("RISQUE_SUIVI").getDelaiJours()).isEqualTo(30);
+        assertThat(etape("RISQUE_REEVALUATION").getDelaiJours()).isEqualTo(10);
+        assertThat(etape("RISQUE_REEVALUATION").getRoleEscalade()).isEqualTo("RISK_MANAGER");
+    }
+
+    @Test
     @DisplayName("Le traitement n'est réalisé que lorsque toutes les actions du risque sont soldées")
     void fin_du_traitement() {
         WorkflowTransition realise = etape("RISQUE_TRAITEMENT").getTransitions().stream()

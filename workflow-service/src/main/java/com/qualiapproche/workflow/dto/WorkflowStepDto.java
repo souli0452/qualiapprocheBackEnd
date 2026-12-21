@@ -64,6 +64,14 @@ public class WorkflowStepDto {
             example = "ncImputee")
     private String emailTemplateCode;
 
+    @Schema(description = "Délai pour décider, en jours calendaires. Vide, aucune relance n'est "
+            + "programmée pour cette étape.", example = "10")
+    private Integer delaiJours;
+
+    @Schema(description = "Rôle prévenu en escalade après les relances R1 et R2.",
+            example = "RISK_MANAGER")
+    private String roleEscalade;
+
     /**
      * Destinataire du courriel d'étape sous la forme {@code RÔLE@PORTÉE}, ou l'une des deux
      * désignations personnelles {@code @CREATEUR} / {@code @TITULAIRE}, quand ce n'est pas celui

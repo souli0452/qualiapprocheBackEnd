@@ -21,15 +21,17 @@ import java.util.Map;
 public class ConvertisseurDesMessages extends MappingJackson2MessageConverter {
 
     /** Les seuls types qu'un message peut annoncer, et ce qu'ils deviennent. */
-    static final Map<String, Class<?>> TYPES = Map.of(
-            AdressesMessagerie.TYPE_COURRIEL, CourrielAEnvoyer.class,
-            AdressesMessagerie.TYPE_COURRIEL_CONFIDENTIEL, CourrielAEnvoyer.class,
-            AdressesMessagerie.TYPE_RAPPEL_CIRCUIT, RappelDuCircuit.class,
-            AdressesMessagerie.TYPE_ECART_D_AUDIT, EcartDAudit.class,
-            AdressesMessagerie.TYPE_ECART_D_AUDIT_TRANSMIS, EcartDAuditTransmis.class,
-            AdressesMessagerie.TYPE_FAIT_DU_DOSSIER, FaitDuDossier.class,
-            AdressesMessagerie.TYPE_RESSOURCE_SUPPRIMEE, RessourceSupprimee.class,
-            AdressesMessagerie.TYPE_DEPOT_DE_NOTIFICATION, com.qualiapproche.common.dto.DepotNotificationDto.class);
+    static final Map<String, Class<?>> TYPES = Map.ofEntries(
+            Map.entry(AdressesMessagerie.TYPE_COURRIEL, CourrielAEnvoyer.class),
+            Map.entry(AdressesMessagerie.TYPE_COURRIEL_CONFIDENTIEL, CourrielAEnvoyer.class),
+            Map.entry(AdressesMessagerie.TYPE_RAPPEL_CIRCUIT, RappelDuCircuit.class),
+            Map.entry(AdressesMessagerie.TYPE_ECART_D_AUDIT, EcartDAudit.class),
+            Map.entry(AdressesMessagerie.TYPE_ECART_D_AUDIT_TRANSMIS, EcartDAuditTransmis.class),
+            Map.entry(AdressesMessagerie.TYPE_FAIT_DU_DOSSIER, FaitDuDossier.class),
+            Map.entry(AdressesMessagerie.TYPE_RESSOURCE_SUPPRIMEE, RessourceSupprimee.class),
+            Map.entry(AdressesMessagerie.TYPE_DEPOT_DE_NOTIFICATION, com.qualiapproche.common.dto.DepotNotificationDto.class),
+            Map.entry(AdressesMessagerie.TYPE_REMONTEE_DECLAREE, RemonteeDeclaree.class),
+            Map.entry(AdressesMessagerie.TYPE_REMONTEE_TRAITEE, RemonteeTraitee.class));
 
     private final ObjectMapper json;
 

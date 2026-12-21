@@ -94,6 +94,9 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
             throw new IllegalArgumentException("La donnee a initialiser est indefinie.");
         }
         pData.setWorkflowCode(pWorkflowCode);
+        if (pData instanceof WorkflowValidationInstance instance) {
+            instance.setEtapeEntreeLe(LocalDateTime.now());
+        }
         try {
             this.moteur.initEtatData(pData);
         } catch (WorkflowException e) {
@@ -153,6 +156,7 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
     }
 
     protected D transitionDossier(D pData, String pCodeTransition, String lotId) {
+        verifierObservation(pData);
         ExecutionContext<IWorkflowData> aContexte = this.construireContexte(pData);
         // Le contexte est le point d'extension prévu pour ce qui appartient à l'application hôte :
         // le porter là évite d'ajouter un paramètre à toute la chaîne du moteur.
@@ -164,6 +168,19 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
         this.verifierConditionMetier(pData, aTransition);
         this.verifierHabilitation(aContexte, aTransition);
         return this.updateHistorique(pData, aTransition, aContexte);
+    }
+
+    private void verifierObservation(D pData) {
+        if (!(pData instanceof WorkflowValidationInstance instance)
+                || !("RISQUE".equalsIgnoreCase(instance.getResourceType())
+                        || "OPPORTUNITE".equalsIgnoreCase(instance.getResourceType()))) {
+            return;
+        }
+        if (instance.getObservation() == null || instance.getObservation().isBlank()) {
+            throw new BusinessException(
+                    "Une observation non vide est obligatoire pour toute décision sur un risque ou une opportunité.",
+                    HttpStatus.BAD_REQUEST);
+        }
     }
 
     /**
@@ -350,6 +367,12 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
         }
 
         this.synchroniserEtat(pData);
+        if (pData instanceof WorkflowValidationInstance instance) {
+            instance.setEtapeEntreeLe(LocalDateTime.now());
+            instance.setR1EnvoyeeLe(null);
+            instance.setR2EnvoyeeLe(null);
+            instance.setEscaladeEnvoyeeLe(null);
+        }
         String aEtatApres = pData.getEtatCode();
         String aEtatApresLibelle = pData.getEtat() != null ? pData.getEtat().getLibelle() : aEtatApres;
 

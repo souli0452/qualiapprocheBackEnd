@@ -15,4 +15,7 @@ public interface JournalPilotageRepository extends JpaRepository<JournalPilotage
                                                                                                 String entiteType, Pageable pageable);
 
     List<JournalPilotage> findAllByEntiteIdOrderByCreatedAtAsc(UUID entiteId);
+
+    /** L'historique d'une fiche, borné à la direction : le plus récent d'abord. */
+    List<JournalPilotage> findAllByDirectionIdAndEntiteIdOrderByCreatedAtDesc(UUID directionId, UUID entiteId);
 }

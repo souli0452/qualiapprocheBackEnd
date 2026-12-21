@@ -3,6 +3,7 @@ package com.qualiapproche.planification.messagerie;
 import com.qualiapproche.common.messagerie.Dedoublonnage;
 import com.qualiapproche.common.messagerie.LecteurDeMessages;
 import com.qualiapproche.common.messagerie.RappelDuCircuit;
+import com.qualiapproche.planification.opportunite.OpportuniteService;
 import com.qualiapproche.planification.pilotage.resultat.ResultatService;
 import com.qualiapproche.planification.risque.RisqueService;
 import org.junit.jupiter.api.DisplayName;
@@ -25,8 +26,9 @@ class RappelsDuCircuitTest {
     private final Dedoublonnage<MessageTraite> dedoublonnage = mock(Dedoublonnage.class);
     private final ResultatService resultats = mock(ResultatService.class);
     private final RisqueService risques = mock(RisqueService.class);
+    private final OpportuniteService opportunites = mock(OpportuniteService.class);
     private final RappelsDuCircuit rappels =
-            new RappelsDuCircuit(resultats, risques, dedoublonnage, mock(LecteurDeMessages.class));
+            new RappelsDuCircuit(resultats, risques, opportunites, dedoublonnage, mock(LecteurDeMessages.class));
 
     private static RappelDuCircuit rappel(String type, UUID id, String issue, String commentaire) {
         RappelDuCircuit rappel = new RappelDuCircuit();
@@ -59,19 +61,37 @@ class RappelsDuCircuitTest {
         rappels.recevoir(rappel("DOCUMENT", id, "APPROVED", null), "m3");
 
         verify(resultats, never()).surDecisionDuCircuit(any(), anyString(), any(), any(), any());
+        verify(risques, never()).surDecisionDuCircuit(any(), any(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("Un rappel sur un risque transmet l'état atteint et la transition jouée au registre")
-    void rappel_de_risque() {
+    @DisplayName("Une décision sur un risque part au registre, avec l'étape et la décision du moteur")
+    void decision_sur_un_risque() {
         UUID id = UUID.randomUUID();
         when(dedoublonnage.premiereLivraison("m4")).thenReturn(true);
-        RappelDuCircuit rappel = rappel("RISQUE", id, "EN_COURS", null);
-        rappel.setContenu(Map.of("status", "EN_COURS", "etatCode", "A_VALIDER", "decision", "PROPOSER_A_LA_VALIDATION"));
+        RappelDuCircuit rappel = rappel("RISQUE", id, "IN_PROGRESS", "Cotation revue");
+        rappel.setContenu(Map.of("status", "IN_PROGRESS", "etatCode", "RISQUE_VALIDATION",
+                "decision", "VALIDER", "comments", "Cotation revue"));
 
         rappels.recevoir(rappel, "m4");
 
-        verify(risques).surDecisionDuCircuit(id, "EN_COURS", "A_VALIDER", "PROPOSER_A_LA_VALIDATION", null);
+        verify(risques).surDecisionDuCircuit(id, "IN_PROGRESS", "RISQUE_VALIDATION", "VALIDER", "Cotation revue");
         verify(resultats, never()).surDecisionDuCircuit(any(), anyString(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Une décision sur une opportunité part au registre avec les champs saisis sur la transition")
+    void decision_sur_une_opportunite() {
+        UUID id = UUID.randomUUID();
+        when(dedoublonnage.premiereLivraison("m5")).thenReturn(true);
+        RappelDuCircuit rappel = rappel("OPPORTUNITE", id, "EN_COURS", null);
+        rappel.setContenu(Map.of("status", "EN_COURS", "etatCode", "EN_CONCRETISATION", "decision", "RETENIR",
+                "fields", Map.of("strategie", "EXPLOITER")));
+
+        rappels.recevoir(rappel, "m5");
+
+        verify(opportunites).surDecisionDuCircuit(id, "EN_COURS", "EN_CONCRETISATION", "RETENIR", null,
+                Map.of("strategie", "EXPLOITER"));
+        verify(risques, never()).surDecisionDuCircuit(any(), any(), any(), any(), any());
     }
 }

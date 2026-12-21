@@ -8,21 +8,34 @@ import com.qualiapproche.planification.messagerie.MessageSortant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * La cloche d'une personne, depuis l'espace de pilotage : une notification déposée dans la boîte
- * d'envoi, qui part avec la transaction ou pas du tout, et mène au processus concerné.
+ * La cloche d'une personne : une notification déposée dans la boîte d'envoi, qui part avec la
+ * transaction ou pas du tout, et mène au processus concerné. Le pilotage et le registre des
+ * risques la partagent ; chacun s'y annonce par sa {@link Source}, qui fixe le libellé de la
+ * provenance et l'écran ouvert par le lien.
  */
 @Component
 public class Cloche {
 
-    private final BoiteDEnvoi<MessageSortant> boite;
-    private final String lienProcessus;
+    /** D'où part la notification : le pilotage par processus ou le registre des risques. */
+    public enum Source {
+        PILOTAGE,
+        RISQUE
+    }
 
-    public Cloche(BoiteDEnvoi<MessageSortant> boite, @Value("${qualisira.pilotage.lien-processus:}") String lienProcessus) {
+    private final BoiteDEnvoi<MessageSortant> boite;
+    private final Map<Source, String> liens = new EnumMap<>(Source.class);
+
+    public Cloche(BoiteDEnvoi<MessageSortant> boite,
+                  @Value("${qualisira.pilotage.lien-processus:}") String lienPilotage,
+                  @Value("${qualisira.risques.lien-processus:}") String lienRisques) {
         this.boite = boite;
-        this.lienProcessus = lienProcessus;
+        liens.put(Source.PILOTAGE, lienPilotage);
+        liens.put(Source.RISQUE, lienRisques);
     }
 
     /**
@@ -31,20 +44,40 @@ public class Cloche {
      */
     public void sonner(String destinataireId, String cleUnicite, String code, String titre, String message,
                        UUID processusId, String objetId, String objetType) {
-        String lien = lienProcessus == null || lienProcessus.isBlank() || processusId == null
-                ? null : lienProcessus.replace("{id}", processusId.toString());
+        sonner(Source.PILOTAGE, destinataireId, cleUnicite, code, titre, message, processusId, objetId, objetType,
+                GraviteNotification.INFO);
+    }
+
+    /** Variante dont la gravité suit l'urgence de l'échéance ou de la décision. */
+    public void sonner(String destinataireId, String cleUnicite, String code, String titre, String message,
+                       UUID processusId, String objetId, String objetType, GraviteNotification gravite) {
+        sonner(Source.PILOTAGE, destinataireId, cleUnicite, code, titre, message, processusId, objetId, objetType, gravite);
+    }
+
+    /** Depuis une autre source que le pilotage, gravité ordinaire. */
+    public void sonner(Source source, String destinataireId, String cleUnicite, String code, String titre, String message,
+                       UUID processusId, String objetId, String objetType) {
+        sonner(source, destinataireId, cleUnicite, code, titre, message, processusId, objetId, objetType,
+                GraviteNotification.INFO);
+    }
+
+    public void sonner(Source source, String destinataireId, String cleUnicite, String code, String titre, String message,
+                       UUID processusId, String objetId, String objetType, GraviteNotification gravite) {
+        String modele = liens.get(source);
+        String lien = modele == null || modele.isBlank() || processusId == null
+                ? null : modele.replace("{id}", processusId.toString());
         boite.deposer(AdressesMessagerie.DEPOTS_DE_NOTIFICATION, AdressesMessagerie.TYPE_DEPOT_DE_NOTIFICATION,
                 DepotNotificationDto.builder()
                         .destinataireId(destinataireId)
                         .cleUnicite(cleUnicite)
                         .code(code)
-                        .source("PILOTAGE")
+                        .source(source.name())
                         .titre(titre)
                         .message(message)
                         .resourceId(objetId)
                         .resourceType(objetType)
                         .lien(lien)
-                        .gravite(GraviteNotification.INFO)
+                        .gravite(gravite)
                         .reveiller(false)
                         .build());
     }

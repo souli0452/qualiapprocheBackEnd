@@ -102,6 +102,8 @@ public class NonConformite extends AuditEntity {
   @Lob
   @Column(columnDefinition = "TEXT")
   private String observationsCloture;
+  @Column(name = "aucun_risque_identifie")
+  private Boolean aucunRisqueIdentifie;
   private String dateVerification;
   private String structureResponsableId;
   private String structureResponsableSigle;

@@ -227,6 +227,9 @@ public class NonConformiteDto extends AuditEntityDto {
     @Schema(description = "Observations portées à la clôture définitive.")
     private String observationsCloture;
 
+    @Schema(description = "Risques et opportunités déclarés à la clôture, avec le retour de qualification.")
+    private RemonteesDeClotureDto remontees;
+
     @Schema(description = "Date de clôture par le responsable qualité.")
     private String dateClotureRq;
 

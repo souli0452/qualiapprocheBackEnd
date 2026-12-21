@@ -17,5 +17,8 @@ public enum ActionJournal {
     /** L'autorité de validation renvoie le résultat au pilote. */
     RENVOI,
     /** Un risque sous surveillance ou clos est rouvert : une nouvelle revue commence. */
-    REOUVERTURE
+    REOUVERTURE,
+    /** Une fiche du registre des risques est archivée, ou en sort. */
+    ARCHIVAGE,
+    DESARCHIVAGE
 }

@@ -111,6 +111,7 @@ public class WorkflowEngineDAOAdapter implements IWorkflowEngine<IWorkflowData, 
                     transition.setSeverite(dbTrans.getSeverity() != null
                             ? dbTrans.getSeverity() : dbTrans.getDecision().getSeveriteParDefaut());
                     transition.setPermission(habilitationDe(dbTrans, dbStep));
+                    transition.setRequiredPermission(dbTrans.getRequiredPermission());
                     // Portés par l'étape, recopiés sur chacune de ses issues : le contrôle
                     // d'habilitation ne voit que des transitions.
                     transition.setCosignataires(Cosignataires.lire(dbStep.getCosignataires()));

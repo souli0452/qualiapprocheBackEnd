@@ -151,6 +151,13 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
         Workflow existing = workflowRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(
                         "Circuit de validation introuvable.", HttpStatus.NOT_FOUND));
+        if (validationInstanceRepository.existsByWorkflowCodeAndStatus(
+                id.toString(), ValidationStatus.EN_COURS)) {
+            throw new BusinessException(
+                    "Impossible de modifier ce circuit : des dossiers y sont actuellement en cours. "
+                            + "Dupliquez-le pour faire évoluer les nouveaux dossiers sans changer ceux déjà engagés.",
+                    HttpStatus.CONFLICT);
+        }
 
         existing.setNom(dto.getNom());
         existing.setDescription(dto.getDescription());
@@ -179,12 +186,8 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
      * lecture d'état comme toute décision échouait dès lors en erreur serveur, sans issue possible
      * pour l'utilisateur.</p>
      *
-     * <p>C'est ici, et ici seulement, que des dossiers en cours font obstacle. Retirer une
-     * <b>étape</b> lors d'une modification est permis, parce que les dossiers qui s'y trouvent
-     * peuvent être ramenés sur une étape voisine — voir
-     * {@link #replacerLesDossiersDesEtapesRetirees}. Supprimer le circuit entier ne laisse
-     * aucune étape où les replacer : il n'y a rien à leur proposer, et le refus reste la seule
-     * réponse honnête.</p>
+     * <p>Comme pour la modification C11, la présence d'instances en cours impose un refus :
+     * leur circuit de rattachement doit rester disponible jusqu'à leur terme.</p>
      */
     @Transactional
     public void deleteWorkflow(UUID id) {
@@ -328,10 +331,9 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
     }
 
     /**
-     * Met à jour les étapes existantes en place (par ID) plutôt que de les recréer, afin de
-     * préserver les identifiants référencés par les instances de validation en cours
-     * ({@code WorkflowValidationInstance.etatCode}). Les étapes retirées ne sont autorisées
-     * que si aucune instance active n'y est actuellement rattachée.
+     * Met à jour les étapes en place (par ID) plutôt que de les recréer. C11 refuse en amont
+     * toute modification d'un circuit ayant des instances en cours ; les identifiants restent
+     * néanmoins stables pour l'historique et les circuits terminés.
      */
     private EtapesRetirees mergeSteps(Workflow existing, WorkflowDto dto) {
         List<WorkflowStepDto> incomingSteps = dto.getSteps() != null ? dto.getSteps() : List.of();
@@ -385,6 +387,8 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
             step.setDescription(stepDto.getDescription());
             step.setEtatTraitement(stepDto.getEtatTraitement());
             step.setEmailTemplateCode(stepDto.getEmailTemplateCode());
+            step.setDelaiJours(stepDto.getDelaiJours());
+            step.setRoleEscalade(stepDto.getRoleEscalade());
             step.setDestinataireCourriel(stepDto.getDestinataireCourriel());
             step.setStepTemplateId(stepDto.getStepTemplateId());
             // Absent du DTO, il était remis à zéro à chaque enregistrement : l'étape d'imputation
@@ -460,32 +464,9 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
     /**
      * Replace les dossiers dont l'étape vient d'être retirée du circuit.
      *
-     * <p><b>La suppression n'est plus refusée.</b> Elle l'était dès qu'un dossier se trouvait sur
-     * l'étape visée, et le refus se lisait sur les instances du moteur — non sur la table du
-     * module. Un dossier supprimé chez lui sans que le moteur en soit averti laissait une instance
-     * « en cours » qui interdisait la modification du circuit pour toujours, sans que rien ne dise
-     * de quel dossier il s'agissait ni qu'il n'existait plus. L'administrateur ne pouvait ni
-     * corriger son circuit, ni comprendre ce qui l'en empêchait.</p>
-     *
-     * <p>Le motif du refus reste pourtant réel : la collection des étapes est en
-     * {@code orphanRemoval}, une étape absente de ce que l'éditeur renvoie est <b>supprimée</b>, et
-     * les dossiers en cours désignent leur étape courante par son identifiant. Laissés là, ils se
-     * retrouveraient rattachés à une étape disparue, refusés par {@code rattacherEtat} et bloqués
-     * sans issue — plus aucune décision ne pourrait les faire avancer, ni en arrière ni en
-     * avant.</p>
-     *
-     * <p>D'où le replacement plutôt que le refus : chaque dossier est ramené sur la <b>dernière
-     * étape conservée qui précède</b> celle qu'on retire, à défaut sur la première du circuit.
-     * Il retrouve ainsi un point de décision qui existe, dont le responsable peut le réorienter.
-     * Le franchissement est inscrit à son historique, pour que ce déplacement ne soit pas une
-     * chose qui lui est arrivée sans trace.</p>
-     *
-     * <p>Ce que le replacement ne touche pas : les faits déclarés sur le dossier et son titulaire.
-     * Ils ne dépendent pas de l'étape, et les effacer ferait redemander ce qui a déjà été
-     * établi.</p>
-     *
-     * <p>La suppression du <b>circuit entier</b>, elle, reste refusée tant qu'il porte des dossiers
-     * en cours : il n'y a alors aucune étape où les replacer.</p>
+     * <p>Filet défensif pour d'éventuels appels internes anciens. Le point d'entrée public de
+     * modification applique C11 et refuse désormais tout circuit ayant des instances en cours,
+     * avant d'appeler cette méthode. Le déplacement conserve les faits et le titulaire du dossier.</p>
      */
     private void replacerLesDossiersDesEtapesRetirees(List<WorkflowStep> conservees,
                                                      EtapesRetirees retirees) {
@@ -810,6 +791,9 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
             transition.setCode(code);
             transition.setDecision(decision);
             transition.setRequiredRole(transitionDto.getRequiredRole());
+            transition.setRequiredPermission(WorkflowMapper.normaliserPermission(
+                    transitionDto.getRequiredPermission()));
+            transition.setEmailTemplateCode(transitionDto.getEmailTemplateCode());
             transition.setLabel(transitionDto.getLabel());
             transition.setIcon(transitionDto.getIcon());
             transition.setSeverity(WorkflowMapper.severiteValide(transitionDto.getSeverity()));

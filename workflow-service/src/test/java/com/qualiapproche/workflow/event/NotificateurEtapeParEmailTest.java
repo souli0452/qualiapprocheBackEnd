@@ -423,6 +423,35 @@ class NotificateurEtapeParEmailTest {
     }
 
     @Test
+    @DisplayName("Le modèle de la transition prime sur celui de l'étape")
+    void modeleDeTransition_prioritaire() {
+        destinataires(destinataire("claire@exemple.fr", "Claire Martin"));
+        when(emailTemplateRepository.findByCode("DECISION_REJET")).thenReturn(Optional.of(
+                EmailTemplate.builder().code("DECISION_REJET").subject("Dossier rejeté")
+                        .body("<p>Motif : {observation}</p>").build()));
+        com.qualiapproche.workflow.model.WorkflowTransition transition =
+                com.qualiapproche.workflow.model.WorkflowTransition.builder()
+                        .emailTemplateCode("DECISION_REJET").build();
+
+        notificateur.notifier(etape, transition, evenement());
+
+        verify(courriels).envoyer(eq("claire@exemple.fr"), nullable(String.class),
+                eq("Dossier rejeté"), anyString(), eq("etape-DECISION_REJET"));
+    }
+
+    @Test
+    @DisplayName("Sans modèle sur la transition, celui de l'étape sert de repli")
+    void modeleDeTransitionAbsent_repliSurEtape() {
+        destinataires(destinataire("claire@exemple.fr", "Claire Martin"));
+
+        notificateur.notifier(etape, com.qualiapproche.workflow.model.WorkflowTransition.builder().build(),
+                evenement());
+
+        verify(courriels).envoyer(eq("claire@exemple.fr"), nullable(String.class),
+                anyString(), anyString(), eq("etape-NOTIF_ETAPE"));
+    }
+
+    @Test
     @DisplayName("L'envoi est bien porté par un bean distinct, condition pour qu'il soit asynchrone")
     void envoi_surUnBeanDistinct() throws Exception {
         // @Async ne s'applique qu'aux appels traversant le proxy Spring : porté par une méthode de

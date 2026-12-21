@@ -16,6 +16,7 @@ import java.util.Set;
 public class TransitionPersistante extends Transition<IWorkflowData> {
     private static final long serialVersionUID = 1L;
     private String permission; // Equivalent to requiredRole
+    private String requiredPermission;
 
     /**
      * Fait exigé du dossier pour que la transition soit franchissable, ou {@code null}.

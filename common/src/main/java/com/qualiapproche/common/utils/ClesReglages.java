@@ -39,6 +39,9 @@ public final class ClesReglages {
     /** Nombre de jours avant échéance à partir duquel un rappel de plan d'action est envoyé. */
     public static final String RAPPEL_ECHEANCE_JOURS = "RAPPEL_ECHEANCE_JOURS";
 
+    /** Exige une déclaration ou la réponse « aucun risque identifié » à la clôture d'une NC. */
+    public static final String REMONTEE_NC_OBLIGATOIRE = "REMONTEE_NC_OBLIGATOIRE";
+
     private ClesReglages() {
     }
 }

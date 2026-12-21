@@ -59,7 +59,7 @@ class HabilitationServiceTest {
     private final ApplicationEventPublisher evenements = mock(ApplicationEventPublisher.class);
     private final HabilitationService service = new HabilitationService(depot, processus,
             new PersonnesDeLaDirection(annuaire, referentiel, processus), journal,
-            new Cloche(boite, "https://app/pilotage/processus/{id}"), evenements);
+            new Cloche(boite, "https://app/pilotage/processus/{id}", ""), evenements);
 
     private static StructureDto structure(UUID id, String type, UUID direction, String libelle) {
         StructureDto s = StructureDto.builder().typeStructure(type).directionId(direction).libelleLong(libelle).build();

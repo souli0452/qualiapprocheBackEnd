@@ -3,12 +3,9 @@ package com.qualiapproche.amelioration.service.impl;
 import com.qualiapproche.common.dto.ActionCorrectivePreventiveDto;
 import com.qualiapproche.amelioration.entities.ActionCorrectivePreventive;
 import com.qualiapproche.amelioration.entities.ActionExisgence;
-import com.qualiapproche.amelioration.entities.ActionRisque;
-import com.qualiapproche.amelioration.entities.Risque;
 import com.qualiapproche.amelioration.entities.mappers.ActionCorrectivePreventiveMapper;
 import com.qualiapproche.amelioration.repository.ActionCorrectivePreventiveRepository;
 import com.qualiapproche.amelioration.repository.ActionExigenceRepository;
-import com.qualiapproche.amelioration.repository.ActionRisqueRepossitory;
 import com.qualiapproche.amelioration.service.ActionCorrectivePreventiveService;
 import com.qualiapproche.common.utils.StatutEnum;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class ActionCorrectivePreventiveServiceImpl implements ActionCorrectivePreventiveService {
     private final ActionCorrectivePreventiveRepository repository;
     private final ActionCorrectivePreventiveMapper actionMapper;
-    private final ActionRisqueRepossitory actionRisqueRepossitory;
     private final ActionExigenceRepository actionExigenceRepository;
 
     @Override
@@ -36,16 +32,6 @@ public class ActionCorrectivePreventiveServiceImpl implements ActionCorrectivePr
         // On sauvegarde l'action d'abord pour avoir son ID
         ActionCorrectivePreventive savedAction = repository.save(actionCorrectivePreventive);
 
-        if (actionCorrectivePreventiveDto.getRisques() != null && !actionCorrectivePreventiveDto.getRisques().isEmpty()) {
-            actionCorrectivePreventiveDto.getRisques().forEach(risque -> {
-                ActionRisque actionRisque = new ActionRisque();
-                actionRisque.setAction(savedAction);
-                Risque risqueEntity = new Risque();
-                risqueEntity.setId(risque.getId());
-                actionRisque.setRisque(risqueEntity);
-                actionRisqueRepossitory.save(actionRisque);
-            });
-        }
         if (actionCorrectivePreventiveDto.getExigences() != null && !actionCorrectivePreventiveDto.getExigences().isEmpty()) {
             actionCorrectivePreventiveDto.getExigences().forEach(exigence -> {
                 ActionExisgence actionexigence = new ActionExisgence();
@@ -64,18 +50,6 @@ public class ActionCorrectivePreventiveServiceImpl implements ActionCorrectivePr
         if (Objects.nonNull(actionCorrectivePreventive)) {
             actionMapper.updateEntityFromDto(actionCorrectivePreventiveDto, actionCorrectivePreventive);
             actionCorrectivePreventive = repository.save(actionCorrectivePreventive);
-            if (actionCorrectivePreventiveDto.getRisques() != null && !actionCorrectivePreventiveDto.getRisques().isEmpty()) {
-                deleteActionRisque(actionCorrectivePreventive.getId());
-                ActionCorrectivePreventive finalActionCorrectivePreventive = actionCorrectivePreventive;
-                actionCorrectivePreventiveDto.getRisques().forEach(risque -> {
-                    ActionRisque actionRisque = new ActionRisque();
-                    actionRisque.setAction(finalActionCorrectivePreventive);
-                    Risque risqueEntity = new Risque();
-                    risqueEntity.setId(risque.getId());
-                    actionRisque.setRisque(risqueEntity);
-                    actionRisqueRepossitory.save(actionRisque);
-                });
-            }
             if (actionCorrectivePreventiveDto.getExigences() != null && !actionCorrectivePreventiveDto.getExigences().isEmpty()) {
                 deleteActionExigence(actionCorrectivePreventive.getId());
                 ActionCorrectivePreventive finalActionCorrectivePreventive1 = actionCorrectivePreventive;
@@ -115,12 +89,5 @@ public class ActionCorrectivePreventiveServiceImpl implements ActionCorrectivePr
             actionExigenceRepository.deleteById(actionExisgence.getId());
         });
 
-    }
-
-    public void deleteActionRisque(UUID id) {
-        List<ActionRisque> actionRisques = actionRisqueRepossitory.findActionRisqueByAction_Id(id);
-        // Les liens aux risques se suppriment dans leur propre table : passer par celle des
-        // exigences ne supprimait rien, et chaque mise à jour ajoutait un nouveau jeu de risques.
-        actionRisques.forEach(actionRisque -> actionRisqueRepossitory.deleteById(actionRisque.getId()));
     }
 }

@@ -5,11 +5,8 @@ import com.qualiapproche.common.dto.maitrise.NcDuProcessusDto;
 import com.qualiapproche.common.dto.maitrise.PlanActionDuProcessusDto;
 import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
-import com.qualiapproche.planification.risque.CriticiteDto;
-import com.qualiapproche.planification.risque.PermissionsRisques;
 import com.qualiapproche.planification.risque.RisqueResumeDto;
 import com.qualiapproche.planification.risque.RisqueService;
-import com.qualiapproche.planification.risque.StatutRisque;
 import com.qualiapproche.planification.risque.ValeurDto;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,9 +33,9 @@ class MaitriseDuProcessusServiceTest {
     private final MaitriseDuProcessusService service =
             new MaitriseDuProcessusService(processus, amelioration, evaluation, support, risques, perm);
 
-    private static RisqueResumeDto risque(StatutRisque statut) {
+    private static RisqueResumeDto risque(String statut) {
         return new RisqueResumeDto(UUID.randomUUID(), "R-2026-001", "Risque", PROCESSUS, "Processus",
-                ValeurDto.de(statut), null, (CriticiteDto) null, null, false);
+                new ValeurDto(statut, statut), null, null, null, null, false, false);
     }
 
     private static NcDuProcessusDto nc(boolean close) {
@@ -70,9 +67,9 @@ class MaitriseDuProcessusServiceTest {
     @Test
     @DisplayName("L'onglet Risques liste les risques du processus et compte ceux qui ne sont ni clos ni rejetés")
     void risques_du_processus() {
-        when(perm.detient(PermissionsRisques.LECTURE, PermissionsRisques.GESTION)).thenReturn(true);
+        when(perm.detient(MaitriseDuProcessusService.RSK_READ, MaitriseDuProcessusService.RSK_MANAGE)).thenReturn(true);
         when(risques.registre(PROCESSUS, null, false)).thenReturn(List.of(
-                risque(StatutRisque.EN_ANALYSE), risque(StatutRisque.SOUS_SURVEILLANCE), risque(StatutRisque.CLOS)));
+                risque("EN_ANALYSE"), risque("SOUS_SURVEILLANCE"), risque("CLOS")));
 
         MaitriseDto maitrise = service.lire(PROCESSUS);
 

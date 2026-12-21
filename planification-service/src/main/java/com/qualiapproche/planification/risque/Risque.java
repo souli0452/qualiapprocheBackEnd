@@ -31,9 +31,9 @@ import java.util.UUID;
  * clé étrangère (réponse C2) : le processus est une structure SERVICE du référentiel, le
  * responsable et le pilote des utilisateurs Keycloak.</p>
  *
- * <p>Les scores des trois cotations sont recopiés de leur dernière {@link CotationRisque} pour
- * lire le registre sans parcourir l'historique ; le niveau, lui, se calcule à la lecture d'après
- * les seuils des réglages.</p>
+ * <p>Les trois cotations sont recopiées de leur dernière {@link CotationRisque} — probabilité,
+ * gravité, maîtrise et score — pour lire le registre sans parcourir l'historique, et projetées
+ * quand les échelles changent ; le niveau, lui, se calcule à la lecture d'après les réglages.</p>
  */
 @Getter
 @Setter
@@ -60,7 +60,12 @@ public class Risque extends AuditEntity {
     @Column(name = "processus_libelle")
     private String processusLibelle;
 
-    @Column(name = "categorie", length = 100)
+    /** La catégorie paramétrée (UC-05). */
+    @Column(name = "categorie_id")
+    private UUID categorieId;
+
+    /** Son chemin complet, recopié pour l'affichage : « Fournisseurs › Sous-traitance ». */
+    @Column(name = "categorie", length = 205)
     private String categorie;
 
     @Enumerated(EnumType.STRING)
@@ -126,6 +131,10 @@ public class Risque extends AuditEntity {
     @Column(name = "date_prochaine_revue")
     private LocalDate dateProchaineRevue;
 
+    /** Échéance du traitement en cours, fixée à son ouverture selon la criticité (réponse C8). */
+    @Column(name = "date_echeance_traitement")
+    private LocalDate dateEcheanceTraitement;
+
     /** Faits déclarés au moteur, pour n'envoyer que ceux qui changent. */
     @Column(name = "faits", length = 500)
     private String faits;
@@ -164,6 +173,31 @@ public class Risque extends AuditEntity {
     @Column(name = "score_cible")
     private Integer scoreCible;
 
+    @Column(name = "probabilite_brute")
+    private Integer probabiliteBrute;
+
+    @Column(name = "gravite_brute")
+    private Integer graviteBrute;
+
+    @Column(name = "probabilite_actuelle")
+    private Integer probabiliteActuelle;
+
+    @Column(name = "gravite_actuelle")
+    private Integer graviteActuelle;
+
+    /** Le rang du niveau de maîtrise des moyens existants, à la cotation actuelle. */
+    @Column(name = "maitrise_actuelle")
+    private Integer maitriseActuelle;
+
+    @Column(name = "probabilite_cible")
+    private Integer probabiliteCible;
+
+    @Column(name = "gravite_cible")
+    private Integer graviteCible;
+
+    @Column(name = "maitrise_cible")
+    private Integer maitriseCible;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
@@ -183,9 +217,54 @@ public class Risque extends AuditEntity {
         }
     }
 
+    /** Note une cotation sur la fiche ; la brute est sans maîtrise : c'est le risque inhérent. */
+    public void noter(TypeCotation type, int probabilite, int gravite, Integer maitrise, int score) {
+        noterScore(type, score);
+        if (type == TypeCotation.BRUTE) {
+            probabiliteBrute = probabilite;
+            graviteBrute = gravite;
+        } else if (type == TypeCotation.ACTUELLE) {
+            probabiliteActuelle = probabilite;
+            graviteActuelle = gravite;
+            maitriseActuelle = maitrise;
+        } else {
+            probabiliteCible = probabilite;
+            graviteCible = gravite;
+            maitriseCible = maitrise;
+        }
+    }
+
+    /** La dernière cotation de ce type ; nulle s'il n'est pas coté. */
+    public CoteDuRisque cote(TypeCotation type) {
+        return switch (type) {
+            case BRUTE -> scoreBrut == null ? null : new CoteDuRisque(probabiliteBrute, graviteBrute, null, scoreBrut);
+            case ACTUELLE -> scoreActuel == null ? null
+                    : new CoteDuRisque(probabiliteActuelle, graviteActuelle, maitriseActuelle, scoreActuel);
+            default -> scoreCible == null ? null
+                    : new CoteDuRisque(probabiliteCible, graviteCible, maitriseCible, scoreCible);
+        };
+    }
+
+    /** La cotation qui compte : l'actuelle, ou la brute tant que l'actuelle n'est pas cotée. */
+    public CoteDuRisque coteCourante() {
+        return scoreActuel != null ? cote(TypeCotation.ACTUELLE) : cote(TypeCotation.BRUTE);
+    }
+
+    /** Le type de la cotation qui compte. */
+    public TypeCotation typeCourant() {
+        return scoreActuel != null ? TypeCotation.ACTUELLE : TypeCotation.BRUTE;
+    }
+
     /** La criticité actuelle a-t-elle été cotée depuis l'ouverture de la réévaluation en cours ? */
     public boolean reevalue() {
         return reevaluationOuverteLe != null && actuelleCoteeLe != null && !actuelleCoteeLe.isBefore(reevaluationOuverteLe);
+    }
+
+    private static String axes(Integer probabilite, Integer gravite, Integer maitrise) {
+        if (probabilite == null || gravite == null) {
+            return null;
+        }
+        return "P" + probabilite + " × G" + gravite + (maitrise == null ? "" : " · maîtrise " + maitrise);
     }
 
     /** Ce que le journal compare d'une version à l'autre. */
@@ -195,6 +274,7 @@ public class Risque extends AuditEntity {
         releve.put("evenementRedoute", evenementRedoute);
         releve.put("processusId", processusId);
         releve.put("categorie", categorie);
+        releve.put("categorieId", categorieId);
         releve.put("source", source);
         releve.put("responsableId", responsableId);
         releve.put("piloteId", piloteId);
@@ -208,6 +288,9 @@ public class Risque extends AuditEntity {
         releve.put("scoreBrut", scoreBrut);
         releve.put("scoreActuel", scoreActuel);
         releve.put("scoreCible", scoreCible);
+        releve.put("cotationBrute", axes(probabiliteBrute, graviteBrute, null));
+        releve.put("cotationActuelle", axes(probabiliteActuelle, graviteActuelle, maitriseActuelle));
+        releve.put("cotationCible", axes(probabiliteCible, graviteCible, maitriseCible));
         return releve;
     }
 }

@@ -17,7 +17,8 @@ public record RisqueSaisie(
         String evenementRedoute,
         @Schema(description = "Processus : une structure SERVICE du référentiel. Ne change plus après le brouillon.")
         UUID processusId,
-        String categorie,
+        @Schema(description = "Catégorie paramétrée, qui classe les risques (liste : GET /api/v1/risques/categories?pour=RISQUE).")
+        UUID categorieId,
         SourceIdentification source,
         @Schema(description = "Responsable du risque : identifiant Keycloak.")
         String responsableId,

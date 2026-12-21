@@ -2,6 +2,7 @@ package com.qualiapproche.planification.risque;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 /** Une ligne du registre. */
@@ -16,6 +17,8 @@ public record RisqueResumeDto(
         String responsableNom,
         CriticiteDto courante,
         CriticiteDto cible,
+        LocalDate dateEcheanceTraitement,
+        boolean traitementEnRetard,
         boolean archive) {
 
     /** En cours : ni clos ni rejeté. */

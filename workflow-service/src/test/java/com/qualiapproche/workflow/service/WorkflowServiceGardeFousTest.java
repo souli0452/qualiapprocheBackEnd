@@ -361,6 +361,22 @@ class WorkflowServiceGardeFousTest {
                 .isEqualTo(HttpStatus.NOT_FOUND);
     }
 
+    @Test
+    @DisplayName("C11 : modifier un circuit ayant des instances en cours est refusé en proposant sa duplication")
+    void modification_circuitOccupe_refuseeAvecDuplication() {
+        when(workflowRepository.findById(workflowId)).thenReturn(Optional.of(circuit(true, "RISQUE", 2)));
+        when(validationInstanceRepository.existsByWorkflowCodeAndStatus(
+                workflowId.toString(), ValidationStatus.EN_COURS)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.updateWorkflow(workflowId, dtoCircuit("RISQUE")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Dupliquez-le")
+                .extracting(e -> ((BusinessException) e).getStatus())
+                .isEqualTo(HttpStatus.CONFLICT);
+
+        verify(workflowRepository, never()).save(any());
+    }
+
     // ------------------------------------------------------------------ configuration
 
     private WorkflowDto dtoCircuit(String resourceType) {

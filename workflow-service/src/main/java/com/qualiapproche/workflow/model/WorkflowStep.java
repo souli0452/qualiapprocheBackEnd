@@ -76,6 +76,14 @@ public class WorkflowStep {
     @Column(name = "email_template_code")
     private String emailTemplateCode;
 
+    /** Délai accordé pour décider, en jours calendaires ; nul désactive les relances. */
+    @Column(name = "delai_jours")
+    private Integer delaiJours;
+
+    /** Rôle prévenu après les deux relances restées sans décision. */
+    @Column(name = "role_escalade", length = 100)
+    private String roleEscalade;
+
     /**
      * Destinataire du courriel d'étape, quand ce n'est pas celui qui doit y agir.
      *

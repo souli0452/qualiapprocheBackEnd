@@ -55,6 +55,8 @@ public class WorkflowMapper {
                 .description(entity.getDescription())
                 .etatTraitement(entity.getEtatTraitement())
                 .emailTemplateCode(entity.getEmailTemplateCode())
+                .delaiJours(entity.getDelaiJours())
+                .roleEscalade(entity.getRoleEscalade())
                 .destinataireCourriel(entity.getDestinataireCourriel())
                 .stepTemplateId(entity.getStepTemplateId())
                 .champTitulaire(entity.getChampTitulaire())
@@ -76,6 +78,8 @@ public class WorkflowMapper {
                 .severity(entity.getSeverity() != null ? entity.getSeverity().getCode() : null)
                 .decision(entity.getDecision() != null ? entity.getDecision().name() : null)
                 .requiredRole(entity.getRequiredRole())
+                .requiredPermission(entity.getRequiredPermission())
+                .emailTemplateCode(entity.getEmailTemplateCode())
                 .toStepCode(entity.getToStep() != null ? entity.getToStep().getCode() : null)
                 .toStepId(entity.getToStep() != null ? entity.getToStep().getId() : null)
                 .toStepName(entity.getToStep() != null ? entity.getToStep().getNomEtape() : null)
@@ -140,6 +144,8 @@ public class WorkflowMapper {
                 .description(dto.getDescription())
                 .etatTraitement(dto.getEtatTraitement())
                 .emailTemplateCode(dto.getEmailTemplateCode())
+                .delaiJours(dto.getDelaiJours())
+                .roleEscalade(dto.getRoleEscalade())
                 .destinataireCourriel(dto.getDestinataireCourriel())
                 .stepTemplateId(dto.getStepTemplateId())
                 // Absent de cette conversion, il l'était depuis toujours : un circuit créé de toutes
@@ -215,6 +221,11 @@ public class WorkflowMapper {
         return code.trim().toUpperCase(java.util.Locale.ROOT).replace(' ', '_');
     }
 
+    static String normaliserPermission(String permission) {
+        return permission == null || permission.isBlank()
+                ? null : permission.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
     public WorkflowTransition toEntity(WorkflowTransitionDto dto) {
         if (dto == null) {
             return null;
@@ -227,6 +238,8 @@ public class WorkflowMapper {
                 .severity(severiteValide(dto.getSeverity()))
                 .decision(dto.getDecision() != null ? StepDecision.valueOf(dto.getDecision()) : null)
                 .requiredRole(dto.getRequiredRole())
+                .requiredPermission(normaliserPermission(dto.getRequiredPermission()))
+                .emailTemplateCode(dto.getEmailTemplateCode())
                 .terminal(dto.isTerminal())
                 .conditionRequise(normaliserFait(dto.getConditionRequise()))
                 .conditionLibelle(dto.getConditionLibelle())

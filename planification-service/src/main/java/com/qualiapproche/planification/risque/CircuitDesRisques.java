@@ -1,5 +1,6 @@
 package com.qualiapproche.planification.risque;
 
+import com.qualiapproche.planification.pilotage.resultat.CircuitClient;
 import com.qualiapproche.common.dto.WorkflowSummaryDto;
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.feign.RelaisDeLUtilisateur;
@@ -10,7 +11,6 @@ import com.qualiapproche.common.messagerie.PlansAEngager;
 import com.qualiapproche.common.utils.OrigineDuPlan;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.planification.messagerie.MessageSortant;
-import com.qualiapproche.planification.pilotage.resultat.CircuitClient;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

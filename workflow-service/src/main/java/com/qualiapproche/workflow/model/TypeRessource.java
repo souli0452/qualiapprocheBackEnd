@@ -53,7 +53,9 @@ public enum TypeRessource {
      * dit qui agit et quand. Les aiguillages (traitement, acceptation, arbitrage de la direction)
      * reposent sur des faits que le module déclare d'après la fiche.</p>
      */
-    RISQUE;
+    RISQUE,
+    /** Opportunité du registre, avec son circuit propre en cinq étapes. */
+    OPPORTUNITE;
 
     /**
      * Rend la famille sous sa forme canonique, ou refuse la valeur en 400.

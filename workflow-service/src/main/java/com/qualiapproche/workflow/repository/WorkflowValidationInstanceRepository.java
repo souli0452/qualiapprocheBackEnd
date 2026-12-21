@@ -21,6 +21,7 @@ public interface WorkflowValidationInstanceRepository extends JpaRepository<Work
     Optional<WorkflowValidationInstance> findTopByResourceIdAndStatusOrderByStartedAtDesc(String resourceId, ValidationStatus status);
     Optional<WorkflowValidationInstance> findTopByResourceIdOrderByStartedAtDesc(String resourceId);
     boolean existsByEtatCodeInAndStatus(List<String> etatCodes, ValidationStatus status);
+    boolean existsByWorkflowCodeAndStatus(String workflowCode, ValidationStatus status);
 
     /**
      * Dossiers arrêtés sur l'une des étapes citées.
@@ -56,6 +57,7 @@ public interface WorkflowValidationInstanceRepository extends JpaRepository<Work
      * le type de ressource borne la recherche au module qui la demande.</p>
      */
     List<WorkflowValidationInstance> findByResourceTypeAndStatus(String resourceType, ValidationStatus status);
+    List<WorkflowValidationInstance> findByStatus(ValidationStatus status);
 
     /**
      * Circuits non terminés d'une famille, ouverts par une personne donnée.

@@ -11,6 +11,8 @@ public interface CotationRisqueRepository extends JpaRepository<CotationRisque, 
 
     List<CotationRisque> findAllByRisqueIdOrderByCreatedAtDesc(UUID risqueId);
 
+    CotationRisque findFirstByRisqueIdAndTypeOrderByCreatedAtDesc(UUID risqueId, TypeCotation type);
+
     /** Une cotation de la direction dépasse-t-elle cette échelle ? */
     @Query("select count(c) > 0 from CotationRisque c where c.directionId = :directionId "
             + "and (c.probabilite > :echelle or c.gravite > :echelle)")

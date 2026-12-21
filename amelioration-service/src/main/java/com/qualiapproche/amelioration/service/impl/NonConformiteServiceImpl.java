@@ -55,6 +55,7 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import com.qualiapproche.amelioration.service.NonConformiteService;
+import com.qualiapproche.amelioration.service.DeclarationRemonteeService;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
@@ -136,6 +137,7 @@ public class NonConformiteServiceImpl
     private final PlansActionDeLaNonConformiteService plansActionService;
     private final PermissionChecker permissionChecker;
     private final NumerotationDesNonConformites numerotation;
+    private final DeclarationRemonteeService declarationRemonteeService;
 
     @Value("${frontend.url}")
     private String frontendUrl;
@@ -1662,6 +1664,9 @@ public class NonConformiteServiceImpl
             nc.setPublicationDate(LocalDateTime.now());
         }
 
+        if (etat == Etat.CLOTURE || (issue != null && "CLOSED".equalsIgnoreCase(issue.trim()))) {
+            declarationRemonteeService.publierALaCloture(nc);
+        }
         nonConformiteRepository.save(nc);
     }
 

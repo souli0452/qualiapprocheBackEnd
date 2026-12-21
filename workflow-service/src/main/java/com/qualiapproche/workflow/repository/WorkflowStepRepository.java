@@ -13,6 +13,7 @@ import java.util.Optional;
 public interface WorkflowStepRepository extends JpaRepository<WorkflowStep, Long> {
     Optional<WorkflowStep> findByNomEtapeAndWorkflow_Nom(String nomEtape, String workflowNom);
     Optional<WorkflowStep> findByNomEtapeAndWorkflow_Id(String nomEtape, java.util.UUID workflowId);
+    List<WorkflowStep> findByDelaiJoursIsNotNull();
 
     /**
      * Étapes et leurs champs de saisie en une requête.

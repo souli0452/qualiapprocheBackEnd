@@ -84,6 +84,12 @@ public class WorkflowConditionAdapter implements ITransitionCondition<IWorkflowD
             return false;
         }
 
+        String permission = pTransition.getRequiredPermission();
+        if (permission != null && !permission.isBlank()
+                && !permissionChecker.detient(permission.trim())) {
+            return false;
+        }
+
         String requiredRole = pTransition.getPermission();
         if (requiredRole == null || requiredRole.trim().isEmpty()) {
             // Transition non restreinte : ouverte à tout utilisateur authentifié.

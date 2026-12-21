@@ -23,7 +23,10 @@ public final class AdressesMessagerie {
     public static final String RAPPELS_AMELIORATION = RAPPELS_DU_CIRCUIT + SERVICE_AMELIORATION;
     /** Les rappels du circuit adressés à support-service (documents, demandes). */
     public static final String RAPPELS_SUPPORT = RAPPELS_DU_CIRCUIT + SERVICE_SUPPORT;
-    /** Les rappels du circuit adressés à planification-service (résultats de mesure du pilotage). */
+    /**
+     * Les rappels du circuit adressés à planification-service : résultats de mesure du pilotage,
+     * risques et opportunités du registre.
+     */
     public static final String RAPPELS_PLANIFICATION = RAPPELS_DU_CIRCUIT + SERVICE_PLANIFICATION;
 
     /** Les écarts d'audit publiés, d'evaluation-service vers amelioration-service, qui en ouvre les dossiers. */
@@ -41,6 +44,10 @@ public final class AdressesMessagerie {
     public static final String AVANCEMENT_DES_PLANS = "qualisira.plans-action.avancement";
     /** Les plans proposés pour un risque ou une opportunité, à engager par amelioration-service. */
     public static final String PLANS_A_ENGAGER = "qualisira.plans-action.a-engager";
+    /** Les risques et opportunités déclarés à la clôture d'une NC, vers planification-service. */
+    public static final String REMONTEES_DECLAREES = "qualisira.remontees.declarees";
+    /** Leur qualification en retour, vers amelioration-service. */
+    public static final String REMONTEES_TRAITEES = "qualisira.remontees.traitees";
 
     /** Propriété JMS qui porte le type logique du message (et non un nom de classe). */
     public static final String PROPRIETE_TYPE = "_type";
@@ -61,6 +68,8 @@ public final class AdressesMessagerie {
     public static final String TYPE_DEPOT_DE_NOTIFICATION = "depot-notification";
     public static final String TYPE_AVANCEMENT_DES_PLANS = "avancement-plans";
     public static final String TYPE_PLANS_A_ENGAGER = "plans-a-engager";
+    public static final String TYPE_REMONTEE_DECLAREE = "remontee-declaree";
+    public static final String TYPE_REMONTEE_TRAITEE = "remontee-traitee";
 
     private AdressesMessagerie() {
     }
@@ -78,7 +87,7 @@ public final class AdressesMessagerie {
         return switch (typeRessource.toUpperCase()) {
             case "DOCUMENT", "DEMANDE_DOCUMENT" -> RAPPELS_SUPPORT;
             case "NON_CONFORMITE", "PLAN_ACTION" -> RAPPELS_AMELIORATION;
-            case "RESULTAT_MESURE", "RISQUE" -> RAPPELS_PLANIFICATION;
+            case "RESULTAT_MESURE", "RISQUE", "OPPORTUNITE" -> RAPPELS_PLANIFICATION;
             default -> null;
         };
     }

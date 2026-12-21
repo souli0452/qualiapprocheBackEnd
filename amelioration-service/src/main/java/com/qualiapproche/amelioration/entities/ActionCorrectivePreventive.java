@@ -35,7 +35,5 @@ public class ActionCorrectivePreventive extends AuditEntity {
   /*  @OneToOne
     private Reclamation reclamation;
     @ManyToMany
-    private List<Risque> risques;
-    @ManyToMany
     private List<Exigence> exigences;*/
 }

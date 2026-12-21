@@ -31,5 +31,6 @@ public interface NonConformiteResumeMapper {
     @Mapping(target = "fichiers", ignore = true)
     @Mapping(target = "docRejet", ignore = true)
     @Mapping(target = "workflowState", ignore = true)
+    @Mapping(target = "remontees", ignore = true)
     NonConformiteDto versResume(NonConformite entity);
 }

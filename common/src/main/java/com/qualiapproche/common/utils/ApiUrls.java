@@ -141,12 +141,6 @@ public class ApiUrls {
 
     /* Risque urls */
 
-    public static final String RISQUE_ROOT_URL = QUALI_APPROCHE_ROOT_URL + "/risque";
-    public static final String CREATE_RISQUE = "/create";
-    public static final String GET_RISQUE_BY_ID = "/get" + "/{risqueId}";
-    public static final String GET_ALL_RISQUE = "/all";
-    public static final String UPDATE_RISQUE = "/update";
-    public static final String DELETE_RISQUE = "/delete" + "/{risqueId}";
 
     /* Non conformité urls */
 

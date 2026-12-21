@@ -26,7 +26,7 @@ public class RondeDesRevues {
     private final RisqueService risques;
 
     @Scheduled(cron = "${qualisira.risques.revues-cron:0 30 6 * * *}")
-    @SchedulerLock(name = "planification-ronde-des-revues-de-risques", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
+    @SchedulerLock(name = "risques-ronde-des-revues-de-risques", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
     public void ronde() {
         LocalDate jour = LocalDate.now();
         int rouverts = 0;

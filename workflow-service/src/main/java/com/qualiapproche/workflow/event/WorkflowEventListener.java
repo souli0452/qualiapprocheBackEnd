@@ -3,6 +3,7 @@ package com.qualiapproche.workflow.event;
 import com.qualiapproche.workflow.model.WorkflowFieldValue;
 import com.qualiapproche.workflow.model.WorkflowStep;
 import com.qualiapproche.workflow.model.WorkflowValidationInstance;
+import com.qualiapproche.workflow.model.WorkflowTransition;
 import com.qualiapproche.workflow.repository.ValidationHistoryRepository;
 import com.qualiapproche.workflow.repository.WorkflowFieldValueRepository;
 import com.qualiapproche.workflow.repository.WorkflowStepRepository;
@@ -43,7 +44,8 @@ import java.util.stream.Collectors;
  *   <li>{@code statusName} — étape atteinte, lisible par un humain (ou la décision si terminal) ;</li>
  *   <li>{@code etatCode} — état de traitement métier de l'étape ({@code VALIDATION_RS}, {@code CLOTURE}…) ;</li>
  *   <li>{@code comments} — commentaire saisi lors de la décision ;</li>
- *   <li>{@code decision} — code de la transition franchie ;</li>
+ *   <li>{@code decision} — code métier de la transition franchie ({@code REPORTER}, par exemple) ;</li>
+ *   <li>{@code transitionId} — identifiant technique de cette transition dans le circuit ;</li>
  *   <li>{@code conditionFranchie} — fait que cette transition exigeait du dossier, ou {@code null} ;</li>
  *   <li>{@code fields} — valeurs saisies lors de la décision, indexées par nom de champ ;</li>
  *   <li>{@code timestamp} — horodatage de la transition.</li>
@@ -131,11 +133,15 @@ public class WorkflowEventListener {
             boiteDEnvoi.publier(notificationId);
         }
 
-        etapeAtteinte(event.getEtatApres()).ifPresent(step -> {
-            notificateurParEmail.notifier(step, event);
-            // Second canal du même événement : la ligne déposée dans la boîte de ceux qui doivent
-            // agir. Les destinataires sont résolus une seule fois, par DestinatairesDeLEtape.
-            notificateurEnBase.notifier(step, event);
+        Optional<WorkflowStep> atteinte = etapeAtteinte(event.getEtatApres());
+        Optional<WorkflowTransition> franchie = transitionFranchie(event.getTransitionCode());
+        Optional<WorkflowStep> aNotifier = atteinte.isPresent() ? atteinte
+                : franchie.map(WorkflowTransition::getFromStep);
+        aNotifier.ifPresent(step -> {
+            notificateurParEmail.notifier(step, franchie.orElse(null), event);
+            if (atteinte.isPresent()) {
+                notificateurEnBase.notifier(step, event);
+            }
         });
     }
 
@@ -183,6 +189,17 @@ public class WorkflowEventListener {
         } catch (NumberFormatException e) {
             log.warn("Code de transition inexploitable : {}", transitionCode);
             return null;
+        }
+    }
+
+    private Optional<WorkflowTransition> transitionFranchie(String transitionCode) {
+        if (transitionCode == null || transitionCode.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return transitionRepository.findById(Long.valueOf(transitionCode));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
         }
     }
 
@@ -248,7 +265,9 @@ public class WorkflowEventListener {
         }
 
         payload.put("comments", event.getCommentaire());
-        payload.put("decision", event.getTransitionCode());
+        payload.put("decision", transitionFranchie(event.getTransitionCode())
+                .map(WorkflowTransition::codeEffectif).orElse(event.getTransitionCode()));
+        payload.put("transitionId", event.getTransitionCode());
         payload.put("conditionFranchie", conditionDeLaTransition(event.getTransitionCode()));
         payload.put("fields", champsSaisis(instance));
         payload.put("timestamp", LocalDateTime.now().toString());

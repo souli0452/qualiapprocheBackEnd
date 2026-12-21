@@ -1,13 +1,14 @@
 package com.qualiapproche.planification.risque;
 
 import com.qualiapproche.common.config.PermissionChecker;
+import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
+import com.qualiapproche.planification.pilotage.processus.ProcessusService;
 import com.qualiapproche.common.dto.DestinataireDto;
 import com.qualiapproche.common.dto.StructureDto;
 import com.qualiapproche.common.exception.BusinessException;
-import com.qualiapproche.planification.pilotage.Connexion;
-import com.qualiapproche.planification.pilotage.habilitation.Habilitations;
 import com.qualiapproche.planification.pilotage.journal.Journal;
-import com.qualiapproche.planification.pilotage.processus.ProcessusService;
+import com.qualiapproche.planification.pilotage.journal.JournalPilotageRepository;
+import com.qualiapproche.planification.risque.categorie.CategorieService;
 import com.qualiapproche.planification.risque.reglages.ReglagesRisques;
 import com.qualiapproche.planification.risque.reglages.ReglagesRisquesService;
 import org.junit.jupiter.api.AfterEach;
@@ -47,10 +48,14 @@ class RisqueServiceTest {
     private final Habilitations habilitations = mock(Habilitations.class);
     private final NumerotationDesRisques numerotation = mock(NumerotationDesRisques.class);
     private final Journal journal = mock(Journal.class);
+    private final JournalPilotageRepository historique = mock(JournalPilotageRepository.class);
     private final PermissionChecker perm = mock(PermissionChecker.class);
     private final CircuitDesRisques circuit = mock(CircuitDesRisques.class);
+    private final MoyenMaitriseRepository moyens = mock(MoyenMaitriseRepository.class);
+    private final CategorieService categories = mock(CategorieService.class);
     private final RisqueService service = new RisqueService(depot, cotations, reglages, processus, habilitations,
-            numerotation, journal, perm, circuit);
+            numerotation, journal, historique, perm, circuit, moyens, categories);
+    private static final UUID ACHATS = UUID.randomUUID();
 
     @BeforeEach
     void preparer() {
@@ -107,9 +112,9 @@ class RisqueServiceTest {
         assertThat(cree.manquants()).containsExactly("Événement redouté", "Catégorie", "Source", "Responsable");
         assertThat(cree.courante()).isNull();
         verify(journal).creation(any());
-        // Le circuit s'ouvre à l'identification ; aucun fait n'est encore établi.
+        // Le circuit s'ouvre à l'identification ; seule l'absence de plan non soldé est déjà établie.
         verify(circuit).ouvrir(any(Risque.class));
-        verify(circuit, never()).declarer(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+        verify(circuit).declarer(any(), eq("RISQUE_AUCUN_PLAN_NON_SOLDE"), eq(true));
     }
 
     @Test
@@ -187,6 +192,62 @@ class RisqueServiceTest {
     }
 
     @Test
+    @DisplayName("Avec la règle P × G × (1 − maîtrise), l'actuelle exige la maîtrise ; la cotation garde son paramétrage")
+    void coter_avec_la_maitrise() {
+        ReglagesRisques regles = ReglagesRisques.parDefaut();
+        regles.setRegleCalcul(com.qualiapproche.planification.risque.reglages.RegleCalcul.PRODUIT_MAITRISE);
+        when(reglages.deLaDirection(DIRECTION)).thenReturn(regles);
+        Risque risque = existant(StatutRisque.EN_ANALYSE, MOI, "declarant-1");
+
+        service.coter(risque.getId(), new CotationSaisie(TypeCotation.BRUTE, 4, 5, null, 3));
+        assertThat(risque.getScoreBrut()).isEqualTo(20);
+        assertThat(risque.cote(TypeCotation.BRUTE).maitrise()).isNull();
+
+        assertThatThrownBy(() -> service.coter(risque.getId(), new CotationSaisie(TypeCotation.ACTUELLE, 4, 5, null)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("maîtrise");
+        assertThatThrownBy(() -> service.coter(risque.getId(), new CotationSaisie(TypeCotation.ACTUELLE, 4, 5, null, 9)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("de 1 à 4");
+
+        RisqueDto cote = service.coter(risque.getId(), new CotationSaisie(TypeCotation.ACTUELLE, 4, 5, null, 3));
+        assertThat(cote.actuelle().score()).isEqualTo(10);
+        assertThat(cote.actuelle().maitrise()).isEqualTo(3);
+        assertThat(cote.actuelle().libelleProbabilite()).isEqualTo("Probable");
+        assertThat(cote.actuelle().decideur()).isEqualTo("Direction");
+        ArgumentCaptor<CotationRisque> enregistrees = ArgumentCaptor.forClass(CotationRisque.class);
+        verify(cotations, org.mockito.Mockito.times(2)).save(enregistrees.capture());
+        CotationRisque actuelle = enregistrees.getAllValues().get(1);
+        assertThat(actuelle.getCoefficientMaitrise()).isEqualTo(0.5);
+        assertThat(actuelle.getRegleCalcul()).isEqualTo(com.qualiapproche.planification.risque.reglages.RegleCalcul.PRODUIT_MAITRISE);
+        assertThat(actuelle.getEchelleProbabilite()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("Passer de 5 à 3 niveaux projette les cotations des fiches et les reclasse ; les faits sont redéclarés")
+    void reclassement_apres_changement_d_echelle() {
+        Risque risque = existant(StatutRisque.EN_TRAITEMENT, "responsable-1", MOI);
+        risque.noter(TypeCotation.BRUTE, 4, 5, null, 20);
+        risque.noter(TypeCotation.ACTUELLE, 2, 3, 2, 6);
+        when(depot.findAllByDirectionIdOrderByReferenceDesc(DIRECTION)).thenReturn(List.of(risque));
+        ReglagesRisques trois = ReglagesRisques.parDefaut();
+        trois.setEchelleProbabilite(3);
+        trois.setEchelleGravite(3);
+        trois.setSeuilModere(3);
+        trois.setSeuilEleve(5);
+        trois.setSeuilCritique(7);
+        trois.setSeuilAppetence(4);
+        when(reglages.deLaDirection(DIRECTION)).thenReturn(trois);
+
+        service.surReglagesModifies(new com.qualiapproche.planification.risque.reglages.ReglagesRisquesModifies(
+                DIRECTION, 5, 5, 4));
+
+        assertThat(risque.cote(TypeCotation.BRUTE)).isEqualTo(new CoteDuRisque(3, 3, null, 9));
+        assertThat(risque.cote(TypeCotation.ACTUELLE)).isEqualTo(new CoteDuRisque(2, 2, 2, 4));
+        verify(journal).modifications(any(), anyMap(), anyMap());
+        // Actuelle 4 sur 3 × 3 : revenue dans l'appétence (4), la clôture s'ouvre.
+        verify(circuit).declarer(risque.getId(), "RISQUE_CLOTURABLE", true);
+    }
+
+    @Test
     @DisplayName("Une cotation hors de l'échelle est refusée")
     void cotation_hors_echelle() {
         Risque risque = existant(StatutRisque.EN_ANALYSE, MOI, "declarant-1");
@@ -223,17 +284,33 @@ class RisqueServiceTest {
     }
 
     @Test
+    @DisplayName("La catégorie choisie est contrôlée par le paramétrage et son chemin recopié sur la fiche")
+    void categorie_parametree() {
+        Risque risque = existant(StatutRisque.BROUILLON, MOI, MOI);
+        when(categories.exigerPour(ACHATS, com.qualiapproche.planification.surveillance.TypeElementRO.RISQUE, null))
+                .thenReturn("Fournisseurs › Achats");
+        RisqueSaisie saisie = new RisqueSaisie("Rupture d'approvisionnement", null, PROCESSUS, ACHATS, null, null, null,
+                null, null, null, null, null, List.of(), List.of(), null, null);
+
+        RisqueDto modifie = service.modifier(risque.getId(), saisie);
+
+        assertThat(modifie.categorieId()).isEqualTo(ACHATS);
+        assertThat(modifie.categorie()).isEqualTo("Fournisseurs › Achats");
+        assertThat(modifie.manquants()).doesNotContain("Catégorie");
+    }
+
+    @Test
     @DisplayName("Une fiche complétée déclare au moteur les faits qui ouvrent la soumission, une seule fois")
     void faits_declares() {
         Risque risque = existant(StatutRisque.BROUILLON, MOI, MOI);
         RisqueSaisie complete = new RisqueSaisie("Rupture d'approvisionnement", "Arrêt de la production", PROCESSUS,
-                "Achats", SourceIdentification.ATELIER, MOI, "Moi", null, null, null, null, null,
+                ACHATS, SourceIdentification.ATELIER, MOI, "Moi", null, null, null, null, null,
                 List.of("Fournisseur unique"), List.of("Retard de livraison"), OptionTraitement.REDUIRE, null);
 
         service.modifier(risque.getId(), complete);
         verify(circuit).declarer(risque.getId(), "RISQUE_FICHE_COMPLETE", true);
         verify(circuit).declarer(risque.getId(), "RISQUE_OPTION_TRAITER", true);
-        assertThat(risque.getFaits()).isEqualTo("RISQUE_FICHE_COMPLETE,RISQUE_OPTION_TRAITER");
+        assertThat(risque.getFaits()).isEqualTo("RISQUE_AUCUN_PLAN_NON_SOLDE,RISQUE_FICHE_COMPLETE,RISQUE_OPTION_TRAITER");
 
         service.modifier(risque.getId(), complete);
         verify(circuit, org.mockito.Mockito.times(1)).declarer(risque.getId(), "RISQUE_FICHE_COMPLETE", true);
@@ -296,6 +373,56 @@ class RisqueServiceTest {
     }
 
     @Test
+    @DisplayName("L'entrée en traitement fixe l'échéance selon la criticité courante ; un risque faible n'en a pas")
+    void echeance_selon_la_criticite() {
+        List<Integer> scores = java.util.Arrays.asList(15, 10, 5, 4, null);
+        List<Integer> delais = java.util.Arrays.asList(30, 60, 90, null, null);
+        for (int i = 0; i < scores.size(); i++) {
+            Risque risque = existant(StatutRisque.A_VALIDER, MOI, MOI);
+            risque.setScoreActuel(scores.get(i));
+
+            RisqueDto enTraitement = service.lire(risque.getId());
+            service.surDecisionDuCircuit(risque.getId(), "EN_COURS", "EN_TRAITEMENT", "VALIDER_LE_TRAITEMENT", null);
+
+            Integer delai = delais.get(i);
+            assertThat(risque.getDateEcheanceTraitement()).as("score %s", scores.get(i))
+                    .isEqualTo(delai == null ? null : java.time.LocalDate.now().plusDays(delai));
+            assertThat(enTraitement.dateEcheanceTraitement()).isNull();
+        }
+    }
+
+    @Test
+    @DisplayName("Une nouvelle cotation ne déplace pas l'échéance du traitement ouvert ; sa sortie l'efface")
+    void echeance_figee_puis_effacee() {
+        Risque risque = existant(StatutRisque.A_VALIDER, MOI, MOI);
+        risque.setScoreActuel(10);
+        service.surDecisionDuCircuit(risque.getId(), "EN_COURS", "EN_TRAITEMENT", "VALIDER_LE_TRAITEMENT", null);
+        java.time.LocalDate echeance = risque.getDateEcheanceTraitement();
+
+        risque.setScoreActuel(20);
+        service.surDecisionDuCircuit(risque.getId(), "EN_COURS", "EN_TRAITEMENT", "VALIDER_LE_TRAITEMENT", null);
+        assertThat(risque.getDateEcheanceTraitement()).isEqualTo(echeance);
+
+        service.surDecisionDuCircuit(risque.getId(), "EN_COURS", "EN_SUIVI", "TRAITEMENT_REALISE", null);
+        assertThat(risque.getDateEcheanceTraitement()).isNull();
+    }
+
+    @Test
+    @DisplayName("Le registre signale un traitement en retard, jamais un risque qui a quitté le traitement")
+    void retard_dans_le_registre() {
+        Risque risque = existant(StatutRisque.EN_TRAITEMENT, MOI, MOI);
+        risque.setDateEcheanceTraitement(java.time.LocalDate.now().minusDays(1));
+        assertThat(RisqueService.resume(risque, ReglagesRisques.parDefaut()).traitementEnRetard()).isTrue();
+
+        risque.setDateEcheanceTraitement(java.time.LocalDate.now());
+        assertThat(RisqueService.resume(risque, ReglagesRisques.parDefaut()).traitementEnRetard()).isFalse();
+
+        risque.setStatut(StatutRisque.EN_SUIVI);
+        risque.setDateEcheanceTraitement(java.time.LocalDate.now().minusDays(1));
+        assertThat(RisqueService.resume(risque, ReglagesRisques.parDefaut()).traitementEnRetard()).isFalse();
+    }
+
+    @Test
     @DisplayName("Le relevé des plans ouvre la fin du traitement ; un relevé attardé est écarté")
     void avancement_des_plans() {
         Risque risque = existant(StatutRisque.EN_TRAITEMENT, "responsable-1", MOI);
@@ -323,6 +450,7 @@ class RisqueServiceTest {
         risque.setFaits("RISQUE_FICHE_COMPLETE,RISQUE_OPTION_TRAITER");
         risque.setEvenementRedoute("Arrêt");
         risque.setCategorie("Achats");
+        risque.setCategorieId(ACHATS);
         risque.setSource(SourceIdentification.AUDIT);
         risque.setOptionTraitement(OptionTraitement.REDUIRE);
 
@@ -353,6 +481,41 @@ class RisqueServiceTest {
                     .isInstanceOf(BusinessException.class)
                     .extracting(e -> ((BusinessException) e).getStatus()).isEqualTo(HttpStatus.CONFLICT);
             verify(circuit, never()).ouvrirLaRevue(autre);
+        }
+    }
+
+    @Test
+    @DisplayName("Depuis une alerte, le responsable rouvre un risque sous surveillance sans être gestionnaire")
+    void reouverture_sur_alerte() {
+        Risque risque = existant(StatutRisque.SOUS_SURVEILLANCE, "responsable-1", MOI);
+        risque.setDateProchaineRevue(java.time.LocalDate.now().plusMonths(2));
+
+        boolean rouvert = service.rouvrirSurAlerte(risque.getId(), "Alerte KRI_SEUIL_CRITIQUE — Seuil franchi");
+
+        assertThat(rouvert).isTrue();
+        assertThat(risque.getStatut()).isEqualTo(StatutRisque.A_REEVALUER);
+        verify(circuit).ouvrirLaRevue(risque);
+        verify(journal).action(any(), eq(com.qualiapproche.planification.pilotage.journal.ActionJournal.REOUVERTURE),
+                eq("statut"), eq(StatutRisque.SOUS_SURVEILLANCE),
+                eq("A_REEVALUER — Alerte KRI_SEUIL_CRITIQUE — Seuil franchi"));
+    }
+
+    @Test
+    @DisplayName("Depuis une alerte, un risque déjà dans son circuit garde son statut ; clos ou archivé, il est refusé")
+    void reouverture_sur_alerte_selon_le_statut() {
+        Risque enTraitement = existant(StatutRisque.EN_TRAITEMENT, "responsable-1", MOI);
+        assertThat(service.rouvrirSurAlerte(enTraitement.getId(), "Alerte")).isFalse();
+        assertThat(enTraitement.getStatut()).isEqualTo(StatutRisque.EN_TRAITEMENT);
+        verify(circuit, never()).ouvrirLaRevue(enTraitement);
+
+        Risque clos = existant(StatutRisque.CLOS, "responsable-1", MOI);
+        Risque archive = existant(StatutRisque.SOUS_SURVEILLANCE, "responsable-1", MOI);
+        archive.setArchive(true);
+        for (Risque refuse : List.of(clos, archive)) {
+            assertThatThrownBy(() -> service.rouvrirSurAlerte(refuse.getId(), "Alerte"))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting(e -> ((BusinessException) e).getStatus()).isEqualTo(HttpStatus.CONFLICT);
+            verify(circuit, never()).ouvrirLaRevue(refuse);
         }
     }
 
@@ -411,5 +574,74 @@ class RisqueServiceTest {
         service.coter(risque.getId(), new CotationSaisie(TypeCotation.ACTUELLE, 2, 2, null));
         assertThat(risque.getActuelleCoteeLe()).isNotNull();
         verify(circuit).declarer(risque.getId(), "RISQUE_REVUE_MAITRISE", true);
+    }
+
+    @Test
+    @DisplayName("La cotation actuelle ne dépasse la brute qu'avec un commentaire justificatif")
+    void coherence_des_cotations() {
+        Risque risque = existant(StatutRisque.EN_ANALYSE, MOI, MOI);
+        risque.setScoreBrut(9);
+
+        assertThatThrownBy(() -> service.coter(risque.getId(),
+                new CotationSaisie(TypeCotation.ACTUELLE, 3, 4, "  ")))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("commentaire justificatif");
+        verify(cotations, never()).save(any());
+
+        service.coter(risque.getId(), new CotationSaisie(TypeCotation.ACTUELLE, 3, 4, "Nouvelle menace"));
+        assertThat(risque.getScoreActuel()).isEqualTo(12);
+    }
+
+    @Test
+    @DisplayName("Une nouvelle brute sous l'actuelle exige que l'actuelle soit déjà justifiée")
+    void brute_devenue_inferieure() {
+        Risque risque = existant(StatutRisque.EN_ANALYSE, MOI, MOI);
+        risque.setScoreActuel(12);
+        when(cotations.findFirstByRisqueIdAndTypeOrderByCreatedAtDesc(risque.getId(), TypeCotation.ACTUELLE))
+                .thenReturn(CotationRisque.builder().commentaire(null).build());
+
+        assertThatThrownBy(() -> service.coter(risque.getId(), new CotationSaisie(TypeCotation.BRUTE, 2, 4, null)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("commentaire justificatif");
+        verify(cotations, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("L'archivage fige la fiche et le désarchivage restaure son état, avec historique")
+    void archivage_et_desarchivage() {
+        when(perm.detient(PermissionsRisques.GESTION)).thenReturn(true);
+        Risque risque = existant(StatutRisque.CLOS, MOI, MOI);
+
+        assertThat(service.archiver(risque.getId()).archive()).isTrue();
+        assertThatThrownBy(() -> service.modifier(risque.getId(), saisie("Intitulé corrigé", PROCESSUS)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getStatus()).isEqualTo(HttpStatus.CONFLICT);
+        verify(journal).action(any(), eq(com.qualiapproche.planification.pilotage.journal.ActionJournal.ARCHIVAGE),
+                eq("archive"), eq(false), eq(true));
+
+        assertThat(service.desarchiver(risque.getId()).archive()).isFalse();
+        verify(journal).action(any(), eq(com.qualiapproche.planification.pilotage.journal.ActionJournal.DESARCHIVAGE),
+                eq("archive"), eq(true), eq(false));
+    }
+
+    @Test
+    @DisplayName("Un risque dont le circuit est actif ne peut pas être archivé")
+    void archivage_actif_refuse() {
+        when(perm.detient(PermissionsRisques.GESTION)).thenReturn(true);
+        Risque risque = existant(StatutRisque.EN_TRAITEMENT, MOI, MOI);
+
+        assertThatThrownBy(() -> service.archiver(risque.getId()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getStatus()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(risque.isArchive()).isFalse();
+    }
+
+    @Test
+    @DisplayName("L'historique est borné à la direction et au risque demandé")
+    void historique_du_risque() {
+        Risque risque = existant(StatutRisque.CLOS, MOI, MOI);
+        when(historique.findAllByDirectionIdAndEntiteIdOrderByCreatedAtDesc(DIRECTION, risque.getId()))
+                .thenReturn(List.of());
+
+        assertThat(service.historique(risque.getId())).isEmpty();
+        verify(historique).findAllByDirectionIdAndEntiteIdOrderByCreatedAtDesc(DIRECTION, risque.getId());
     }
 }

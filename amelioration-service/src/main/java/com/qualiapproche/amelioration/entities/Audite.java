@@ -38,8 +38,6 @@ public class Audite extends AuditEntity {
   /*  @ManyToMany
     private List<Produit> produits;
     @OneToMany
-    private List<Risque> risques;
-    @OneToMany
     private List<NonConformite> nonConformites;
     @ManyToMany
     private List<Exigence> exigences;

@@ -36,7 +36,8 @@ class CourrielsDesCircuitsLivresTest {
             "DOCUMENT", WorkflowDataInitializer::circuitDocumentParDefaut,
             "DEMANDE_DOCUMENT", WorkflowDataInitializer::circuitDemandeDocumentParDefaut,
             "RESULTAT_MESURE", WorkflowDataInitializer::circuitResultatMesureParDefaut,
-            "RISQUE", WorkflowDataInitializer::circuitRisqueParDefaut);
+            "RISQUE", WorkflowDataInitializer::circuitRisqueParDefaut,
+            "OPPORTUNITE", WorkflowDataInitializer::circuitOpportuniteParDefaut);
 
     /**
      * Gabarits génériques d'avant la refonte : ils parlent tous de non-conformité, et aucun circuit
@@ -62,6 +63,17 @@ class CourrielsDesCircuitsLivresTest {
                         .isTrue();
             }
         }
+    }
+
+    @Test
+    @DisplayName("Chaque gabarit propre à une transition existe au classpath")
+    void gabaritsDesTransitions_tousPresents() {
+        CIRCUITS.values().forEach(circuit -> circuit.get().getSteps().stream()
+                .flatMap(etape -> etape.getTransitions().stream())
+                .map(com.qualiapproche.workflow.model.WorkflowTransition::getEmailTemplateCode)
+                .filter(code -> code != null && !code.isBlank())
+                .forEach(code -> assertThat(new ClassPathResource("templates/" + code + ".html").exists())
+                        .as("modèle de transition %s", code).isTrue()));
     }
 
     @Test

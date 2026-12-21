@@ -4,7 +4,6 @@ import com.qualiapproche.common.dto.maitrise.AuditDuProcessusDto;
 import com.qualiapproche.common.dto.maitrise.DemandeDocumentDuProcessusDto;
 import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.planification.pilotage.processus.ProcessusService;
-import com.qualiapproche.planification.risque.PermissionsRisques;
 import com.qualiapproche.planification.risque.RisqueResumeDto;
 import com.qualiapproche.planification.risque.RisqueService;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +31,8 @@ public class MaitriseDuProcessusService {
     static final String STATUT_AUDIT_CLOS = "CLOTURE";
     static final String STATUT_AUDIT_ANNULE = "ANNULE";
     static final String DEMANDE_EN_COURS = "EN_COURS";
+    static final String RSK_READ = "RSK_READ";
+    static final String RSK_MANAGE = "RSK_MANAGE";
 
     private final ProcessusService processus;
     private final AmeliorationClient amelioration;
@@ -50,12 +51,9 @@ public class MaitriseDuProcessusService {
                 risquesDuProcessus(processusId));
     }
 
-    /**
-     * Les risques du processus, lus dans ce service même. Comme pour les modules voisins, l'onglet
-     * est indisponible à qui le registre n'est pas ouvert, sans bloquer les autres.
-     */
+    /** Les risques du processus, lus dans le registre de la direction de l'appelant, archives exclues. */
     private OngletDto<RisqueResumeDto> risquesDuProcessus(UUID processusId) {
-        if (!perm.detient(PermissionsRisques.LECTURE, PermissionsRisques.GESTION)) {
+        if (!perm.detient(RSK_READ, RSK_MANAGE)) {
             return OngletDto.indisponible(REGISTRE_FERME);
         }
         return onglet("risques", () -> risques.registre(processusId, null, false), RisqueResumeDto::enCours);

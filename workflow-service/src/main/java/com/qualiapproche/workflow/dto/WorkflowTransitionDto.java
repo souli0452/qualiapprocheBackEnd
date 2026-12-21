@@ -76,6 +76,14 @@ public class WorkflowTransitionDto {
             example = "RESPONSABLE_QUALITE")
     private String requiredRole;
 
+    @Schema(description = "Permission applicative exigée en plus du rôle ou de la désignation "
+            + "personnelle. Les deux contrôles sont cumulatifs.", example = "RSK_VALIDATE")
+    private String requiredPermission;
+
+    @Schema(description = "Modèle de courriel propre à cette décision. Vide, celui de l'étape "
+            + "d'origine est utilisé.", example = "risqueRejete")
+    private String emailTemplateCode;
+
     /**
      * Code de l'étape de destination : clé désignant la cible, stable dans le temps et connue de
      * l'appelant avant même l'enregistrement du circuit.

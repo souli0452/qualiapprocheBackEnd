@@ -1,6 +1,7 @@
 package com.qualiapproche.planification.risque;
 
 import com.qualiapproche.common.base.AuditEntity;
+import com.qualiapproche.planification.risque.reglages.RegleCalcul;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,7 +16,8 @@ import java.util.UUID;
 
 /**
  * Une cotation datée d'un risque. Rien ne s'efface : la suite des cotations est l'historique du
- * risque (réponse C15). Le niveau est celui des seuils du jour de la cotation.
+ * risque (réponse C15). Elle garde le paramétrage qui l'a classée — échelles, règle, version — et
+ * reste lisible avec son échelle d'origine quand le paramétrage change (UC-01, UC-03).
  */
 @Getter
 @Setter
@@ -47,4 +49,25 @@ public class CotationRisque extends AuditEntity {
 
     @Column(name = "commentaire", columnDefinition = "text")
     private String commentaire;
+
+    /** Le rang du niveau de maîtrise retenu ; nul pour la cotation brute. */
+    @Column(name = "maitrise")
+    private Integer maitrise;
+
+    @Column(name = "coefficient_maitrise")
+    private Double coefficientMaitrise;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "regle_calcul", nullable = false, length = 25)
+    private RegleCalcul regleCalcul;
+
+    @Column(name = "echelle_probabilite", nullable = false)
+    private int echelleProbabilite;
+
+    @Column(name = "echelle_gravite", nullable = false)
+    private int echelleGravite;
+
+    /** La version du paramétrage qui a classé la cotation. */
+    @Column(name = "version_reglages", nullable = false)
+    private long versionReglages;
 }

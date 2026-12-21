@@ -63,9 +63,6 @@ public class ActionCorrectivePreventiveDto extends AuditEntityDto {
     @Schema(description = "Réclamation à l'origine de l'action, lorsqu'elle en procède.")
     private ReclamationDto reclamation;
 
-    @Schema(description = "Risques que l'action entend réduire.")
-    private List<RisqueDto> risques;
-
     @Schema(description = "Exigences que l'action permet de satisfaire.")
     private List<ExigenceDto> exigences;
 }

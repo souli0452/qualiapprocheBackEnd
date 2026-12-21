@@ -17,6 +17,8 @@ public record RisqueDto(
         String evenementRedoute,
         UUID processusId,
         String processusLibelle,
+        UUID categorieId,
+        @Schema(description = "Chemin de la catégorie, « Catégorie › Sous-catégorie ».")
         String categorie,
         ValeurDto source,
         String responsableId,
@@ -34,6 +36,10 @@ public record RisqueDto(
         boolean archive,
         @Schema(description = "Prochaine revue d'un risque sous surveillance.")
         LocalDate dateProchaineRevue,
+        @Schema(description = "Échéance du traitement en cours, calculée selon sa criticité à son ouverture.")
+        LocalDate dateEcheanceTraitement,
+        @Schema(description = "Vrai quand le traitement est encore ouvert après son échéance.")
+        boolean traitementEnRetard,
         CriticiteDto brute,
         CriticiteDto actuelle,
         CriticiteDto cible,
@@ -44,6 +50,8 @@ public record RisqueDto(
         int plansSoldes,
         @Schema(description = "Champs à renseigner avant la soumission ; vide si la fiche est complète.")
         List<String> manquants,
+        @Schema(description = "Moyens de maîtrise existants, avec leur efficacité (US-12).")
+        List<MoyenMaitriseDto> moyensMaitrise,
         String creePar,
         LocalDateTime creeLe,
         long version) {

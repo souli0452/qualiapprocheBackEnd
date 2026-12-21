@@ -149,6 +149,19 @@ public class WorkflowValidationInstance implements IWorkflowData {
 
     private LocalDateTime completedAt;
 
+    @Column(name = "etape_entree_le", nullable = false)
+    @Builder.Default
+    private LocalDateTime etapeEntreeLe = LocalDateTime.now();
+
+    @Column(name = "r1_envoyee_le")
+    private LocalDateTime r1EnvoyeeLe;
+
+    @Column(name = "r2_envoyee_le")
+    private LocalDateTime r2EnvoyeeLe;
+
+    @Column(name = "escalade_envoyee_le")
+    private LocalDateTime escaladeEnvoyeeLe;
+
     @Transient
     private Etat etatCourant;
 

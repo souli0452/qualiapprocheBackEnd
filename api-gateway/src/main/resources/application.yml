@@ -247,15 +247,14 @@ gateway:
       - /referentiel-service/api/v1/licence
 
     # Module exigé selon le début du chemin ; le préfixe le plus long l'emporte. Les réclamations
-    # et les risques vivent dans le même service que les non-conformités, et relèvent pourtant de
-    # modules distincts — d'où les préfixes fins.
+    # vivent dans le même service que les non-conformités, et les risques dans le même service que
+    # le pilotage, et relèvent pourtant de modules distincts — d'où les préfixes fins.
     #
     # Un chemin qui ne figure pas ici n'exige aucun module : seule la validité de la licence est
     # vérifiée. C'est le cas de la configuration, des utilisateurs et du moteur de workflow, qui
     # sert tous les modules à la fois.
     modules:
       /amelioration-service/api/v1/reclamation: RECLAMATION
-      /amelioration-service/api/v1/risque: RISQUE
       /amelioration-service: NON_CONFORMITE
       /support-service: DOCUMENTAIRE
       /referentiel-service/api/v1/formation: FORMATION
@@ -275,3 +274,11 @@ gateway:
       /ia-service: ASSISTANT_IA
       # Le pilotage par processus (M15) vit dans planification-service, laissé vide par le départ de l'audit.
       /planification-service: PILOTAGE
+      # Le module Risques et opportunités y est hébergé à côté du pilotage, sous sa propre licence.
+      /planification-service/api/v1/risques: RISQUE
+      /planification-service/api/v1/opportunites: RISQUE
+      /planification-service/api/v1/remontees: RISQUE
+      /planification-service/api/v1/liens-contexte: RISQUE
+      /planification-service/api/v1/referentiel-contexte: RISQUE
+      /planification-service/api/v1/alertes-surveillance: RISQUE
+      /planification-service/api/v1/indicateurs-suivi: RISQUE

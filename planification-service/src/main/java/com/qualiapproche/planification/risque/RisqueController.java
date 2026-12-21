@@ -1,7 +1,9 @@
 package com.qualiapproche.planification.risque;
 
 import com.qualiapproche.common.annotation.RequirePermissions;
+import com.qualiapproche.planification.pilotage.journal.JournalDto;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -19,8 +21,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Le registre des risques. Se lit avec {@code risque-read} ; un risque se déclare et sa fiche se
- * complète avec {@code risque-submit}, et le service vérifie ensuite qui peut modifier quelle fiche.
+ * Le registre des risques. Se lit avec {@code RSK_READ} ; un risque se déclare et sa fiche se
+ * complète avec {@code RSK_SUBMIT}, et le service vérifie ensuite qui peut modifier quelle fiche.
  */
 @RestController
 @RequiredArgsConstructor
@@ -42,8 +44,22 @@ public class RisqueController {
     public ResponseEntity<List<RisqueResumeDto>> registre(
             @RequestParam(value = "processusId", required = false) UUID processusId,
             @RequestParam(value = "statut", required = false) StatutRisque statut,
-            @RequestParam(value = "archives", defaultValue = "false") boolean archives) {
-        return ResponseEntity.ok(service.registre(processusId, statut, archives));
+            @RequestParam(value = "archives", defaultValue = "false") boolean archives,
+            @Parameter(description = "Catégorie paramétrée ; ses sous-catégories sont retenues avec elle.")
+            @RequestParam(value = "categorieId", required = false) UUID categorieId,
+            @Parameter(description = "Niveau de la cotation regardée (tuile « Critique » du tableau de bord).")
+            @RequestParam(value = "niveau", required = false) NiveauCriticite niveau,
+            @Parameter(description = "Cotation regardée : ACTUELLE (la courante, par défaut), BRUTE ou CIBLE.")
+            @RequestParam(value = "vue", required = false) TypeCotation vue,
+            @Parameter(description = "Case de la cartographie : probabilité.")
+            @RequestParam(value = "probabilite", required = false) Integer probabilite,
+            @Parameter(description = "Case de la cartographie : gravité.")
+            @RequestParam(value = "gravite", required = false) Integer gravite,
+            @RequestParam(value = "horsAppetence", required = false) Boolean horsAppetence,
+            @Parameter(description = "Vrai : seulement les risques ni clos ni rejetés.")
+            @RequestParam(value = "enCours", defaultValue = "false") boolean enCours) {
+        return ResponseEntity.ok(service.registre(new FiltreRisques(processusId, statut, archives, categorieId, niveau, vue,
+                probabilite, gravite, horsAppetence, enCours)));
     }
 
     @Operation(summary = "Les listes du module", description = "Statuts, sources, options de traitement, types de cotation, niveaux.")
@@ -58,6 +74,13 @@ public class RisqueController {
     @GetMapping("/{id}")
     public ResponseEntity<RisqueDto> lire(@PathVariable("id") UUID id) {
         return ResponseEntity.ok(service.lire(id));
+    }
+
+    @Operation(summary = "L'historique du risque", description = "Créations, modifications, décisions et archivages, du plus récent au plus ancien.")
+    @PreAuthorize("@perm.canRead(this)")
+    @GetMapping("/{id}/historique")
+    public ResponseEntity<List<JournalDto>> historique(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok(service.historique(id));
     }
 
     @Operation(summary = "Déclarer un risque", description = "Créé au brouillon, avec sa référence R-AAAA-NNN.")
@@ -75,8 +98,22 @@ public class RisqueController {
         return ResponseEntity.ok(service.modifier(id, saisie));
     }
 
+    @Operation(summary = "Archiver un risque", description = "Réservé à RSK_MANAGE ; le risque reste consultable mais ne se modifie plus.")
+    @PreAuthorize("@perm.canUpdate(this)")
+    @PostMapping("/{id}/archivage")
+    public ResponseEntity<RisqueDto> archiver(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok(service.archiver(id));
+    }
+
+    @Operation(summary = "Désarchiver un risque", description = "Réservé à RSK_MANAGE ; restaure sa visibilité sans changer son statut.")
+    @PreAuthorize("@perm.canUpdate(this)")
+    @PostMapping("/{id}/desarchivage")
+    public ResponseEntity<RisqueDto> desarchiver(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok(service.desarchiver(id));
+    }
+
     @Operation(summary = "Rouvrir un risque",
-            description = "Par le gestionnaire des risques (risque-manage), motif obligatoire : un risque sous surveillance "
+            description = "Par le gestionnaire des risques (RSK_MANAGE), motif obligatoire : un risque sous surveillance "
                     + "ou clos repart en réévaluation dans une nouvelle instance du circuit de revue.")
     @PreAuthorize("@perm.canUpdate(this)")
     @PostMapping("/{id}/reouverture")

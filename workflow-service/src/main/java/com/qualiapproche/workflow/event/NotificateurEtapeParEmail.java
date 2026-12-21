@@ -61,7 +61,25 @@ public class NotificateurEtapeParEmail {
      */
     @Async
     public void notifier(WorkflowStep step, TransitionFranchieEvent event) {
-        String templateCode = step.getEmailTemplateCode();
+        notifier(step, null, event);
+    }
+
+    @Async
+    public void notifier(WorkflowStep step, com.qualiapproche.workflow.model.WorkflowTransition transition,
+                         TransitionFranchieEvent event) {
+        String templateCode = transition != null && transition.getEmailTemplateCode() != null
+                && !transition.getEmailTemplateCode().isBlank()
+                ? transition.getEmailTemplateCode() : step.getEmailTemplateCode();
+        if (templateCode == null || templateCode.isBlank()) {
+            return;
+        }
+        notifier(step, templateCode, event, destinatairesDeLEtape.resoudre(step, event));
+    }
+
+    /** Relance ou escalade, dont les destinataires ont déjà été résolus par la tâche quotidienne. */
+    @Async
+    public void notifier(WorkflowStep step, String templateCode, TransitionFranchieEvent event,
+                         List<DestinataireDto> destinataires) {
         if (templateCode == null || templateCode.isBlank()) {
             return;
         }
@@ -71,29 +89,17 @@ public class NotificateurEtapeParEmail {
             log.warn("Modèle d'e-mail introuvable pour le code '{}'.", templateCode);
             return;
         }
-
-        List<DestinataireDto> destinataires = destinatairesDeLEtape.resoudre(step, event);
         if (destinataires.isEmpty()) {
-            log.warn("Étape « {} » atteinte : aucun utilisateur joignable ne porte le rôle {}. "
-                            + "Personne n'est prévenu.",
-                    step.getNomEtape(), step.getResponsableRole());
+            log.warn("Étape « {} » : aucun destinataire joignable pour le courriel {}.",
+                    step.getNomEtape(), templateCode);
             return;
         }
 
         for (DestinataireDto destinataire : destinataires) {
-            // Un envoi par destinataire plutôt qu'un envoi groupé : le corps du message reprend
-            // le nom de la personne, et l'échec de l'un ne prive pas les autres.
             try {
-                // Rendu ici, puis déposé dans la boîte d'envoi : un serveur SMTP indisponible ou un
-                // mot de passe expiré ne perd plus le courriel, le courtier le relivre jusqu'à sa
-                // remise. Le responsable qualité est mis en copie de ce qui sort d'une
-                // non-conformité : décidé ici, à l'unique point d'émission des courriels d'étape.
                 Map<String, String> variables = variables(template, step, event, destinataire);
                 String copie = copieAuResponsableQualite.pour(event.getResourceType());
                 String sujet = RenduDesCourriels.sujet(template.getSubject(), variables);
-                // Modèle à contenu : rempli, puis mis en page dans le gabarit maître par la remise.
-                // Modèle sans contenu (mode avancé, ou retouché avant le gabarit maître) : son
-                // corps HTML part tel qu'il a été écrit.
                 if (template.getContenu() != null) {
                     courriels.envoyerGabarit(destinataire.getEmail(), copie, sujet,
                             com.qualiapproche.workflow.service.RemplissageDuContenu.remplir(template.getContenu(), variables),
@@ -103,7 +109,6 @@ public class NotificateurEtapeParEmail {
                             rendu.corps(template.getBody(), variables), "etape-" + templateCode);
                 }
             } catch (Exception e) {
-                // Seul le rendu ou le dépôt peut échouer ici ; le courriel serait alors perdu, d'où la trace.
                 log.error("Courriel d'étape '{}' non déposé pour {} à l'étape '{}' : {}",
                         templateCode, destinataire.getEmail(), step.getNomEtape(), e.getMessage());
             }
