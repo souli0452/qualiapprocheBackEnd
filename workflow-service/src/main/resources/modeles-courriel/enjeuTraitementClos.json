@@ -1,0 +1,36 @@
+{
+  "ton": "SUCCESS",
+  "module": "Enjeux",
+  "kicker": "Traitement clos",
+  "titre": "L'enjeu est placé sous surveillance",
+  "paragraphes": [
+    "Le traitement de cet enjeu est clos[ par {auteur}].",
+    "[Il sera réexaminé le {dateProchaineRevue}.]"
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Résultat",
+      "valeur": "{resultatEfficacite}"
+    },
+    {
+      "libelle": "Justification",
+      "valeur": "{justificationCloture}"
+    },
+    {
+      "libelle": "Prochaine revue",
+      "valeur": "{dateProchaineRevue}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la fiche",
+  "motif": "Vous recevez ce message parce que vous suivez cet enjeu."
+}

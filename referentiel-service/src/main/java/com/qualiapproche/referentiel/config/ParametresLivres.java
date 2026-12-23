@@ -106,13 +106,13 @@ public class ParametresLivres {
                     "Fuseau de l'heure des relances d'étape. Vide, Africa/Ouagadougou s'applique.",
                     TypeParametre.TEXTE, true),
             new Livre(ClesReglages.WORKFLOW_RELANCE_R1_JOURS, "Première relance (jours)",
-                    "Jours après l'échéance de l'étape. Vide, 0 : le jour même.",
+                    "Jours avant l'échéance de l'étape. Vide, 2 s'applique.",
                     TypeParametre.NOMBRE, true),
             new Livre(ClesReglages.WORKFLOW_RELANCE_R2_JOURS, "Deuxième relance (jours)",
-                    "Jours après l'échéance de l'étape. Vide, 1 s'applique.",
+                    "Jours après l'échéance de l'étape. Vide, 0 : le jour même.",
                     TypeParametre.NOMBRE, true),
             new Livre(ClesReglages.WORKFLOW_ESCALADE_JOURS, "Escalade (jours)",
-                    "Jours après l'échéance de l'étape avant d'alerter le rôle d'escalade. Vide, 2 s'applique.",
+                    "Jours après l'échéance de l'étape avant d'alerter le rôle d'escalade. Vide, 0 : le jour même.",
                     TypeParametre.NOMBRE, true)
     );
 

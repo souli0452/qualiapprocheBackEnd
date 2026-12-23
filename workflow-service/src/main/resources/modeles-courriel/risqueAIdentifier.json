@@ -2,18 +2,30 @@
   "ton": "INFO",
   "module": "Risques",
   "kicker": "Risque à compléter",
-  "titre": "Votre déclaration de risque est à compléter",
+  "titre": "Un risque attend d'être complété",
   "paragraphes": [
-    "Le risque que vous avez déclaré est enregistré au brouillon.",
-    "Complétez sa fiche — événement redouté, catégorie, source, responsable — puis soumettez-la : elle sera confiée à son responsable pour analyse."
+    "Ce risque est encore au brouillon. Complétez sa fiche, puis soumettez-la pour lancer l'analyse."
   ],
   "encadre": {
     "type": "REFERENCE",
     "libelle": "Référence du risque",
     "valeur": "{reference}"
   },
-  "lignes": [],
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    }
+  ],
   "actionProposee": null,
   "libelleBouton": "Compléter la fiche",
-  "motif": "Vous recevez ce message en tant que déclarant du risque."
+  "motif": "Vous recevez ce message parce que vous avez déclaré ce risque."
 }

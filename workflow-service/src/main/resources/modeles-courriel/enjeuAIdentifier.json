@@ -1,0 +1,35 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Enjeu à compléter",
+  "titre": "Un enjeu attend d'être complété",
+  "paragraphes": [
+    "Cet enjeu est encore au brouillon. Complétez sa fiche, puis soumettez-la pour lancer l'évaluation de sa pertinence."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Catégorie",
+      "valeur": "{categorie}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Compléter la fiche",
+  "motif": "Vous recevez ce message parce que vous avez déclaré cet enjeu."
+}

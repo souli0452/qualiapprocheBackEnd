@@ -1,0 +1,32 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Réaffectation nécessaire",
+  "titre": "Un enjeu attend un nouveau responsable",
+  "paragraphes": [
+    "[{auteur} indique que cet enjeu ne relève pas de sa responsabilité.]",
+    "Merci de désigner un nouveau responsable depuis la fiche."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Désigner un responsable",
+  "motif": "Vous recevez ce message en tant que responsable qualité."
+}

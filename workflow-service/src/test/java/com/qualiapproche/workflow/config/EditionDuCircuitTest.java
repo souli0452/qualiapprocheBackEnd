@@ -155,7 +155,7 @@ class EditionDuCircuitTest {
     @DisplayName("Délais, escalade, permission et modèle de décision traversent le DTO")
     void proprietesDesRelancesEtDecisions_conservees() {
         WorkflowStep etape = WorkflowStep.builder().id(1L).code("VALIDATION")
-                .nomEtape("Validation").stepOrder(1).delaiJours(10).roleEscalade("RISK_MANAGER")
+                .nomEtape("Validation").stepOrder(1).delaiJours(10).delaiOuvre(true).roleEscalade("RISK_MANAGER")
                 .build();
         WorkflowTransition transition = WorkflowTransition.builder().decision(StepDecision.APPROUVE)
                 .requiredPermission("RSK_VALIDATE").emailTemplateCode("risqueRejete").build();
@@ -168,6 +168,7 @@ class EditionDuCircuitTest {
         assertThat(transitionRelue.getRequiredPermission()).isEqualTo("RSK_VALIDATE");
         assertThat(transitionRelue.getEmailTemplateCode()).isEqualTo("risqueRejete");
         assertThat(mapper.toEntity(etapeRelue).getDelaiJours()).isEqualTo(10);
+        assertThat(mapper.toEntity(etapeRelue).isDelaiOuvre()).isTrue();
         assertThat(mapper.toEntity(transitionRelue).getRequiredPermission()).isEqualTo("RSK_VALIDATE");
     }
 

@@ -1,0 +1,36 @@
+{
+  "ton": "WARNING",
+  "module": "Plans d'action",
+  "kicker": "Responsable à désigner",
+  "titre": "Une action attend un nouveau responsable",
+  "paragraphes": [
+    "[{auteur} indique que cette action ne relève pas de sa responsabilité.]",
+    "Merci de désigner un autre responsable."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'action",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Dossier",
+      "valeur": "{origine}"
+    },
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{echeanceAction}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Désigner un responsable",
+  "motif": "Vous recevez ce message parce que vous répondez du dossier que cette action traite."
+}

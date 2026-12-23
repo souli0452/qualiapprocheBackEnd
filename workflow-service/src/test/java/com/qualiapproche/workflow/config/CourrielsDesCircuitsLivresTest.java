@@ -30,14 +30,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CourrielsDesCircuitsLivresTest {
 
     /** Les circuits livrés, par le type de ressource qu'ils pilotent. */
-    private static final Map<String, Supplier<Workflow>> CIRCUITS = Map.of(
-            "NON_CONFORMITE", WorkflowDataInitializer::circuitNonConformiteParDefaut,
-            "PLAN_ACTION", WorkflowDataInitializer::circuitPlanActionParDefaut,
-            "DOCUMENT", WorkflowDataInitializer::circuitDocumentParDefaut,
-            "DEMANDE_DOCUMENT", WorkflowDataInitializer::circuitDemandeDocumentParDefaut,
-            "RESULTAT_MESURE", WorkflowDataInitializer::circuitResultatMesureParDefaut,
-            "RISQUE", WorkflowDataInitializer::circuitRisqueParDefaut,
-            "OPPORTUNITE", WorkflowDataInitializer::circuitOpportuniteParDefaut);
+    private static final Map<String, Supplier<Workflow>> CIRCUITS = Map.ofEntries(
+            Map.entry("NON_CONFORMITE", WorkflowDataInitializer::circuitNonConformiteParDefaut),
+            Map.entry("PLAN_ACTION", WorkflowDataInitializer::circuitPlanActionParDefaut),
+            Map.entry("DOCUMENT", WorkflowDataInitializer::circuitDocumentParDefaut),
+            Map.entry("DEMANDE_DOCUMENT", WorkflowDataInitializer::circuitDemandeDocumentParDefaut),
+            Map.entry("RESULTAT_MESURE", WorkflowDataInitializer::circuitResultatMesureParDefaut),
+            Map.entry("RISQUE", WorkflowDataInitializer::circuitRisqueParDefaut),
+            Map.entry("OPPORTUNITE", WorkflowDataInitializer::circuitOpportuniteParDefaut),
+            Map.entry("ENJEU", WorkflowDataInitializer::circuitEnjeuParDefaut),
+            Map.entry("ACTION_ENJEU", WorkflowDataInitializer::circuitActionEnjeuParDefaut),
+            Map.entry("ACTION_RISQUE", WorkflowDataInitializer::circuitActionRisqueParDefaut),
+            Map.entry("ACTION_OPPORTUNITE", WorkflowDataInitializer::circuitActionOpportuniteParDefaut));
 
     /**
      * Gabarits génériques d'avant la refonte : ils parlent tous de non-conformité, et aucun circuit

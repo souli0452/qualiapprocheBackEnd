@@ -41,6 +41,16 @@ class LecteurDeMessagesTest {
     }
 
     @Test
+    @DisplayName("Chaque type logique déclaré se convertit : un type oublié ferait écarter ses messages en silence")
+    void tousLesTypesSontConnus() throws Exception {
+        for (java.lang.reflect.Field champ : AdressesMessagerie.class.getDeclaredFields()) {
+            if (champ.getName().startsWith("TYPE_")) {
+                assertThat(ConvertisseurDesMessages.TYPES).as(champ.getName()).containsKey((String) champ.get(null));
+            }
+        }
+    }
+
+    @Test
     @DisplayName("Un courriel confidentiel se lit comme un courriel")
     void courrielConfidentielLu() throws Exception {
         TextMessage message = message(AdressesMessagerie.TYPE_COURRIEL_CONFIDENTIEL, "{\"destinataire\":\"a@b.fr\"}");

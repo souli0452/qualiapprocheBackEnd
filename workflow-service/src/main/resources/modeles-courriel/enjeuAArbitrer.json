@@ -1,0 +1,44 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Arbitrage de la direction",
+  "titre": "Un enjeu attend votre décision",
+  "paragraphes": [
+    "Le responsable qualité vous transmet cet enjeu[ : {motifArbitrage}].",
+    "Merci de confirmer la décision proposée ou de renvoyer le dossier à son responsable[, avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Décision",
+      "valeur": "{pertinence}"
+    },
+    {
+      "libelle": "Priorité",
+      "valeur": "{priorite}"
+    },
+    {
+      "libelle": "Justification",
+      "valeur": "{justification}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Prendre la décision",
+  "motif": "Vous recevez ce message en tant que membre de la direction."
+}

@@ -1,0 +1,36 @@
+{
+  "ton": "SUCCESS",
+  "module": "Opportunités",
+  "kicker": "Opportunité réalisée",
+  "titre": "L'opportunité est réalisée",
+  "paragraphes": [
+    "Cette opportunité a été déclarée réalisée[ par {auteur}], après mesure de ses bénéfices.",
+    "Merci à tous les acteurs pour leur contribution."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'opportunité",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Bénéfice attendu",
+      "valeur": "{beneficeAttendu}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter le bilan",
+  "motif": "Vous recevez ce message parce que vous suivez cette opportunité."
+}

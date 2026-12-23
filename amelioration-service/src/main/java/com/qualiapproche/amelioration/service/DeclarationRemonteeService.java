@@ -2,6 +2,7 @@ package com.qualiapproche.amelioration.service;
 
 import com.qualiapproche.amelioration.entities.DeclarationRemontee;
 import com.qualiapproche.amelioration.entities.NonConformite;
+import com.qualiapproche.amelioration.messagerie.MessagesAuMoteur;
 import com.qualiapproche.amelioration.messagerie.RemonteesDeclarees;
 import com.qualiapproche.amelioration.repository.DeclarationRemonteeRepository;
 import com.qualiapproche.amelioration.repository.NonConformiteRepository;
@@ -10,7 +11,9 @@ import com.qualiapproche.common.dto.RemonteesDeClotureDto;
 import com.qualiapproche.common.enumeration.DecisionRemontee;
 import com.qualiapproche.common.enumeration.Etat;
 import com.qualiapproche.common.enumeration.StatutRemontee;
+import com.qualiapproche.common.enumeration.TypeRemontee;
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.messagerie.DemandeDeCourriel;
 import com.qualiapproche.common.messagerie.RemonteeDeclaree;
 import com.qualiapproche.common.messagerie.RemonteeTraitee;
 import com.qualiapproche.common.utils.SecurityUtils;
@@ -35,6 +38,7 @@ public class DeclarationRemonteeService {
     private final NonConformiteRepository nonConformiteRepository;
     private final RemonteesDeclarees publications;
     private final ParametreRemontee parametre;
+    private final MessagesAuMoteur moteur;
 
     @Transactional(readOnly = true)
     public RemonteesDeClotureDto lire(UUID nonConformiteId) {
@@ -140,6 +144,35 @@ public class DeclarationRemonteeService {
         Instant date = retour.getTraiteeLe() == null ? Instant.now() : retour.getTraiteeLe();
         declaration.setTraiteeLe(LocalDateTime.ofInstant(date, ZoneId.systemDefault()));
         repository.save(declaration);
+        annoncerLeRetour(declaration);
+    }
+
+    /** Le courriel M10 : la suite donnée, à celui qui a déclaré la proposition, copie au pilote de la NC. */
+    private void annoncerLeRetour(DeclarationRemontee declaration) {
+        NonConformite nc = nonConformiteRepository.findById(declaration.getNonConformiteId()).orElse(null);
+        if (nc == null || declaration.getDeclareParId() == null) {
+            return;
+        }
+        Map<String, String> valeurs = new HashMap<>();
+        valeurs.put("declarantId", declaration.getDeclareParId());
+        valeurs.put("referenceNc", nc.getNumeroReference());
+        valeurs.put("intitule", declaration.getIntitule());
+        valeurs.put("reference", declaration.getReferenceRetour());
+        valeurs.put("observation", declaration.getMotifRetour());
+        valeurs.put("suite", switch (declaration.getDecisionRetour()) {
+            case INTEGRE -> "intégrée au registre";
+            case RATTACHE -> "rattachée à un risque existant";
+            case REQUALIFIEE -> declaration.getTypeRetenu() == TypeRemontee.OPPORTUNITE
+                    ? "requalifiée en opportunité" : "requalifiée en risque";
+            case REJETE -> "non retenue";
+            default -> "en cours de qualification";
+        });
+        String structure = nc.getStructureSoumissionId();
+        moteur.demanderCourriel(DemandeDeCourriel.builder().modele("remonteeTraitee").typeRessource("NON_CONFORMITE")
+                .ressourceId(nc.getId()).destinataires("@DECLARANT")
+                // Sans structure connue, la copie partirait aux pilotes de toutes les structures.
+                .copies(structure == null || structure.isBlank() ? null : "PILOTE").structureId(structure)
+                .valeurs(valeurs).build());
     }
 
     private NonConformite nonConformite(UUID id) {

@@ -1,0 +1,32 @@
+{
+  "ton": "DANGER",
+  "module": "Enjeux",
+  "kicker": "Alerte",
+  "titre": "Le traitement d'un enjeu n'aboutit pas",
+  "paragraphes": [
+    "{observation}",
+    "La stratégie de réponse est à revoir."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Stratégie",
+      "valeur": "{strategie}"
+    },
+    {
+      "libelle": "Résultat",
+      "valeur": "{resultatEfficacite}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter l'enjeu",
+  "motif": "Vous recevez ce message en tant que membre de la direction ou responsable qualité."
+}

@@ -1,19 +1,36 @@
 {
   "ton": "INFO",
   "module": "Risques",
-  "kicker": "Risque en suivi",
-  "titre": "Un risque de votre processus passe en suivi",
+  "kicker": "Suivi à réaliser",
+  "titre": "Les actions d'un risque de votre processus sont réalisées",
   "paragraphes": [
-    "Le traitement de ce risque est déclaré réalisé[ par {auteur}].",
-    "Observez son évolution dans votre processus ; demandez sa réévaluation au terme de la période d'observation, ou signalez-le s'il se produit."
+    "Toutes les actions de ce risque sont réalisées.",
+    "En tant que pilote du processus, merci de vérifier leur mise en place sur le terrain et de suivre le risque[ jusqu'au {dateEcheance}]."
   ],
   "encadre": {
     "type": "REFERENCE",
     "libelle": "Référence du risque",
     "valeur": "{reference}"
   },
-  "lignes": [],
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Criticité visée",
+      "valeur": "{criticiteCible}"
+    },
+    {
+      "libelle": "Fin du suivi",
+      "valeur": "{dateEcheance}"
+    }
+  ],
   "actionProposee": null,
   "libelleBouton": "Suivre le risque",
-  "motif": "Vous recevez ce message en tant que pilote du processus."
+  "motif": "Vous recevez ce message en tant que pilote du processus ou responsable du risque."
 }

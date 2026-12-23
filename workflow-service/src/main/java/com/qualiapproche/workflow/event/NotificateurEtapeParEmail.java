@@ -7,16 +7,25 @@ import com.qualiapproche.workflow.model.WorkflowValidationInstance;
 import com.qualiapproche.workflow.repository.EmailTemplateRepository;
 import com.qualiapproche.workflow.config.LienVersLeDossier;
 import com.qualiapproche.common.messagerie.Courriels;
+import com.qualiapproche.common.messagerie.DemandeDeCourriel;
+import com.qualiapproche.workflow.model.ValidationStatus;
+import com.qualiapproche.workflow.repository.WorkflowStepRepository;
+import com.qualiapproche.workflow.service.DescriptionsDesDossiers;
 import com.qualiapproche.workflow.service.CopieAuResponsableQualite;
+import com.qualiapproche.workflow.service.EcheanceDEtape;
 import com.qualiapproche.workflow.service.RenduDesCourriels;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import com.qualiapproche.workflow.repository.WorkflowValidationInstanceRepository;
 
 /**
@@ -33,6 +42,8 @@ import com.qualiapproche.workflow.repository.WorkflowValidationInstanceRepositor
 @Slf4j
 public class NotificateurEtapeParEmail {
 
+    private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private final EmailTemplateRepository emailTemplateRepository;
     private final Courriels courriels;
     private final RenduDesCourriels rendu;
@@ -44,7 +55,8 @@ public class NotificateurEtapeParEmail {
     private final WorkflowValidationInstanceRepository
             validationInstanceRepository;
     private final com.qualiapproche.workflow.service.StructureUtilisateurService structureUtilisateurService;
-
+    private final DescriptionsDesDossiers descriptions;
+    private final WorkflowStepRepository stepRepository;
 
     /**
      * Compose et envoie le courriel d'étape à chacun de ses responsables.
@@ -73,13 +85,43 @@ public class NotificateurEtapeParEmail {
         if (templateCode == null || templateCode.isBlank()) {
             return;
         }
-        notifier(step, templateCode, event, destinatairesDeLEtape.resoudre(step, event));
+        List<DestinataireDto> copies = transition == null ? List.of()
+                : destinatairesDeLEtape.designes(transition.getCopieCourriel(), event, null, Map.of());
+        expedier(step, templateCode, event, destinatairesDeLEtape.resoudre(step, transition, event), copies, Map.of());
     }
 
     /** Relance ou escalade, dont les destinataires ont déjà été résolus par la tâche quotidienne. */
     @Async
     public void notifier(WorkflowStep step, String templateCode, TransitionFranchieEvent event,
                          List<DestinataireDto> destinataires) {
+        expedier(step, templateCode, event, destinataires, List.of(), Map.of());
+    }
+
+    /**
+     * Un courriel demandé par un module, hors de tout franchissement. Synchrone : l'appelant consomme
+     * un message du courtier, et le dépôt dans la boîte d'envoi doit tenir dans sa transaction.
+     */
+    public void surDemande(DemandeDeCourriel demande) {
+        String ressource = demande.getRessourceId() == null ? null : demande.getRessourceId().toString();
+        WorkflowValidationInstance instance = ressource == null ? null : validationInstanceRepository
+                .findTopByResourceIdAndStatusOrderByStartedAtDesc(ressource, ValidationStatus.EN_COURS).orElse(null);
+        String etat = instance == null ? null : instance.getEtatCode();
+        WorkflowStep etape = etat == null || !etat.matches("\\d+") ? new WorkflowStep()
+                : stepRepository.findById(Long.valueOf(etat)).orElseGet(WorkflowStep::new);
+        TransitionFranchieEvent event = new TransitionFranchieEvent(WorkflowValidationInstance.class.getName(),
+                instance == null ? "" : instance.getId().toString(), null, null, etat, etat, null, null);
+        event.setResourceId(ressource);
+        event.setResourceType(demande.getTypeRessource());
+
+        Map<String, String> valeurs = demande.getValeurs() == null ? Map.of() : demande.getValeurs();
+        expedier(etape, demande.getModele(), event,
+                destinatairesDeLEtape.designes(demande.getDestinataires(), event, demande.getStructureId(), valeurs),
+                destinatairesDeLEtape.designes(demande.getCopies(), event, demande.getStructureId(), valeurs), valeurs);
+    }
+
+    private void expedier(WorkflowStep step, String templateCode, TransitionFranchieEvent event,
+                          List<DestinataireDto> destinataires, List<DestinataireDto> copies,
+                          Map<String, String> fournies) {
         if (templateCode == null || templateCode.isBlank()) {
             return;
         }
@@ -95,10 +137,19 @@ public class NotificateurEtapeParEmail {
             return;
         }
 
+        // Les copies n'accompagnent que le premier envoi : un courriel part par destinataire, et une
+        // personne en copie le recevrait autant de fois.
+        String enCopie = adressesEnCopie(copies, destinataires);
         for (DestinataireDto destinataire : destinataires) {
             try {
                 Map<String, String> variables = variables(template, step, event, destinataire);
-                String copie = copieAuResponsableQualite.pour(event.getResourceType());
+                fournies.forEach((nom, valeur) -> {
+                    if (valeur != null) {
+                        variables.put(nom, valeur);
+                    }
+                });
+                String copie = joindre(copieAuResponsableQualite.pour(event.getResourceType()), enCopie);
+                enCopie = null;
                 String sujet = RenduDesCourriels.sujet(template.getSubject(), variables);
                 if (template.getContenu() != null) {
                     courriels.envoyerGabarit(destinataire.getEmail(), copie, sujet,
@@ -115,6 +166,24 @@ public class NotificateurEtapeParEmail {
         }
     }
 
+    /** Les adresses en copie, sans celles qui reçoivent déjà le courriel. */
+    private static String adressesEnCopie(List<DestinataireDto> copies, List<DestinataireDto> destinataires) {
+        String adresses = copies.stream().map(DestinataireDto::getEmail)
+                .filter(c -> destinataires.stream().noneMatch(d -> c.equalsIgnoreCase(d.getEmail())))
+                .collect(Collectors.joining(","));
+        return adresses.isEmpty() ? null : adresses;
+    }
+
+    private static String joindre(String responsableQualite, String autres) {
+        if (responsableQualite == null || responsableQualite.isBlank()) {
+            return autres;
+        }
+        if (autres == null) {
+            return responsableQualite;
+        }
+        return List.of(autres.split(",")).stream().anyMatch(a -> a.equalsIgnoreCase(responsableQualite.trim()))
+                ? autres : responsableQualite.trim() + "," + autres;
+    }
 
     /**
      * Valeurs exposées au gabarit.
@@ -126,7 +195,8 @@ public class NotificateurEtapeParEmail {
      */
     private Map<String, String> variables(EmailTemplate template, WorkflowStep step,
                                           TransitionFranchieEvent event, DestinataireDto destinataire) {
-        Map<String, String> variables = new HashMap<>();
+        // D'abord ce que le module dit du dossier : les noms ci-dessous, propres au franchissement, priment.
+        Map<String, String> variables = new HashMap<>(descriptions.valeurs(event.getResourceId(), event.getEntityId()));
         // Noms attendus par les gabarits livrés.
         variables.put("fullName", destinataire.getNomComplet());
         variables.put("link", lienVersLaRessource(event));
@@ -146,6 +216,10 @@ public class NotificateurEtapeParEmail {
 
         // Contexte du franchissement, pour les gabarits propres au workflow.
         variables.put("etape", step.getNomEtape());
+        LocalDate echeance = echeance(step, event);
+        variables.put("dateEcheance", echeance == null ? "" : echeance.format(JOUR));
+        variables.put("joursRestants", echeance == null ? ""
+                : String.valueOf(Math.abs(ChronoUnit.DAYS.between(LocalDate.now(), echeance))));
         variables.put("resourceId", event.getResourceId());
         variables.put("resourceType", event.getResourceType());
 
@@ -169,6 +243,19 @@ public class NotificateurEtapeParEmail {
         List<DestinataireDto> auteur = destinatairesEtapeService.destinataire(event.getAuteurId());
         return auteur.isEmpty() || auteur.get(0).getNomComplet() == null
                 ? "" : auteur.get(0).getNomComplet();
+    }
+
+    /** L'échéance de l'étape où se trouve le dossier ; {@code null} sans délai, ou s'il n'y est plus. */
+    private LocalDate echeance(WorkflowStep step, TransitionFranchieEvent event) {
+        String date = destinatairesDeLEtape.surLInstance(event, instance -> {
+            if (step.getId() == null || !step.getId().toString().equals(instance.getEtatCode())
+                    || instance.getEtapeEntreeLe() == null) {
+                return null;
+            }
+            LocalDate echeance = EcheanceDEtape.de(step, instance.getEtapeEntreeLe().toLocalDate());
+            return echeance == null ? null : echeance.toString();
+        });
+        return date == null ? null : LocalDate.parse(date);
     }
 
     /** Adresse du dossier dans le frontal — vide plutôt qu'un lien mort. */

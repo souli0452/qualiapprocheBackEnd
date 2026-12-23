@@ -1,0 +1,32 @@
+{
+  "ton": "NEUTRAL",
+  "module": "Risques",
+  "kicker": "Risque non retenu",
+  "titre": "Le risque déclaré n'a pas été retenu",
+  "paragraphes": [
+    "Ce risque n'a pas été retenu[ par {auteur}].",
+    "Merci pour cette déclaration : signaler les risques reste utile, même quand ils ne sont pas retenus. La fiche reste consultable."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la fiche",
+  "motif": "Vous recevez ce message parce que vous avez déclaré ce risque ou que vous en étiez responsable."
+}

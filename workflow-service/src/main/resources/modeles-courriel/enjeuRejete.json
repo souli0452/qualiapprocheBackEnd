@@ -1,0 +1,32 @@
+{
+  "ton": "NEUTRAL",
+  "module": "Enjeux",
+  "kicker": "Enjeu non retenu",
+  "titre": "L'enjeu déclaré n'a pas été retenu",
+  "paragraphes": [
+    "Cet enjeu n'a pas été retenu[ par {auteur}].",
+    "La fiche reste consultable, avec le motif de la décision."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la fiche",
+  "motif": "Vous recevez ce message parce que vous avez déclaré cet enjeu."
+}

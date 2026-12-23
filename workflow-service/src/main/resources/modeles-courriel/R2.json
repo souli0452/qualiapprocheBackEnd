@@ -1,0 +1,27 @@
+{
+  "ton": "DANGER",
+  "module": "Relances",
+  "kicker": "Échéance atteinte",
+  "titre": "Une étape qui vous revient est arrivée à échéance",
+  "paragraphes": [
+    "L'étape « {etape} » de ce dossier est arrivée à échéance sans décision. Merci de la traiter au plus vite."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du dossier",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Traiter l'étape",
+  "motif": "Vous recevez ce message parce que cette étape attend votre décision."
+}

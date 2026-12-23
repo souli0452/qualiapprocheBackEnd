@@ -65,8 +65,6 @@ public class PlanActionServiceImpl implements PlanActionService {
     private final ReferentielClient referentielClient;
     private final PieceJointeStockageService fichierService;
     private final PlansActionDeLaNonConformiteService plansActionService;
-    private final PlansDUneSource plansDUneSource;
-    private final SourcesDesPlans sourcesDesPlans;
     private final WorkflowClient workflowClient;
     private final com.qualiapproche.amelioration.messagerie.MessagesAuMoteur messagesAuMoteur;
     private final PermissionChecker permissionChecker;
@@ -139,7 +137,9 @@ public class PlanActionServiceImpl implements PlanActionService {
         planAction.setSourceId(null);
         planAction.setSourceReference(null);
         if (!versUneNonConformite(dto)) {
-            return creerPourUneSource(planAction, dto);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Ce module ne tient que les actions des non-conformités : celles d'un enjeu, d'un risque ou "
+                            + "d'une opportunité s'ajoutent depuis leur propre fiche.");
         }
 
         NonConformite nonConformite = nonConformiteRepository.findById(dto.getNonConformeId())
@@ -186,86 +186,16 @@ public class PlanActionServiceImpl implements PlanActionService {
         return result;
     }
 
-    @Override
-    public List<PlanActionDto> deLaSource(OrigineDuPlan origine, UUID sourceId) {
-        return plansDUneSource.plans(origine, sourceId).stream()
-                .map(planActionMapper::toDto)
-                .toList();
-    }
-
-    /**
-     * Informe la source du plan de son changement : les faits du circuit pour une non-conformité,
-     * le relevé des plans pour un risque.
-     */
+    /** Un plan a changé : les faits du circuit de sa non-conformité peuvent changer avec lui. */
     private void apresChangement(PlanAction plan) {
-        if (plan.releveDUneNonConformite()) {
-            if (plan.getNonConformeId() != null) {
-                plansActionService.actualiserLesFaits(plan.getNonConformeId());
-            }
-            return;
+        if (plan.getNonConformeId() != null) {
+            plansActionService.actualiserLesFaits(plan.getNonConformeId());
         }
-        plansDUneSource.publierLAvancement(plan.getTypeSource(), plan.getSourceId());
     }
 
     /** La création vise-t-elle une non-conformité ? Oui si l'origine est NC, ou absente (écrans existants). */
     private static boolean versUneNonConformite(PlanActionDto dto) {
         return OrigineDuPlan.ouNc(dto.getTypeSource()) == OrigineDuPlan.NC;
-    }
-
-    /**
-     * Crée une action motivée par une source tenue hors de ce service — un risque.
-     *
-     * <p>La source est lue au nom de l'appelant : elle doit exister pour lui, et admettre encore
-     * des actions. Une action ajoutée pendant le traitement est engagée aussitôt ; ajoutée plus tôt,
-     * elle reste une proposition, que la validation du traitement rendra exécutoire.</p>
-     */
-    private PlanActionDto creerPourUneSource(PlanAction planAction, PlanActionDto dto) {
-        if (dto.getCritereEfficacite() == null || dto.getCritereEfficacite().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Le critère d'efficacité de l'action est obligatoire : c'est sur lui que sa réussite sera jugée.");
-        }
-        SourcesDesPlans.Source source = sourcesDesPlans.exigerOuverteAuxActions(dto.getTypeSource(), dto.getSourceId());
-
-        planAction.setNonConformeId(null);
-        planAction.setNumeroNc(null);
-        planAction.setTypeSource(source.origine());
-        planAction.setSourceId(source.id());
-        planAction.setSourceReference(source.reference());
-        planAction.setProcEmetteur(source.processusLibelle());
-        List<PlanAction> plansDeLaSource = plansDUneSource.plans(source.origine(), source.id());
-        if (planAction.getNumeroOdre() == null || planAction.getNumeroOdre().isBlank()) {
-            planAction.setNumeroOdre(prochainNumeroDOrdre(plansDeLaSource));
-        } else {
-            planAction.setNumeroOdre(planAction.getNumeroOdre().trim());
-        }
-        planAction.setStatus(StatutEnum.INACTIF);
-        if (planAction.getResponsableId() != null && planAction.getResponsableNomComplet() == null) {
-            nommerLeResponsable(planAction, planAction.getResponsableId());
-        }
-        if (source.actionsExecutoires() && planAction.getResponsableId() != null) {
-            // Il faut l'identifiant du plan pour ouvrir son circuit : il est d'abord enregistré.
-            planAction = planActionRepository.save(planAction);
-            plansActionService.engager(planAction);
-        }
-        planAction = planActionRepository.save(planAction);
-        apresChangement(planAction);
-
-        PlanActionDto result = planActionMapper.toDto(planAction);
-        result.setFichiers(fichierService.getPjByEntityId(result.getId()));
-        return result;
-    }
-
-    /**
-     * Engage une action de risque proposée sans responsable, dès qu'on lui en désigne un pendant
-     * le traitement : la validation qui l'aurait engagée est déjà passée.
-     */
-    private void engagerSiExecutoire(PlanAction plan) {
-        if (plan.releveDUneNonConformite() || plan.getWorkflowId() != null || plan.getResponsableId() == null) {
-            return;
-        }
-        if (sourcesDesPlans.exigerLisible(plan.getTypeSource(), plan.getSourceId()).actionsExecutoires()) {
-            plansActionService.engager(plan);
-        }
     }
 
     /**
@@ -445,7 +375,6 @@ public class PlanActionServiceImpl implements PlanActionService {
         confierAUnAutreResponsable(plan, dto);
         plan.setNumeroTelephone(valeurRetenue(dto.getNumeroTelephone(), plan.getNumeroTelephone()));
 
-        engagerSiExecutoire(plan);
         PlanActionDto corrige = planActionMapper.toDto(planActionRepository.save(plan));
         // Désigner un responsable est ce que le pilote fait à la validation : le fait qui ouvre sa
         // transition en dépend, et rien d'autre ne le lui dirait.

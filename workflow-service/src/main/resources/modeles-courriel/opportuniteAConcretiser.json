@@ -1,0 +1,31 @@
+{
+  "ton": "INFO",
+  "module": "Opportunités",
+  "kicker": "Opportunité à concrétiser",
+  "titre": "Une opportunité retenue est à concrétiser",
+  "paragraphes": [
+    "Menez les actions prévues, puis mesurez les bénéfices obtenus."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'opportunité",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Bénéfice attendu",
+      "valeur": "{beneficeAttendu}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Suivre la concrétisation",
+  "motif": "Vous recevez ce message en tant que porteur de l'opportunité."
+}

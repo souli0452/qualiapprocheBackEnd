@@ -1,0 +1,36 @@
+{
+  "ton": "SUCCESS",
+  "module": "Opportunités",
+  "kicker": "Opportunité retenue",
+  "titre": "L'opportunité est retenue et passe en concrétisation",
+  "paragraphes": [
+    "Cette opportunité a été retenue[ par {auteur}].",
+    "Les actions prévues sont engagées dans le module Plans d'action ; pensez à mesurer les bénéfices obtenus."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'opportunité",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Bénéfice attendu",
+      "valeur": "{beneficeAttendu}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Suivre la concrétisation",
+  "motif": "Vous recevez ce message parce que vous suivez cette opportunité."
+}

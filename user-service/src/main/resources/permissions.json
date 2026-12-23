@@ -225,6 +225,106 @@
     "module": "Risques"
   },
   {
+    "label": "Consulter le registre des risques et opportunités",
+    "value": "RSK_READ",
+    "module": "Risques"
+  },
+  {
+    "label": "Déclarer un risque et compléter sa fiche",
+    "value": "RSK_SUBMIT",
+    "module": "Risques"
+  },
+  {
+    "label": "Coter un risque : cotation brute, actuelle et cible",
+    "value": "RSK_ASSESS",
+    "module": "Risques"
+  },
+  {
+    "label": "Traiter un risque dont on est responsable",
+    "value": "RSK_TREAT",
+    "module": "Risques"
+  },
+  {
+    "label": "Valider la cotation et le traitement proposé d'un risque",
+    "value": "RSK_VALIDATE",
+    "module": "Risques"
+  },
+  {
+    "label": "Accepter un risque de niveau Faible ou Modéré",
+    "value": "RSK_ACCEPT",
+    "module": "Risques"
+  },
+  {
+    "label": "Accepter un risque de niveau Élevé ou Critique (arbitrage de la direction)",
+    "value": "RSK_ACCEPT_HIGH",
+    "module": "Risques"
+  },
+  {
+    "label": "Gérer le registre des risques : réaffecter, clôturer, rouvrir",
+    "value": "RSK_MANAGE",
+    "module": "Risques"
+  },
+  {
+    "label": "Éditer les rapports et la cartographie des risques",
+    "value": "RSK_REPORT",
+    "module": "Risques"
+  },
+  {
+    "label": "Paramétrer le module Risques : échelle, seuils, appétence, délais",
+    "value": "RSK_CONFIG",
+    "module": "Risques"
+  },
+  {
+    "label": "Consulter le registre des enjeux et les analyses SWOT et PESTEL",
+    "value": "ENJ_READ",
+    "module": "Enjeux"
+  },
+  {
+    "label": "Déclarer un enjeu, conduire une analyse et soumettre",
+    "value": "ENJ_SUBMIT",
+    "module": "Enjeux"
+  },
+  {
+    "label": "Évaluer la pertinence d'un enjeu dont on est responsable",
+    "value": "ENJ_ASSESS",
+    "module": "Enjeux"
+  },
+  {
+    "label": "Valider ou rejeter l'évaluation d'un enjeu",
+    "value": "ENJ_VALIDATE",
+    "module": "Enjeux"
+  },
+  {
+    "label": "Arbitrer les enjeux soumis à la direction",
+    "value": "ENJ_ARBITRATE",
+    "module": "Enjeux"
+  },
+  {
+    "label": "Surveiller et réexaminer un enjeu",
+    "value": "ENJ_MONITOR",
+    "module": "Enjeux"
+  },
+  {
+    "label": "Gérer le registre des enjeux : réaffecter, archiver",
+    "value": "ENJ_MANAGE",
+    "module": "Enjeux"
+  },
+  {
+    "label": "Voir les enjeux confidentiels",
+    "value": "ENJ_CONFIDENTIAL",
+    "module": "Enjeux"
+  },
+  {
+    "label": "Éditer les rapports sur les enjeux",
+    "value": "ENJ_REPORT",
+    "module": "Enjeux"
+  },
+  {
+    "label": "Paramétrer le module Enjeux : catégories, critères, seuils, fréquences",
+    "value": "ENJ_CONFIG",
+    "module": "Enjeux"
+  },
+  {
     "label": "Consulter les audits",
     "value": "AUDITE_READ",
     "module": "Qualité"

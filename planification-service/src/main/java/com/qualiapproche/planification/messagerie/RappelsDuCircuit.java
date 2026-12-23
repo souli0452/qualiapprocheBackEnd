@@ -5,9 +5,11 @@ import com.qualiapproche.common.messagerie.Dedoublonnage;
 import com.qualiapproche.common.messagerie.LecteurDeMessages;
 import com.qualiapproche.common.messagerie.RappelDuCircuit;
 import com.qualiapproche.common.utils.AuteurDuGeste;
-import com.qualiapproche.planification.opportunite.OpportuniteService;
-import com.qualiapproche.planification.pilotage.resultat.ResultatService;
-import com.qualiapproche.planification.risque.RisqueService;
+import com.qualiapproche.planification.service.ActionOpportuniteService;
+import com.qualiapproche.planification.service.ActionRisqueService;
+import com.qualiapproche.planification.service.OpportuniteService;
+import com.qualiapproche.planification.service.ResultatService;
+import com.qualiapproche.planification.service.RisqueService;
 import jakarta.jms.Message;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,10 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Les décisions du moteur qui reviennent à planification-service : celles des résultats de mesure
- * du pilotage, des risques et des opportunités du registre. Un rappel d'une autre famille est écarté.
+ * du pilotage, des risques et des opportunités du registre, et de leurs actions. Un rappel d'une autre famille est écarté.
  */
 @Slf4j
 @Component
@@ -30,10 +33,15 @@ public class RappelsDuCircuit {
     static final String RESULTAT_MESURE = "RESULTAT_MESURE";
     static final String RISQUE = "RISQUE";
     static final String OPPORTUNITE = "OPPORTUNITE";
+    static final String ACTION_RISQUE = "ACTION_RISQUE";
+    static final String ACTION_OPPORTUNITE = "ACTION_OPPORTUNITE";
+    private static final Set<String> FAMILLES = Set.of(RESULTAT_MESURE, RISQUE, OPPORTUNITE, ACTION_RISQUE, ACTION_OPPORTUNITE);
 
     private final ResultatService resultats;
     private final RisqueService risques;
     private final OpportuniteService opportunites;
+    private final ActionRisqueService actionsDeRisque;
+    private final ActionOpportuniteService actionsDOpportunite;
     private final Dedoublonnage<MessageTraite> dedoublonnage;
     private final LecteurDeMessages lecteur;
 
@@ -49,7 +57,7 @@ public class RappelsDuCircuit {
             return;
         }
         String type = rappel.getTypeRessource().toUpperCase();
-        if (!RESULTAT_MESURE.equals(type) && !RISQUE.equals(type) && !OPPORTUNITE.equals(type)) {
+        if (!FAMILLES.contains(type)) {
             log.warn("Rappel ignoré : le type {} ne relève pas de planification-service.", rappel.getTypeRessource());
             return;
         }
@@ -65,7 +73,12 @@ public class RappelsDuCircuit {
             switch (type) {
                 case RESULTAT_MESURE -> resultats.surDecisionDuCircuit(rappel.getRessourceId(), statut, commentaire,
                         rappel.getAuteurId(), rappel.getAuteurNom());
-                case RISQUE -> risques.surDecisionDuCircuit(rappel.getRessourceId(), statut, etat, decision, commentaire);
+                case RISQUE -> risques.surDecisionDuCircuit(rappel.getRessourceId(), statut, etat, decision, commentaire,
+                        champs(contenu.get("fields")));
+                case ACTION_RISQUE -> actionsDeRisque.surDecision(rappel.getRessourceId(), etat, decision, commentaire,
+                        champs(contenu.get("fields")));
+                case ACTION_OPPORTUNITE -> actionsDOpportunite.surDecision(rappel.getRessourceId(), etat, decision, commentaire,
+                        champs(contenu.get("fields")));
                 default -> opportunites.surDecisionDuCircuit(rappel.getRessourceId(), statut, etat, decision, commentaire,
                         champs(contenu.get("fields")));
             }

@@ -1,0 +1,35 @@
+{
+  "ton": "NEUTRAL",
+  "module": "Opportunités",
+  "kicker": "Opportunité abandonnée",
+  "titre": "Cette opportunité est abandonnée",
+  "paragraphes": [
+    "Cette opportunité a été abandonnée[ par {auteur}]. Sa fiche reste consultable dans le registre."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'opportunité",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{motifAbandon}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter l'opportunité",
+  "motif": "Vous recevez ce message parce que vous suivez cette opportunité."
+}

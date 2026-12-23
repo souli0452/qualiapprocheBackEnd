@@ -1,0 +1,36 @@
+{
+  "ton": "INFO",
+  "module": "Opportunités",
+  "kicker": "Opportunité à décider",
+  "titre": "Une opportunité attend votre décision",
+  "paragraphes": [
+    "L'évaluation de cette opportunité est disponible.",
+    "Merci de la retenir, de la reporter, de l'abandonner ou de la renvoyer pour complément."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'opportunité",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Priorité",
+      "valeur": "{priorite}"
+    },
+    {
+      "libelle": "Bénéfice attendu",
+      "valeur": "{beneficeAttendu}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Prendre la décision",
+  "motif": "Vous recevez ce message en tant que membre de la direction."
+}

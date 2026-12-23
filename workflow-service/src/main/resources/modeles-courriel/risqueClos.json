@@ -1,0 +1,31 @@
+{
+  "ton": "SUCCESS",
+  "module": "Risques",
+  "kicker": "Risque clôturé",
+  "titre": "Le risque est clôturé définitivement",
+  "paragraphes": [
+    "Ce risque a été clôturé définitivement[ par {auteur}]. Sa fiche reste consultable dans le registre."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la fiche",
+  "motif": "Vous recevez ce message parce que vous suivez ce risque."
+}

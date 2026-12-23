@@ -3,9 +3,11 @@ package com.qualiapproche.planification.messagerie;
 import com.qualiapproche.common.messagerie.Dedoublonnage;
 import com.qualiapproche.common.messagerie.LecteurDeMessages;
 import com.qualiapproche.common.messagerie.RappelDuCircuit;
-import com.qualiapproche.planification.opportunite.OpportuniteService;
-import com.qualiapproche.planification.pilotage.resultat.ResultatService;
-import com.qualiapproche.planification.risque.RisqueService;
+import com.qualiapproche.planification.service.ActionOpportuniteService;
+import com.qualiapproche.planification.service.ActionRisqueService;
+import com.qualiapproche.planification.service.OpportuniteService;
+import com.qualiapproche.planification.service.ResultatService;
+import com.qualiapproche.planification.service.RisqueService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -27,8 +29,11 @@ class RappelsDuCircuitTest {
     private final ResultatService resultats = mock(ResultatService.class);
     private final RisqueService risques = mock(RisqueService.class);
     private final OpportuniteService opportunites = mock(OpportuniteService.class);
+    private final ActionRisqueService actionsDeRisque = mock(ActionRisqueService.class);
+    private final ActionOpportuniteService actionsDOpportunite = mock(ActionOpportuniteService.class);
     private final RappelsDuCircuit rappels =
-            new RappelsDuCircuit(resultats, risques, opportunites, dedoublonnage, mock(LecteurDeMessages.class));
+            new RappelsDuCircuit(resultats, risques, opportunites, actionsDeRisque, actionsDOpportunite, dedoublonnage,
+                    mock(LecteurDeMessages.class));
 
     private static RappelDuCircuit rappel(String type, UUID id, String issue, String commentaire) {
         RappelDuCircuit rappel = new RappelDuCircuit();
@@ -61,7 +66,7 @@ class RappelsDuCircuitTest {
         rappels.recevoir(rappel("DOCUMENT", id, "APPROVED", null), "m3");
 
         verify(resultats, never()).surDecisionDuCircuit(any(), anyString(), any(), any(), any());
-        verify(risques, never()).surDecisionDuCircuit(any(), any(), any(), any(), any());
+        verify(risques, never()).surDecisionDuCircuit(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -75,7 +80,8 @@ class RappelsDuCircuitTest {
 
         rappels.recevoir(rappel, "m4");
 
-        verify(risques).surDecisionDuCircuit(id, "IN_PROGRESS", "RISQUE_VALIDATION", "VALIDER", "Cotation revue");
+        verify(risques).surDecisionDuCircuit(id, "IN_PROGRESS", "RISQUE_VALIDATION", "VALIDER", "Cotation revue",
+                Map.of());
         verify(resultats, never()).surDecisionDuCircuit(any(), anyString(), any(), any(), any());
     }
 
@@ -92,6 +98,20 @@ class RappelsDuCircuitTest {
 
         verify(opportunites).surDecisionDuCircuit(id, "EN_COURS", "EN_CONCRETISATION", "RETENIR", null,
                 Map.of("strategie", "EXPLOITER"));
-        verify(risques, never()).surDecisionDuCircuit(any(), any(), any(), any(), any());
+        verify(risques, never()).surDecisionDuCircuit(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Les décisions sur une action vont au service de sa famille, pas au dossier")
+    void actions_du_registre() {
+        UUID id = UUID.randomUUID();
+        when(dedoublonnage.premiereLivraison(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+
+        rappels.recevoir(rappel("ACTION_RISQUE", id, "APPROVED", "Vu"), "a1");
+        rappels.recevoir(rappel("ACTION_OPPORTUNITE", id, "APPROVED", null), "a2");
+
+        verify(actionsDeRisque).surDecision(id, null, null, "Vu", Map.of());
+        verify(actionsDOpportunite).surDecision(id, null, null, null, Map.of());
+        org.mockito.Mockito.verifyNoInteractions(risques, opportunites);
     }
 }

@@ -64,9 +64,13 @@ public class WorkflowStepDto {
             example = "ncImputee")
     private String emailTemplateCode;
 
-    @Schema(description = "Délai pour décider, en jours calendaires. Vide, aucune relance n'est "
+    @Schema(description = "Délai pour décider, en jours. Vide, aucune relance n'est "
             + "programmée pour cette étape.", example = "10")
     private Integer delaiJours;
+
+    @Schema(description = "Vrai si le délai se compte en jours ouvrés, du lundi au vendredi. Absent, "
+            + "le réglage de l'étape ne change pas.", example = "true")
+    private Boolean delaiOuvre;
 
     @Schema(description = "Rôle prévenu en escalade après les relances R1 et R2.",
             example = "RISK_MANAGER")

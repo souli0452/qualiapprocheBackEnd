@@ -1,0 +1,36 @@
+{
+  "ton": "WARNING",
+  "module": "Plans d'action",
+  "kicker": "Action à reprendre",
+  "titre": "Votre action est à reprendre",
+  "paragraphes": [
+    "[{auteur} vous demande de reprendre cette action.]",
+    "Merci de la compléter, puis de déclarer à nouveau sa réalisation."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'action",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{echeanceAction}"
+    },
+    {
+      "libelle": "Critère d'efficacité",
+      "valeur": "{critereEfficacite}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre l'action",
+  "motif": "Vous recevez ce message en tant que responsable de cette action."
+}

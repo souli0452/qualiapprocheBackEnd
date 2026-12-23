@@ -1,0 +1,36 @@
+{
+  "ton": "DANGER",
+  "module": "Plans d'action",
+  "kicker": "Action en retard",
+  "titre": "L'échéance de votre action est dépassée",
+  "paragraphes": [
+    "{observation}",
+    "Merci de déclarer sa réalisation, ou de demander un report en le motivant."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'action",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Dossier",
+      "valeur": "{origine}"
+    },
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{echeanceAction}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Ouvrir l'action",
+  "motif": "Vous recevez ce message en tant que responsable de cette action."
+}

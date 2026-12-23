@@ -388,6 +388,10 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
             step.setEtatTraitement(stepDto.getEtatTraitement());
             step.setEmailTemplateCode(stepDto.getEmailTemplateCode());
             step.setDelaiJours(stepDto.getDelaiJours());
+            // Un éditeur qui ne connaît pas encore ce réglage ne l'envoie pas : il reste tel quel.
+            if (stepDto.getDelaiOuvre() != null) {
+                step.setDelaiOuvre(stepDto.getDelaiOuvre());
+            }
             step.setRoleEscalade(stepDto.getRoleEscalade());
             step.setDestinataireCourriel(stepDto.getDestinataireCourriel());
             step.setStepTemplateId(stepDto.getStepTemplateId());
@@ -794,11 +798,22 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
             transition.setRequiredPermission(WorkflowMapper.normaliserPermission(
                     transitionDto.getRequiredPermission()));
             transition.setEmailTemplateCode(transitionDto.getEmailTemplateCode());
+            // Absents d'un éditeur qui ne les connaît pas encore : les effacer rendrait les décisions
+            // à leur ancien destinataire, celui qui vient de les prendre.
+            if (transitionDto.getDestinataireCourriel() != null) {
+                transition.setDestinataireCourriel(transitionDto.getDestinataireCourriel());
+            }
+            if (transitionDto.getCopieCourriel() != null) {
+                transition.setCopieCourriel(transitionDto.getCopieCourriel());
+            }
             transition.setLabel(transitionDto.getLabel());
             transition.setIcon(transitionDto.getIcon());
             transition.setSeverity(WorkflowMapper.severiteValide(transitionDto.getSeverity()));
             transition.setConditionRequise(WorkflowMapper.normaliserFait(transitionDto.getConditionRequise()));
             transition.setConditionLibelle(transitionDto.getConditionLibelle());
+            if (transitionDto.getAutomatique() != null) {
+                transition.setAutomatique(transitionDto.getAutomatique());
+            }
             transition.setFromStep(step);
             merged.add(transition);
         }
@@ -2208,6 +2223,43 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
         instance.setFaits(FaitsDuDossier.ecrire(faits));
         validationInstanceRepository.save(instance);
         log.info("Dossier {} : fait « {} » {}", resourceId, fait, etabli ? "établi" : "retiré");
+        if (etabli) {
+            franchirCeQueLeFaitOuvre(instance, cle);
+        }
+    }
+
+    /**
+     * Franchit la transition automatique que ce fait attendait à l'étape courante, s'il y en a une.
+     *
+     * <p>Appelé quand le fait <b>devient</b> vrai, et seulement là. Deux transitions automatiques sur
+     * le même fait, ou une saisie obligatoire que personne n'a faite, laissent la main : le moteur ne
+     * choisit pas et n'invente pas, l'étape se décide alors comme les autres.</p>
+     */
+    private void franchirCeQueLeFaitOuvre(WorkflowValidationInstance instance, String fait) {
+        Long etape = identifiantNumerique(instance.getEtatCode());
+        if (etape == null) {
+            return;
+        }
+        List<WorkflowTransition> ouvertes =
+                transitionRepository.findByFromStepIdAndAutomatiqueTrueAndConditionRequise(etape, fait);
+        if (ouvertes.size() != 1) {
+            if (ouvertes.size() > 1) {
+                log.warn("Dossier {} : {} transitions automatiques attendent « {} », aucune n'est franchie.",
+                        instance.getResourceId(), ouvertes.size(), fait);
+            }
+            return;
+        }
+        WorkflowTransition ouverte = ouvertes.get(0);
+        try {
+            verifierChampsRequis(instance, null, ouverte.getDecision(), ouverte.getCode());
+        } catch (BusinessException e) {
+            log.warn("Dossier {} : « {} » n'est pas franchie d'elle-même : {}", instance.getResourceId(),
+                    ouverte.getLabel(), e.getMessage());
+            return;
+        }
+        String motif = ouverte.getConditionLibelle() == null || ouverte.getConditionLibelle().isBlank()
+                ? fait : ouverte.getConditionLibelle();
+        franchirAutomatiquement(instance.getId(), ouverte.getId().toString(), "Passage automatique : " + motif + ".");
     }
 
     @Transactional

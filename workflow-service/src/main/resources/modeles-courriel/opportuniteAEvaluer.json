@@ -1,0 +1,32 @@
+{
+  "ton": "INFO",
+  "module": "Opportunités",
+  "kicker": "Opportunité à évaluer",
+  "titre": "Une opportunité vous est confiée",
+  "paragraphes": [
+    "Vous êtes désigné porteur de cette opportunité[, déclarée par {createur}].",
+    "Merci de coter son attractivité et sa faisabilité, et de décrire le bénéfice attendu."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'opportunité",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Catégorie",
+      "valeur": "{categorie}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Évaluer l'opportunité",
+  "motif": "Vous recevez ce message en tant que porteur de l'opportunité."
+}

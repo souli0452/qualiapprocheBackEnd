@@ -1,0 +1,36 @@
+{
+  "ton": "INFO",
+  "module": "Opportunités",
+  "kicker": "Bilan attendu",
+  "titre": "Les actions d'une opportunité sont soldées",
+  "paragraphes": [
+    "Toutes les actions de concrétisation sont soldées.",
+    "Merci de comparer le bénéfice obtenu au bénéfice visé, puis de déclarer l'opportunité réalisée ou de l'abandonner."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'opportunité",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Bénéfice attendu",
+      "valeur": "{beneficeAttendu}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Établir le bilan",
+  "motif": "Vous recevez ce message en tant que gestionnaire des risques."
+}

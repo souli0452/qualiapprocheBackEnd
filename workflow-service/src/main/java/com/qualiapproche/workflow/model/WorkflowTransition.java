@@ -88,6 +88,21 @@ public class WorkflowTransition {
     @Column(name = "email_template_code")
     private String emailTemplateCode;
 
+    /**
+     * Qui prévenir de cette décision, quand ce n'est pas le destinataire de l'étape : un rôle,
+     * {@code RÔLE@PORTÉE}, ou une personne ({@code @CREATEUR}, {@code @TITULAIRE}, ou une personne que
+     * le module nomme dans la description du dossier, comme {@code @PILOTE}).
+     *
+     * <p>Une décision qui termine le circuit n'atteint aucune étape : sans cette désignation, elle
+     * s'annonçait à l'étape quittée, donc à celui qui venait de la prendre.</p>
+     */
+    @Column(name = "destinataire_courriel", length = 80)
+    private String destinataireCourriel;
+
+    /** Qui mettre en copie : mêmes désignations, séparées par des virgules. */
+    @Column(name = "copie_courriel")
+    private String copieCourriel;
+
     /** Libellé du bouton d'action. À défaut, le nom de la décision est repris. */
     private String label;
 
@@ -128,6 +143,18 @@ public class WorkflowTransition {
      */
     @Column(length = 500)
     private String conditionLibelle;
+
+    /**
+     * Le moteur franchit lui-même la transition quand le fait qu'elle exige vient d'être établi.
+     *
+     * <p>Au moment où le fait survient, et non à l'entrée dans l'étape : un traitement relancé parce
+     * que la cible n'est pas atteinte retrouve ses anciennes actions toutes soldées, et l'étape se
+     * refermerait avant qu'on ait pu en ajouter de nouvelles. L'action reste offerte à qui tient
+     * l'étape.</p>
+     */
+    @Column(name = "automatique", nullable = false)
+    @Builder.Default
+    private boolean automatique = false;
 
     /**
      * La transition clôt le circuit au lieu de mener à une autre étape.

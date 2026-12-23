@@ -1,0 +1,31 @@
+{
+  "ton": "WARNING",
+  "module": "Relances",
+  "kicker": "Rappel",
+  "titre": "Une étape qui vous revient arrive à échéance",
+  "paragraphes": [
+    "L'étape « {etape} » de ce dossier vous est assignée. Merci de la traiter[ avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du dossier",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    },
+    {
+      "libelle": "Jours restants",
+      "valeur": "{joursRestants}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Traiter l'étape",
+  "motif": "Vous recevez ce message parce que cette étape attend votre décision."
+}

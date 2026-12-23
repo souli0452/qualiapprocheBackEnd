@@ -1,6 +1,9 @@
 package com.qualiapproche.workflow.event;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 
 import org.springframework.stereotype.Component;
@@ -11,6 +14,8 @@ import com.qualiapproche.workflow.model.DestinataireCourriel;
 import com.qualiapproche.workflow.model.WorkflowStep;
 import com.qualiapproche.workflow.model.WorkflowValidationInstance;
 import com.qualiapproche.workflow.repository.WorkflowValidationInstanceRepository;
+import com.qualiapproche.workflow.model.WorkflowTransition;
+import com.qualiapproche.workflow.service.DescriptionsDesDossiers;
 import com.qualiapproche.workflow.service.DestinatairesEtapeService;
 import com.qualiapproche.workflow.service.StructureUtilisateurService;
 
@@ -36,6 +41,7 @@ public class DestinatairesDeLEtape {
     private final DestinatairesEtapeService destinatairesEtapeService;
     private final WorkflowValidationInstanceRepository validationInstanceRepository;
     private final StructureUtilisateurService structureUtilisateurService;
+    private final DescriptionsDesDossiers descriptions;
 
     /**
      * La personne que l'étape désigne comme destinataire, ou {@code null} si elle n'en désigne pas.
@@ -52,15 +58,93 @@ public class DestinatairesDeLEtape {
     private List<DestinataireDto> personneDesignee(WorkflowStep step, TransitionFranchieEvent event) {
         String designation = step.getDestinataireCourriel() == null
                 ? "" : step.getDestinataireCourriel().trim();
+        return estUnePersonne(designation) ? personneOuTitulaire(designation, event) : null;
+    }
+
+    private static boolean estUnePersonne(String designation) {
+        return designation.startsWith("@") && designation.length() > 1;
+    }
+
+    /**
+     * La personne désignée ou, si le dossier ne la nomme pas, son titulaire : un risque sans pilote
+     * est suivi par son responsable, qu'il faut donc prévenir à la place.
+     */
+    private List<DestinataireDto> personneOuTitulaire(String designation, TransitionFranchieEvent event) {
+        String id = identifiant(designation, event, Map.of());
+        return destinatairesEtapeService.destinataire(id != null ? id
+                : surLInstance(event, WorkflowValidationInstance::getTitulaireId));
+    }
+
+    /**
+     * L'identifiant de la personne désignée, ou {@code null} : celles que le circuit connaît
+     * ({@code @CREATEUR}, {@code @TITULAIRE}), sinon celle que le module nomme dans la description du
+     * dossier ({@code @PILOTE} lit {@code piloteId}).
+     *
+     * <p>Le responsable et le pilote d'un risque se lisent là plutôt que sur le titulaire : le module
+     * redésigne celui-ci après le franchissement, donc parfois après l'envoi du courriel.</p>
+     */
+    private String identifiant(String designation, TransitionFranchieEvent event, Map<String, String> fournies) {
         if (RolesPlateforme.HABILITATION_CREATEUR.equalsIgnoreCase(designation)) {
-            return destinatairesEtapeService.destinataire(
-                    surLInstance(event, WorkflowValidationInstance::getCreateurId));
+            return surLInstance(event, WorkflowValidationInstance::getCreateurId);
         }
         if (RolesPlateforme.HABILITATION_TITULAIRE.equalsIgnoreCase(designation)) {
-            return destinatairesEtapeService.destinataire(
-                    surLInstance(event, WorkflowValidationInstance::getTitulaireId));
+            return surLInstance(event, WorkflowValidationInstance::getTitulaireId);
         }
-        return null;
+        String cle = designation.substring(1).toLowerCase(Locale.ROOT) + "Id";
+        String id = fournies.get(cle);
+        if (id == null || id.isBlank()) {
+            id = descriptions.valeurs(event.getResourceId(), null).get(cle);
+        }
+        return id == null || id.isBlank() ? null : id;
+    }
+
+    /** Qui prévenir d'une décision : ceux qu'elle désigne, à défaut ceux de l'étape. */
+    public List<DestinataireDto> resoudre(WorkflowStep step, WorkflowTransition transition,
+                                          TransitionFranchieEvent event) {
+        String designation = transition == null || transition.getDestinataireCourriel() == null
+                ? "" : transition.getDestinataireCourriel().trim();
+        if (designation.isEmpty()) {
+            return resoudre(step, event);
+        }
+        return estUnePersonne(designation) ? personneOuTitulaire(designation, event)
+                : designes(designation, event, null, Map.of());
+    }
+
+    /**
+     * Les personnes que désigne une liste séparée par des virgules, chacune une fois. Une désignation
+     * qui ne mène à personne est ignorée : une copie manquante ne prive pas les autres.
+     *
+     * @param structureId structure où chercher les porteurs d'un rôle ; {@code null}, celle du dossier
+     * @param fournies    valeurs où chercher d'abord les personnes désignées
+     */
+    public List<DestinataireDto> designes(String designations, TransitionFranchieEvent event, String structureId,
+                                          Map<String, String> fournies) {
+        List<DestinataireDto> trouves = new ArrayList<>();
+        if (designations == null) {
+            return trouves;
+        }
+        for (String brute : designations.split(",")) {
+            String designation = brute.trim();
+            if (designation.isEmpty()) {
+                continue;
+            }
+            List<DestinataireDto> personnes;
+            if (estUnePersonne(designation)) {
+                personnes = destinatairesEtapeService.destinataire(identifiant(designation, event, fournies));
+            } else {
+                DestinataireCourriel portee = DestinataireCourriel.lire(designation);
+                String structure = structureId != null ? structureId
+                        : portee == null ? structureDuDossier(event) : structurePour(portee.portee(), event);
+                personnes = destinatairesEtapeService.destinatairesDuRole(
+                        portee == null ? designation : portee.role(), structure);
+            }
+            for (DestinataireDto personne : personnes) {
+                if (trouves.stream().noneMatch(t -> t.getEmail().equalsIgnoreCase(personne.getEmail()))) {
+                    trouves.add(personne);
+                }
+            }
+        }
+        return trouves;
     }
 
     /**

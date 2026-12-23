@@ -154,6 +154,7 @@ public class RenduDesCourriels {
         }
         // Variables inconnues restantes, puis séparateurs orphelins en fin d'objet.
         resultat = resultat.replaceAll("\\{[a-zA-Z_][a-zA-Z0-9_]*\\}", "");
+        resultat = resultat.replaceAll("\\s*\\(\\s*\\)", "").replaceAll("\\s{2,}", " ");
         return resultat.replaceAll("(\\s*[–—:-])+\\s*$", "").trim();
     }
 }

@@ -1,0 +1,36 @@
+{
+  "ton": "INFO",
+  "module": "Risques",
+  "kicker": "Proposition à qualifier",
+  "titre": "Une non-conformité propose une entrée au registre",
+  "paragraphes": [
+    "Une proposition a été déclarée à la clôture de la non-conformité {referenceNc}[ par {createur}].",
+    "Merci de la qualifier : la créer, la rattacher à un risque existant ou la rejeter[, avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de la proposition",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Proposition",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Nature",
+      "valeur": "{typeRemontee}"
+    },
+    {
+      "libelle": "Non-conformité",
+      "valeur": "{referenceNc}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Qualifier la proposition",
+  "motif": "Vous recevez ce message en tant que gestionnaire des risques."
+}

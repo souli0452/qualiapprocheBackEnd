@@ -7,7 +7,7 @@ import com.qualiapproche.workflow.messagerie.MiseEnPageDesCourriels;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 import java.util.Arrays;
@@ -19,12 +19,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Les contenus livrés : lisibles, rattachés à un modèle livré, et rendus sans trou ni variable restante. */
 class ContenusLivresTest {
 
-    static final String[] CODES = {"ncRecue", "ncAApprecier", "ncTransmise", "ncImputee", "ncPlanAValider",
-            "ncPlanAContresigner", "ncAClore", "ncCloturee", "ncRenvoyeeAuDeclarant", "actionAMener",
-            "actionAVerifier", "actionEfficaciteAMesurer", "actionSoldee", "documentAVerifier", "documentAApprouver",
-            "documentRenvoyeAuRedacteur", "demandeAInstruire", "demandeRetenue", "demandeRenvoyeeAuDemandeur",
-            "resultatAValider", "risqueAIdentifier", "risqueAAnalyser", "risqueAValider", "risqueAArbitrer",
-            "risqueATraiter", "risqueASuivre", "risqueAReevaluer", "risqueACloturer"};
+    /** Les modèles d'avant le gabarit maître : ils n'ont qu'un corps HTML. */
+    private static final java.util.Set<String> SANS_CONTENU = java.util.Set.of("emailTemplate", "structureToStructure",
+            "validationNonConformite", "rejectNonConformite", "emailPlanAction", "validationPlanRequise", "validationRq",
+            "emailRqPlan", "validationAfterPlan", "succesTraitementNonformite", "traitementReussi", "alertePlanAction",
+            "alerteLastDay", "alerteEpuise", "rejectPlanAction");
+
+    static java.util.List<String> codes() {
+        return EmailTemplateDataInitializer.codesLivres().stream().filter(c -> !SANS_CONTENU.contains(c)).toList();
+    }
 
     private final ContenusLivres contenus = new ContenusLivres();
 
@@ -34,17 +37,12 @@ class ContenusLivresTest {
         var fichiers = Arrays.stream(new PathMatchingResourcePatternResolver().getResources("classpath:modeles-courriel/*.json"))
                 .map(r -> r.getFilename().replace(".json", "")).sorted().toList();
 
-        assertThat(fichiers).containsExactlyInAnyOrder(CODES);
+        assertThat(fichiers).containsExactlyInAnyOrderElementsOf(codes());
         assertThat(fichiers).allSatisfy(code -> assertThat(EmailTemplateDataInitializer.definition(code)).isPresent());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ncRecue", "ncAApprecier", "ncTransmise", "ncImputee", "ncPlanAValider",
-            "ncPlanAContresigner", "ncAClore", "ncCloturee", "ncRenvoyeeAuDeclarant", "actionAMener",
-            "actionAVerifier", "actionEfficaciteAMesurer", "actionSoldee", "documentAVerifier", "documentAApprouver",
-            "documentRenvoyeAuRedacteur", "demandeAInstruire", "demandeRetenue", "demandeRenvoyeeAuDemandeur",
-            "resultatAValider", "risqueAIdentifier", "risqueAAnalyser", "risqueAValider", "risqueAArbitrer",
-            "risqueATraiter", "risqueASuivre", "risqueAReevaluer", "risqueACloturer"})
+    @MethodSource("codes")
     @DisplayName("Chaque contenu livré se remplit et se met en page, avec ou sans variables")
     void chaqueContenuSeRend(String code) {
         ContenuDeCourriel c = contenus.pour(code).orElseThrow();
@@ -55,7 +53,7 @@ class ContenusLivresTest {
             assertThat(p.title()).isNotBlank();
             assertThat(p.paragraphs()).isNotEmpty().allSatisfy(t -> assertThat(t).doesNotContain("{", "[", "  "));
             MiseEnPageDesCourriels.Rendu r = new MiseEnPageDesCourriels().rendre(p);
-            assertThat(r.texte()).doesNotContain("{numeroNc}", "{reference}", "{auteur}", "{observation}");
+            assertThat(r.texte()).doesNotContain("{");
         }
     }
 

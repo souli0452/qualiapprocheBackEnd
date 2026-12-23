@@ -1,0 +1,27 @@
+{
+  "ton": "DANGER",
+  "module": "Relances",
+  "kicker": "Escalade",
+  "titre": "Une étape reste sans décision",
+  "paragraphes": [
+    "L'étape « {etape} » de ce dossier est arrivée à échéance sans décision, malgré les relances. Ce dossier vous est signalé."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du dossier",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Examiner le dossier",
+  "motif": "Vous recevez ce message en tant que destinataire des escalades de cette étape."
+}

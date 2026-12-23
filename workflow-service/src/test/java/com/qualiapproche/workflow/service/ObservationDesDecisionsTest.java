@@ -66,6 +66,17 @@ class ObservationDesDecisionsTest {
         assertThat(service.decider(instance(type, "Décision motivée"))).isNotNull();
     }
 
+    @Test
+    void unEnjeuSeValideSansCommentaireMaisNeSeRefusePasSansMotif() {
+        assertThat(service.decider(instance("ENJEU", null))).isNotNull();
+
+        service.refus = true;
+        assertThatThrownBy(() -> service.decider(instance("ENJEU", " ")))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("motif est obligatoire");
+        assertThat(service.decider(instance("ENJEU", "Hors de mon périmètre"))).isNotNull();
+        assertThat(service.decider(instance("DOCUMENT", null))).isNotNull();
+    }
+
     private WorkflowValidationInstance instance(String type, String observation) {
         Etat etat = new Etat("1");
         return WorkflowValidationInstance.builder()
@@ -76,6 +87,7 @@ class ObservationDesDecisionsTest {
 
     private static class ServicePourTest extends AbstractWorkflowService<WorkflowValidationInstance> {
         private final JpaRepository<WorkflowValidationInstance, UUID> repository;
+        private boolean refus;
 
         @SuppressWarnings("unchecked")
         ServicePourTest(IWorkflowEnginePort<IWorkflowData, TransitionPersistante, WorkflowPersistant> moteur,
@@ -91,7 +103,9 @@ class ObservationDesDecisionsTest {
 
         @Override
         protected TransitionPersistante resoudreTransition(WorkflowValidationInstance data, String code) {
-            return new TransitionPersistante(code, data.getEtat(), new Etat("2"));
+            TransitionPersistante transition = new TransitionPersistante(code, data.getEtat(), new Etat("2"));
+            transition.setRefus(refus);
+            return transition;
         }
 
         @Override

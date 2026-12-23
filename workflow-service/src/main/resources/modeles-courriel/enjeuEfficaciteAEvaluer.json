@@ -1,0 +1,35 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Efficacité à évaluer",
+  "titre": "Toutes les actions de l'enjeu sont terminées",
+  "paragraphes": [
+    "Merci de mesurer le critère d'efficacité du plan et de proposer un résultat[, avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Objectif du plan",
+      "valeur": "{objectif}"
+    },
+    {
+      "libelle": "Critère d'efficacité",
+      "valeur": "{critereEfficacite}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Évaluer l'efficacité",
+  "motif": "Vous recevez ce message en tant que responsable de l'enjeu."
+}

@@ -1,18 +1,39 @@
 {
   "ton": "INFO",
   "module": "Risques",
-  "kicker": "Risque à réévaluer",
-  "titre": "Un risque est à réévaluer",
+  "kicker": "Réévaluation à faire",
+  "titre": "Un risque est à coter de nouveau",
   "paragraphes": [
-    "La réévaluation de ce risque est demandée[ par {auteur}].",
-    "Cotez sa criticité actuelle et comparez-la à la cible : proposez la clôture si elle est atteinte, relancez le traitement sinon."
+    "Le suivi de ce risque est terminé[ ({auteur})].",
+    "Merci de coter à nouveau le risque pour vérifier que la criticité visée est atteinte[, avant le {dateEcheance}]."
   ],
   "encadre": {
     "type": "REFERENCE",
     "libelle": "Référence du risque",
     "valeur": "{reference}"
   },
-  "lignes": [],
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Criticité visée",
+      "valeur": "{criticiteCible}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
   "actionProposee": null,
   "libelleBouton": "Réévaluer le risque",
   "motif": "Vous recevez ce message en tant que responsable du risque."

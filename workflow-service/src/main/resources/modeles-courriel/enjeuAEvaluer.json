@@ -1,0 +1,37 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Enjeu à évaluer",
+  "titre": "Un enjeu vous est confié",
+  "paragraphes": [
+    "Vous êtes désigné responsable d'un enjeu[, déclaré par {createur}].",
+    "Merci d'évaluer sa pertinence, de la justifier et de préciser les processus concernés et la surveillance prévue[, avant le {dateEcheance}].",
+    "Si cet enjeu ne relève pas de votre responsabilité, utilisez « Refuser la responsabilité » en indiquant le motif."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Catégorie",
+      "valeur": "{categorie}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Évaluer l'enjeu",
+  "motif": "Vous recevez ce message en tant que responsable de l'enjeu."
+}

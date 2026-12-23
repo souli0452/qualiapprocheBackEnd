@@ -1,0 +1,44 @@
+{
+  "ton": "SUCCESS",
+  "module": "Enjeux",
+  "kicker": "Enjeu validé",
+  "titre": "L'enjeu est validé et placé sous surveillance",
+  "paragraphes": [
+    "L'évaluation de cet enjeu a été validée[ par {auteur}].",
+    "[Il sera réexaminé le {dateProchaineRevue}.]"
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Décision",
+      "valeur": "{pertinence}"
+    },
+    {
+      "libelle": "Priorité",
+      "valeur": "{priorite}"
+    },
+    {
+      "libelle": "Prochaine revue",
+      "valeur": "{dateProchaineRevue}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la fiche",
+  "motif": "Vous recevez ce message parce que vous suivez cet enjeu."
+}

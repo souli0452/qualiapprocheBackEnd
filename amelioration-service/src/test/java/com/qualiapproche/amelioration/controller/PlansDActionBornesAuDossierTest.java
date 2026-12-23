@@ -121,8 +121,7 @@ class PlansDActionBornesAuDossierTest {
     void plan_d_une_autre_structure_introuvable() {
         PlanActionService plans = mock(PlanActionService.class);
         AccesAuxDossiers acces = new AccesAuxDossiers(
-                nonConformiteRepository, planActionRepository, nonConformiteService, permissionChecker,
-                org.mockito.Mockito.mock(com.qualiapproche.amelioration.service.impl.SourcesDesPlans.class));
+                nonConformiteRepository, planActionRepository, nonConformiteService, permissionChecker);
         PlanActionController controleur = new PlanActionController(plans, workflowClient, acces);
         PlanActionDto correction = new PlanActionDto();
         correction.setId(planDeDqa.getId());
@@ -139,8 +138,7 @@ class PlansDActionBornesAuDossierTest {
 
     private PlanActionController controleurSurLeVraiService() {
         AccesAuxDossiers acces = new AccesAuxDossiers(
-                nonConformiteRepository, planActionRepository, nonConformiteService, permissionChecker,
-                org.mockito.Mockito.mock(com.qualiapproche.amelioration.service.impl.SourcesDesPlans.class));
+                nonConformiteRepository, planActionRepository, nonConformiteService, permissionChecker);
         return new PlanActionController(service, workflowClient, acces);
     }
 
@@ -178,8 +176,7 @@ class PlansDActionBornesAuDossierTest {
         when(nonConformiteService.peutConsulter(dossierDeGsi)).thenReturn(true);
         PlanActionService plans = mock(PlanActionService.class);
         PlanActionController controleur = new PlanActionController(plans, workflowClient,
-                new AccesAuxDossiers(nonConformiteRepository, planActionRepository, nonConformiteService, permissionChecker,
-                org.mockito.Mockito.mock(com.qualiapproche.amelioration.service.impl.SourcesDesPlans.class)));
+                new AccesAuxDossiers(nonConformiteRepository, planActionRepository, nonConformiteService, permissionChecker));
         PlanActionDto plan = new PlanActionDto();
         plan.setNonConformeId(dossierDeGsi.getId());
         when(plans.createPlanActionDto(plan)).thenReturn(plan);

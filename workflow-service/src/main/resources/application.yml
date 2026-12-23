@@ -91,10 +91,11 @@ workflow:
     actif: ${WORKFLOW_RELANCES_ACTIF:true}
     cron: ${WORKFLOW_RELANCES_CRON:0 15 6 * * *}
     fuseau: ${WORKFLOW_RELANCES_FUSEAU:Africa/Ouagadougou}
-    # Jours calendaires après l'échéance de l'étape. V1 : pas de calendrier de jours fériés.
-    r1-decalage-jours: ${WORKFLOW_RELANCE_R1_JOURS:0}
-    r2-decalage-jours: ${WORKFLOW_RELANCE_R2_JOURS:1}
-    escalade-decalage-jours: ${WORKFLOW_ESCALADE_JOURS:2}
+    # R1 part avant l'échéance de l'étape ; R2 et l'escalade, à l'échéance ou après. Les jours se
+    # comptent comme le délai de l'étape : ouvrés ou calendaires. Pas de jours fériés en V1.
+    r1-avance-jours: ${WORKFLOW_RELANCE_R1_JOURS:2}
+    r2-decalage-jours: ${WORKFLOW_RELANCE_R2_JOURS:0}
+    escalade-decalage-jours: ${WORKFLOW_ESCALADE_JOURS:0}
   gabarits-courriel:
     # Rétablit au démarrage les gabarits de courriel livrés avec la version, par-dessus ceux de la
     # base. Sans cela, une refonte des gabarits n'atteint jamais une installation déjà démarrée :
@@ -131,6 +132,11 @@ workflow:
       PLAN_ACTION: /non-conformite/actions?planId={resourceId}
       RISQUE: /risques?risqueId={resourceId}
       OPPORTUNITE: /opportunites?opportuniteId={resourceId}
+      ENJEU: /enjeux?enjeuId={resourceId}
+      ACTION_ENJEU: /enjeux/actions?actionId={resourceId}
+      ACTION_RISQUE: /risques/actions?actionId={resourceId}
+      ACTION_OPPORTUNITE: /opportunites/actions?actionId={resourceId}
+      PROPOSITION_REMONTEE: /risques?propositionId={resourceId}
     # Ancien motif unique, conservé en repli pour un type absent de la table.
     motif-lien: ${WORKFLOW_LIEN_MOTIF:}
 

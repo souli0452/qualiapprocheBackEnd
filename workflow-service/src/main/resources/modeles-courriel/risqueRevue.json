@@ -1,0 +1,40 @@
+{
+  "ton": "INFO",
+  "module": "Risques",
+  "kicker": "Revue du risque",
+  "titre": "Ce risque est à revoir",
+  "paragraphes": [
+    "Une revue de ce risque est ouverte.",
+    "Merci de vérifier s'il a évolué et de le coter à nouveau[ avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    },
+    {
+      "libelle": "Criticité actuelle",
+      "valeur": "{criticiteActuelle}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Revoir le risque",
+  "motif": "Vous recevez ce message en tant que responsable du risque."
+}

@@ -1,0 +1,36 @@
+{
+  "ton": "NEUTRAL",
+  "module": "Opportunités",
+  "kicker": "Opportunité reportée",
+  "titre": "La décision sur cette opportunité est reportée",
+  "paragraphes": [
+    "Cette opportunité a été reportée[ par {auteur}].",
+    "[Elle sera réexaminée le {dateReexamen}.]"
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'opportunité",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Date de réexamen",
+      "valeur": "{dateReexamen}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter l'opportunité",
+  "motif": "Vous recevez ce message parce que vous suivez cette opportunité."
+}

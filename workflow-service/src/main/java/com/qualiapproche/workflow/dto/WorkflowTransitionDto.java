@@ -84,6 +84,15 @@ public class WorkflowTransitionDto {
             + "d'origine est utilisé.", example = "risqueRejete")
     private String emailTemplateCode;
 
+    @Schema(description = "Destinataire du courriel de cette décision : un rôle, RÔLE@PORTÉE, ou une "
+            + "personne (@CREATEUR, @TITULAIRE, @RESPONSABLE, @PILOTE…). Vide, celui de l'étape. Absent, "
+            + "le réglage en place ne change pas.", example = "@RESPONSABLE")
+    private String destinataireCourriel;
+
+    @Schema(description = "Personnes en copie, mêmes désignations séparées par des virgules. Absent, le "
+            + "réglage en place ne change pas.", example = "@PILOTE,RESPONSABLE_QUALITE")
+    private String copieCourriel;
+
     /**
      * Code de l'étape de destination : clé désignant la cible, stable dans le temps et connue de
      * l'appelant avant même l'enregistrement du circuit.
@@ -144,4 +153,11 @@ public class WorkflowTransitionDto {
             + "doter d'une table qui mentirait au premier fait nouveau.",
             example = "Toutes les actions correctives doivent être soldées.")
     private String conditionLibelle;
+
+    /** Franchie par le moteur dès que la condition est établie. */
+    @Schema(description = "Le moteur prend lui-même cette décision dès que la condition requise vient "
+            + "d'être établie. Sans condition requise, sans effet. Absent à l'enregistrement, la "
+            + "valeur en place est conservée.",
+            example = "false")
+    private Boolean automatique;
 }

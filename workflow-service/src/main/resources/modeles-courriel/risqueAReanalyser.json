@@ -1,0 +1,36 @@
+{
+  "ton": "WARNING",
+  "module": "Risques",
+  "kicker": "Nouvelle analyse",
+  "titre": "Ce risque a changé et doit être analysé de nouveau",
+  "paragraphes": [
+    "La réévaluation conclut que le risque n'est plus le même.",
+    "Merci d'en reprendre l'analyse : causes, cotation et traitement proposé[, avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre l'analyse",
+  "motif": "Vous recevez ce message en tant que responsable du risque."
+}

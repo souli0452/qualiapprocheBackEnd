@@ -1,19 +1,40 @@
 {
-  "ton": "INFO",
+  "ton": "SUCCESS",
   "module": "Risques",
-  "kicker": "Risque à traiter",
-  "titre": "Le traitement d'un risque est engagé",
+  "kicker": "Risque validé",
+  "titre": "Le risque est validé et passe en traitement",
   "paragraphes": [
     "Le traitement proposé pour ce risque a été validé[ par {auteur}].",
-    "Engagez les actions prévues ; une fois réalisées, déclarez le traitement terminé pour passer au suivi."
+    "Les actions prévues sont engagées dans le module Plans d'action ; chaque pilote d'action reçoit sa propre notification."
   ],
   "encadre": {
     "type": "REFERENCE",
     "libelle": "Référence du risque",
     "valeur": "{reference}"
   },
-  "lignes": [],
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Traitement retenu",
+      "valeur": "{optionTraitement}"
+    },
+    {
+      "libelle": "Criticité visée",
+      "valeur": "{criticiteCible}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
   "actionProposee": null,
   "libelleBouton": "Suivre le traitement",
-  "motif": "Vous recevez ce message en tant que responsable du risque."
+  "motif": "Vous recevez ce message parce que vous suivez ce risque."
 }

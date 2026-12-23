@@ -73,6 +73,9 @@ class NotificateurEtapeParEmailTest {
     @org.mockito.Spy private com.qualiapproche.workflow.config.LienVersLeDossier lienVersLeDossier =
             new com.qualiapproche.workflow.config.LienVersLeDossier();
 
+    @Mock private com.qualiapproche.workflow.service.DescriptionsDesDossiers descriptions;
+    @Mock private com.qualiapproche.workflow.repository.WorkflowStepRepository stepRepository;
+
     private NotificateurEtapeParEmail notificateur;
 
     private WorkflowStep etape;
@@ -85,10 +88,10 @@ class NotificateurEtapeParEmailTest {
         // est précisément ce qu'ils vérifient : la structure du dossier, le repli sur la courante,
         // les désignations nominatives.
         DestinatairesDeLEtape destinatairesDeLEtape = new DestinatairesDeLEtape(
-                destinatairesEtapeService, validationInstanceRepository, structureUtilisateurService);
+                destinatairesEtapeService, validationInstanceRepository, structureUtilisateurService, descriptions);
         notificateur = new NotificateurEtapeParEmail(emailTemplateRepository, courriels, rendu,
                 copieAuResponsableQualite, destinatairesDeLEtape, destinatairesEtapeService, lienVersLeDossier,
-                validationInstanceRepository, structureUtilisateurService);
+                validationInstanceRepository, structureUtilisateurService, descriptions, stepRepository);
 
         etape = new WorkflowStep();
         etape.setId(2L);

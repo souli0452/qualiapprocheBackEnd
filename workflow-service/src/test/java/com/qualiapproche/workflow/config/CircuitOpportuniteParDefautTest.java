@@ -5,6 +5,7 @@ import com.qualiapproche.workflow.model.Workflow;
 import com.qualiapproche.workflow.model.WorkflowStep;
 import com.qualiapproche.workflow.model.WorkflowStepField;
 import com.qualiapproche.workflow.model.WorkflowTransition;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -12,6 +13,21 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CircuitOpportuniteParDefautTest {
+
+    @Test
+    @DisplayName("Le réexamen s'ouvre à la décision, sans identification, et garde toutes les issues")
+    void reexamen() {
+        Workflow reexamen = WorkflowDataInitializer.circuitReexamenOpportunite();
+
+        assertThat(reexamen.getCibleId()).isEqualTo("REEXAMEN");
+        assertThat(reexamen.getSteps()).extracting(com.qualiapproche.workflow.model.WorkflowStep::getCode)
+                .containsExactly("OPPORTUNITE_DECISION", "OPPORTUNITE_EVALUATION", "OPPORTUNITE_CONCRETISATION",
+                        "OPPORTUNITE_BILAN");
+        assertThat(reexamen.getSteps()).extracting(com.qualiapproche.workflow.model.WorkflowStep::getStepOrder)
+                .containsExactly(1, 2, 3, 4);
+        assertThat(reexamen.getSteps()).flatExtracting(com.qualiapproche.workflow.model.WorkflowStep::getTransitions)
+                .allSatisfy(t -> assertThat(t.isTerminal() || reexamen.getSteps().contains(t.getToStep())).isTrue());
+    }
 
     private final Workflow circuit = WorkflowDataInitializer.circuitOpportuniteParDefaut();
 

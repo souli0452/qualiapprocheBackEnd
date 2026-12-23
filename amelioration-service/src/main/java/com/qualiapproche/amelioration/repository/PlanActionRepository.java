@@ -23,10 +23,6 @@ public interface PlanActionRepository extends JpaRepository<PlanAction, UUID>, J
     List<PlanAction> findPlanActionsByStatus(StatutEnum statut);
     List<PlanAction> findPlanActionsByNonConformeId(UUID nonConformeId);
 
-    /** Les plans d'une source — un risque, une opportunité —, dans l'ordre de leur création. */
-    List<PlanAction> findByTypeSourceAndSourceIdOrderByCreatedAtAsc(
-            com.qualiapproche.common.utils.OrigineDuPlan typeSource, UUID sourceId);
-
     /**
      * Actions de plusieurs dossiers en une requête.
      *

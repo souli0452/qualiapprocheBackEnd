@@ -62,7 +62,13 @@ class RoleInitializerTest {
     /** Ce que le pilotage ouvre en plus aux pilotes (audits) et aux copilotes (NC, plans, demandes). */
     /** Le module Risques (annexe A4) : la dotation la plus large, celle du super administrateur. */
     private static final String[] RISQUES = {"risque-read", "risque-submit", "risque-assess", "risque-treat",
-            "risque-validate", "risque-accept", "risque-accept-high", "risque-manage", "risque-report", "risque-config"};
+            "risque-validate", "risque-accept", "risque-accept-high", "risque-manage", "risque-report", "risque-config",
+            "RSK_READ", "RSK_SUBMIT", "RSK_ASSESS", "RSK_TREAT", "RSK_VALIDATE", "RSK_ACCEPT", "RSK_ACCEPT_HIGH", "RSK_MANAGE",
+            "RSK_REPORT", "RSK_CONFIG"};
+
+    /** Le module Enjeux, tous rôles confondus. */
+    private static final String[] ENJEUX = {"ENJ_READ", "ENJ_SUBMIT", "ENJ_ASSESS", "ENJ_VALIDATE", "ENJ_ARBITRATE",
+            "ENJ_MONITOR", "ENJ_MANAGE", "ENJ_CONFIDENTIAL", "ENJ_REPORT", "ENJ_CONFIG"};
 
     private static final String[] PILOTAGE_VOISINS = {"audit-read", "nc-read", "nc-write", "SUBMIT_NC",
             "plan-action-read", "demande-document-read"};
@@ -83,6 +89,7 @@ class RoleInitializerTest {
         tout.addAll(List.of(PILOTAGE));
         tout.addAll(List.of(PILOTAGE_VOISINS));
         tout.addAll(List.of(RISQUES));
+        tout.addAll(List.of(ENJEUX));
         return tout;
     }
 
@@ -160,6 +167,7 @@ class RoleInitializerTest {
         AppRole pilote = role("PILOTE", List.of("nc-read"));
         pilote.getPermissions().addAll(List.of(TABLEAUX_DE_BORD));
         pilote.getPermissions().addAll(List.of(RISQUES));
+        pilote.getPermissions().addAll(List.of(ENJEUX));
 
         initialiseur.run();
 
@@ -186,7 +194,27 @@ class RoleInitializerTest {
         assertThat(enregistre.getValue().getPermissions())
                 .contains("risque-read", "risque-submit", "risque-assess", "risque-treat", "risque-validate",
                         "risque-accept", "risque-report")
-                .doesNotContain("risque-accept-high", "risque-manage", "risque-config");
+                .contains("RSK_READ", "RSK_SUBMIT", "RSK_ASSESS", "RSK_TREAT", "RSK_VALIDATE", "RSK_ACCEPT", "RSK_REPORT")
+                .doesNotContain("risque-accept-high", "risque-manage", "risque-config", "RSK_ACCEPT_HIGH", "RSK_MANAGE", "RSK_CONFIG");
+    }
+
+    @Test
+    @DisplayName("Chacun reçoit du module Enjeux ce que prévoit la matrice, et la confidentialité reste à la qualité et à la direction")
+    void enjeux_suiventLaMatriceDesRoles() {
+        List<String> dotation = new ArrayList<>(aJour());
+        dotation.removeAll(List.of(ENJEUX));
+        AppRole agent = role("AGENT", dotation);
+        AppRole pilote = role("PILOTE", dotation);
+        AppRole qualite = role("RESPONSABLE_QUALITE", dotation);
+        AppRole direction = role("DIRECTION", dotation);
+
+        initialiseur.run();
+
+        assertThat(agent.getPermissions()).contains("ENJ_READ", "ENJ_SUBMIT").doesNotContain("ENJ_ASSESS", "ENJ_CONFIDENTIAL");
+        assertThat(pilote.getPermissions()).contains("ENJ_ASSESS").doesNotContain("ENJ_VALIDATE", "ENJ_CONFIDENTIAL");
+        assertThat(qualite.getPermissions()).contains("ENJ_VALIDATE", "ENJ_MANAGE", "ENJ_CONFIDENTIAL", "ENJ_CONFIG")
+                .doesNotContain("ENJ_ARBITRATE");
+        assertThat(direction.getPermissions()).contains("ENJ_ARBITRATE", "ENJ_CONFIDENTIAL").doesNotContain("ENJ_VALIDATE");
     }
 
     @Test
@@ -261,7 +289,8 @@ class RoleInitializerTest {
         superAdmin(LICENCE);
         // L'agent à jour porte aussi ce que le module Risques lui ouvre.
         role("AGENT", List.of(PermissionsTableauDeBord.PERSONNEL,
-                "risque-read", "risque-submit", "risque-assess", "risque-treat"));
+                "risque-read", "risque-submit", "risque-assess", "risque-treat",
+                "RSK_READ", "RSK_SUBMIT", "RSK_ASSESS", "RSK_TREAT", "ENJ_READ", "ENJ_SUBMIT"));
 
         initialiseur.run();
 
@@ -284,5 +313,8 @@ class RoleInitializerTest {
 
         assertThat(dictionnaire).extracting(entree -> entree.get("value"))
                 .contains(TABLEAUX_DE_BORD);
+        // Les services les exigent sous ce nom exact : absentes, un module entier répondait 403.
+        assertThat(dictionnaire).extracting(entree -> entree.get("value")).contains(RISQUES).contains(ENJEUX)
+                .doesNotHaveDuplicates();
     }
 }

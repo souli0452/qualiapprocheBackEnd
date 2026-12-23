@@ -1,0 +1,36 @@
+{
+  "ton": "SUCCESS",
+  "module": "Risques",
+  "kicker": "Risque accepté",
+  "titre": "Le risque est accepté et placé sous surveillance",
+  "paragraphes": [
+    "Ce risque a été accepté[ par {auteur}] : il n'appelle pas de traitement et passe directement en surveillance.",
+    "[Il sera réexaminé le {dateProchaineRevue}.]"
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Criticité actuelle",
+      "valeur": "{criticiteActuelle}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la fiche",
+  "motif": "Vous recevez ce message parce que vous suivez ce risque."
+}

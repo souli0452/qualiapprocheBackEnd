@@ -1,0 +1,11 @@
+package com.qualiapproche.planification.enumeration;
+
+/**
+ * Ce que l'utilisateur est pour un processus. Pilote et copilote le sont par leur nomination
+ * (habilitation, UC-20) ; la consultation vient de la portée « toutes structures ».
+ */
+public enum RoleSurLeProcessus {
+    PILOTE,
+    COPILOTE,
+    CONSULTATION
+}

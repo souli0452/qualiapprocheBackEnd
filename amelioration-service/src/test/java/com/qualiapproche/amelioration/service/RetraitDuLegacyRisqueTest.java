@@ -22,12 +22,12 @@ class RetraitDuLegacyRisqueTest {
     }
 
     @Test
-    void ancienRegistre_retire_maisLeClientDesPlansRestePresent() {
+    void ancienRegistre_retire_etPlusAucunLienVersLesRisques() {
         assertThat(Path.of("src/main/java/com/qualiapproche/amelioration/entities/Risque.java")).doesNotExist();
         assertThat(Path.of("src/main/java/com/qualiapproche/amelioration/controller/RisqueController.java")).doesNotExist();
         assertThat(Path.of("src/main/java/com/qualiapproche/amelioration/service/RisqueService.java")).doesNotExist();
         assertThat(Path.of("src/main/java/com/qualiapproche/amelioration/repository/RisqueRepository.java")).doesNotExist();
         assertThat(Path.of("src/main/java/com/qualiapproche/amelioration/entities/ActionRisque.java")).doesNotExist();
-        assertThat(Path.of("src/main/java/com/qualiapproche/amelioration/client/RisquesClient.java")).exists();
+        assertThat(Path.of("src/main/java/com/qualiapproche/amelioration/client/RisquesClient.java")).doesNotExist();
     }
 }

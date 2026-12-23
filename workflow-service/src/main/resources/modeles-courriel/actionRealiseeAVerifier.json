@@ -1,0 +1,36 @@
+{
+  "ton": "INFO",
+  "module": "Plans d'action",
+  "kicker": "Réalisation à vérifier",
+  "titre": "Une action est déclarée réalisée",
+  "paragraphes": [
+    "[{auteur} déclare cette action réalisée.]",
+    "Merci de constater sa réalisation, ou de demander une reprise[, avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'action",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Dossier",
+      "valeur": "{origine}"
+    },
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Critère d'efficacité",
+      "valeur": "{critereEfficacite}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Vérifier la réalisation",
+  "motif": "Vous recevez ce message en tant que pilote du processus."
+}

@@ -1,0 +1,44 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Enjeu à valider",
+  "titre": "L'évaluation d'un enjeu attend votre validation",
+  "paragraphes": [
+    "La pertinence de cet enjeu a été évaluée[ par {auteur}].",
+    "Merci de la valider, de la retourner pour complément ou de rejeter l'enjeu[, avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Décision",
+      "valeur": "{pertinence}"
+    },
+    {
+      "libelle": "Priorité",
+      "valeur": "{priorite}"
+    },
+    {
+      "libelle": "Justification",
+      "valeur": "{justification}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Examiner l'évaluation",
+  "motif": "Vous recevez ce message en tant que valideur des enjeux."
+}

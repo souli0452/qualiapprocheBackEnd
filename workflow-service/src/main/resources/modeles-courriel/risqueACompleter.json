@@ -1,0 +1,36 @@
+{
+  "ton": "WARNING",
+  "module": "Risques",
+  "kicker": "Complément demandé",
+  "titre": "L'analyse de ce risque vous est retournée",
+  "paragraphes": [
+    "[{auteur} vous demande de compléter le dossier de ce risque.]",
+    "Merci de le compléter et de le soumettre à nouveau[ avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Commentaire du valideur",
+      "valeur": "{observation}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Compléter le dossier",
+  "motif": "Vous recevez ce message en tant que responsable du risque."
+}

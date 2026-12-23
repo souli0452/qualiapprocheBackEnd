@@ -1,0 +1,32 @@
+{
+  "ton": "WARNING",
+  "module": "Opportunités",
+  "kicker": "Complément demandé",
+  "titre": "L'évaluation de cette opportunité vous est retournée",
+  "paragraphes": [
+    "[{auteur} vous demande de compléter l'évaluation.]",
+    "Merci de la compléter et de la soumettre à nouveau."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'opportunité",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Compléter l'évaluation",
+  "motif": "Vous recevez ce message en tant que porteur de l'opportunité."
+}

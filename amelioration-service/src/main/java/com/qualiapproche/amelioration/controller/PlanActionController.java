@@ -78,15 +78,11 @@ public class PlanActionController {
         if (dto == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le plan d'action à créer est absent.");
         }
-        if (OrigineDuPlan.ouNc(dto.getTypeSource()) == OrigineDuPlan.NC) {
-            if (dto.getNonConformeId() == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Un plan d'action doit être rattaché à une non-conformité.");
-            }
-            acces.exigerLaNonConformite(dto.getNonConformeId());
+        if (OrigineDuPlan.ouNc(dto.getTypeSource()) != OrigineDuPlan.NC || dto.getNonConformeId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Un plan d'action doit être rattaché à une non-conformité.");
         }
-        // Une autre origine — un risque — est contrôlée à la création, chez son module : elle doit
-        // exister pour l'appelant et admettre encore des actions.
+        acces.exigerLaNonConformite(dto.getNonConformeId());
         PlanActionDto planActionDto = planActionService.createPlanActionDto(dto);
         return new ResponseEntity<>(planActionDto, HttpStatus.OK);
     }
@@ -181,23 +177,6 @@ public class PlanActionController {
             return null;
         }
     }
-    /**
-     * Les actions d'un risque — ou d'une autre source tenue hors de ce service —, avec l'état de
-     * leur circuit : l'onglet Traitement de la fiche.
-     */
-    @PreAuthorize("@perm.canRead(this)")
-    @GetMapping("/source/{origine}/{sourceId}")
-    public ResponseEntity<List<PlanActionDto>> deLaSource(@PathVariable OrigineDuPlan origine, @PathVariable UUID sourceId) {
-        if (origine == OrigineDuPlan.NC) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Les actions d'une non-conformité se lisent depuis sa fiche.");
-        }
-        acces.exigerLaSource(origine, sourceId);
-        List<PlanActionDto> plans = planActionService.deLaSource(origine, sourceId);
-        avecEtatDuCircuit(new org.springframework.data.domain.PageImpl<>(plans));
-        return ResponseEntity.ok(plans);
-    }
-
     @PreAuthorize("@perm.canDelete(this)")
     @DeleteMapping(DELETE_PLAN_ACTION)
     public void deleteyId(@PathVariable UUID id) {

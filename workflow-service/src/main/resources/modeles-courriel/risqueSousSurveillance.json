@@ -1,0 +1,36 @@
+{
+  "ton": "SUCCESS",
+  "module": "Risques",
+  "kicker": "Risque maîtrisé",
+  "titre": "Le risque est maîtrisé et reste sous surveillance",
+  "paragraphes": [
+    "Ce risque est désormais maîtrisé. Il reste dans le registre[ et sera réexaminé le {dateProchaineRevue}].",
+    "Merci à tous les acteurs pour leur contribution."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Criticité actuelle",
+      "valeur": "{criticiteActuelle}"
+    },
+    {
+      "libelle": "Prochaine revue",
+      "valeur": "{dateProchaineRevue}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la fiche",
+  "motif": "Vous recevez ce message parce que vous suivez ce risque."
+}

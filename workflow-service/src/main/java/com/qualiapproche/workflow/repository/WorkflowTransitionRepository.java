@@ -18,6 +18,9 @@ public interface WorkflowTransitionRepository extends JpaRepository<WorkflowTran
      * approuvent — valider, ou valider en demandant un complément. L'unicité portait autrefois sur
      * le couple (étape, décision) ; c'est le code de l'action qui l'identifie désormais.</p>
      */
+    java.util.List<WorkflowTransition> findByFromStepIdAndAutomatiqueTrueAndConditionRequise(
+            Long fromStepId, String conditionRequise);
+
     java.util.List<WorkflowTransition> findByFromStepIdAndDecision(Long fromStepId, StepDecision decision);
 
     /** L'action d'une étape désignée par son code métier. */

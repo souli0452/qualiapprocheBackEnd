@@ -44,6 +44,7 @@ class DeclarationRemonteeServiceTest {
     @Mock private NonConformiteRepository nonConformiteRepository;
     @Mock private RemonteesDeclarees publications;
     @Mock private ParametreRemontee parametre;
+    @Mock private com.qualiapproche.amelioration.messagerie.MessagesAuMoteur moteur;
     @InjectMocks private DeclarationRemonteeService service;
 
     private final UUID ncId = UUID.randomUUID();
@@ -153,6 +154,29 @@ class DeclarationRemonteeServiceTest {
         assertThat(declaration.getMotifRetour()).isEqualTo("Bénéfice à exploiter");
         assertThat(declaration.getTraiteeLe()).isNotNull();
         verify(repository).save(declaration);
+    }
+
+    @Test
+    void retour_estAnnonceAuDeclarant_copieAuPiloteDeLaStructure() {
+        DeclarationRemontee declaration = declaration();
+        declaration.setDeclareParId("rq-1");
+        nc.setStructureSoumissionId("structure-1");
+        when(repository.findById(declarationId)).thenReturn(Optional.of(declaration));
+        when(nonConformiteRepository.findById(ncId)).thenReturn(Optional.of(nc));
+
+        service.appliquerRetour(RemonteeTraitee.builder()
+                .declarationId(declarationId).nonConformiteId(ncId)
+                .decision(DecisionRemontee.REJETE).motif("Déjà couvert").build());
+
+        ArgumentCaptor<com.qualiapproche.common.messagerie.DemandeDeCourriel> demande =
+                ArgumentCaptor.forClass(com.qualiapproche.common.messagerie.DemandeDeCourriel.class);
+        verify(moteur).demanderCourriel(demande.capture());
+        assertThat(demande.getValue().getModele()).isEqualTo("remonteeTraitee");
+        assertThat(demande.getValue().getDestinataires()).isEqualTo("@DECLARANT");
+        assertThat(demande.getValue().getCopies()).isEqualTo("PILOTE");
+        assertThat(demande.getValue().getStructureId()).isEqualTo("structure-1");
+        assertThat(demande.getValue().getValeurs()).containsEntry("declarantId", "rq-1")
+                .containsEntry("suite", "non retenue").containsEntry("observation", "Déjà couvert");
     }
 
     @Test

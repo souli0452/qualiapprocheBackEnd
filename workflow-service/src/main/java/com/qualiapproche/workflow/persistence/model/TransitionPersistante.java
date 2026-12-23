@@ -33,6 +33,9 @@ public class TransitionPersistante extends Transition<IWorkflowData> {
      */
     private String conditionLibelle;
 
+    /** La transition porte une décision négative : retour, refus ou rejet. */
+    private boolean refus;
+
     private Integer ordre;
     private String codeImplementation;
 

@@ -2,18 +2,43 @@
   "ton": "INFO",
   "module": "Risques",
   "kicker": "Risque à valider",
-  "titre": "Un risque attend votre validation",
+  "titre": "L'analyse d'un risque attend votre validation",
   "paragraphes": [
-    "L'analyse d'un risque est terminée[ — proposée par {auteur}].",
-    "Validez la cotation et l'option de traitement proposées, renvoyez l'analyse à compléter, ou rejetez le risque en motivant votre décision."
+    "L'analyse de ce risque est terminée[ par {auteur}].",
+    "Merci de la valider, de la retourner pour complément ou de rejeter le risque[, avant le {dateEcheance}]."
   ],
   "encadre": {
     "type": "REFERENCE",
     "libelle": "Référence du risque",
     "valeur": "{reference}"
   },
-  "lignes": [],
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Criticité actuelle",
+      "valeur": "{criticiteActuelle}"
+    },
+    {
+      "libelle": "Traitement proposé",
+      "valeur": "{optionTraitement}"
+    },
+    {
+      "libelle": "Criticité visée",
+      "valeur": "{criticiteCible}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
   "actionProposee": null,
-  "libelleBouton": "Examiner le risque",
+  "libelleBouton": "Examiner l'analyse",
   "motif": "Vous recevez ce message en tant que valideur des risques."
 }

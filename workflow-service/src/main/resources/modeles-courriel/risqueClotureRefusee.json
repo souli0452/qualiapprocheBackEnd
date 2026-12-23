@@ -1,0 +1,36 @@
+{
+  "ton": "WARNING",
+  "module": "Risques",
+  "kicker": "Clôture refusée",
+  "titre": "La clôture de ce risque a été refusée",
+  "paragraphes": [
+    "La clôture proposée a été refusée[ par {auteur}].",
+    "Merci de reprendre la réévaluation[ avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre la réévaluation",
+  "motif": "Vous recevez ce message en tant que responsable du risque."
+}

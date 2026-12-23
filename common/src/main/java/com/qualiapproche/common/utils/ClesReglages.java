@@ -66,7 +66,7 @@ public final class ClesReglages {
     /** Fuseau horaire dans lequel se lit l'heure des relances des étapes. */
     public static final String WORKFLOW_RELANCES_FUSEAU = "WORKFLOW_RELANCES_FUSEAU";
 
-    /** Jours après l'échéance d'une étape avant la première relance. */
+    /** Jours avant l'échéance d'une étape auxquels part la première relance. */
     public static final String WORKFLOW_RELANCE_R1_JOURS = "WORKFLOW_RELANCE_R1_JOURS";
 
     /** Jours après l'échéance d'une étape avant la deuxième relance. */

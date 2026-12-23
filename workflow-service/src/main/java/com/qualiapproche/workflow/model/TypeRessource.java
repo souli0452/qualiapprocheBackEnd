@@ -55,7 +55,16 @@ public enum TypeRessource {
      */
     RISQUE,
     /** Opportunité du registre, avec son circuit propre en cinq étapes. */
-    OPPORTUNITE;
+    OPPORTUNITE,
+    /** Enjeu interne ou externe de l'organisme (ISO 9001 §4.1), tenu par contexte-service. */
+    ENJEU,
+    /**
+     * Les actions qui traitent un enjeu, un risque ou une opportunité. Chaque module tient les
+     * siennes ; une famille par module laisse à l'organisme un circuit propre à chacune.
+     */
+    ACTION_ENJEU,
+    ACTION_RISQUE,
+    ACTION_OPPORTUNITE;
 
     /**
      * Rend la famille sous sa forme canonique, ou refuse la valeur en 400.

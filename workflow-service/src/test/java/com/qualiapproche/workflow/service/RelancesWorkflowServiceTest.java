@@ -57,9 +57,9 @@ class RelancesWorkflowServiceTest {
     void setUp() {
         service = new RelancesWorkflowService(instances, etapes, destinatairesDeLEtape,
                 destinatairesEtapeService, notifications, emails, liens, reglages);
-        ReflectionTestUtils.setField(service, "decalageR1", 0);
-        ReflectionTestUtils.setField(service, "decalageR2", 1);
-        ReflectionTestUtils.setField(service, "decalageEscalade", 2);
+        ReflectionTestUtils.setField(service, "avanceR1", 2);
+        ReflectionTestUtils.setField(service, "decalageR2", 0);
+        ReflectionTestUtils.setField(service, "decalageEscalade", 0);
 
         etape = WorkflowStep.builder().id(1L).code("VALIDATION").nomEtape("Validation")
                 .delaiJours(2).responsableRole("@TITULAIRE").roleEscalade("RISK_MANAGER").build();
@@ -79,64 +79,82 @@ class RelancesWorkflowServiceTest {
                 .thenReturn(List.of(manager));
     }
 
+    /** Entré le jeudi 1er janvier, avec un délai de dix jours ouvrés : l'échéance est le jeudi 15. */
+    private void dixJoursOuvres() {
+        etape.setDelaiJours(10);
+        etape.setDelaiOuvre(true);
+    }
+
     @Test
-    void sequenceQuotidienneR1R2PuisEscalade() {
-        service.executer(LocalDate.of(2026, 1, 3));
+    void r1DeuxJoursAvantPuisR2EtEscaladeALEcheance() {
+        dixJoursOuvres();
+        service.executer(LocalDate.of(2026, 1, 12));
+        verify(notifications, never()).deposer(any());
+
+        service.executer(LocalDate.of(2026, 1, 13));
         assertThat(instance.getR1EnvoyeeLe()).isNotNull();
+        service.executer(LocalDate.of(2026, 1, 14));
         assertThat(instance.getR2EnvoyeeLe()).isNull();
 
-        service.executer(LocalDate.of(2026, 1, 4));
+        service.executer(LocalDate.of(2026, 1, 15));
         assertThat(instance.getR2EnvoyeeLe()).isNotNull();
-        assertThat(instance.getEscaladeEnvoyeeLe()).isNull();
-
-        service.executer(LocalDate.of(2026, 1, 5));
         assertThat(instance.getEscaladeEnvoyeeLe()).isNotNull();
+        service.executer(LocalDate.of(2026, 1, 16));
 
         ArgumentCaptor<DepotNotificationDto> depots = ArgumentCaptor.forClass(DepotNotificationDto.class);
         verify(notifications, times(3)).deposer(depots.capture());
         assertThat(depots.getAllValues()).extracting(DepotNotificationDto::code)
                 .containsExactly("R1", "R2", "R3");
-        assertThat(depots.getAllValues().get(0).destinataireId()).isEqualTo("titulaire");
-        assertThat(depots.getAllValues().get(2).destinataireId()).isEqualTo("manager");
+        assertThat(depots.getAllValues()).extracting(DepotNotificationDto::destinataireId)
+                .containsExactly("titulaire", "titulaire", "manager");
+        assertThat(depots.getAllValues().get(0).message()).contains("avant le 15/01/2026");
         verify(emails).notifier(eq(etape), eq("R1"), any(), anyList());
         verify(emails).notifier(eq(etape), eq("R2"), any(), anyList());
         verify(emails).notifier(eq(etape), eq("R3"), any(), anyList());
     }
 
     @Test
-    void echeanceFutureEtRepetitionNeProduisentRien() {
-        service.executer(LocalDate.of(2026, 1, 2));
-        verify(notifications, never()).deposer(any());
-
-        instance.setR1EnvoyeeLe(LocalDateTime.of(2026, 1, 3, 6, 15));
-        instance.setR2EnvoyeeLe(LocalDateTime.of(2026, 1, 4, 6, 15));
-        instance.setEscaladeEnvoyeeLe(LocalDateTime.of(2026, 1, 5, 6, 15));
-        service.executer(LocalDate.of(2026, 1, 20));
-        verify(notifications, never()).deposer(any());
-    }
-
-    @Test
-    void dossierTresEnRetardRecoitUneSeuleRelanceParPassage() {
+    void dossierDejaEchuNeRecoitPasLeRappelDAvantEcheance() {
         service.executer(LocalDate.of(2026, 1, 20));
 
-        assertThat(instance.getR1EnvoyeeLe()).isNotNull();
-        assertThat(instance.getR2EnvoyeeLe()).isNull();
-        assertThat(instance.getEscaladeEnvoyeeLe()).isNull();
-        verify(notifications, times(1)).deposer(any());
-    }
-
-    @Test
-    void decalageRegleParLOrganisationLEmporteEtUneValeurIllisibleEstIgnoree() {
-        when(reglages.valeur("WORKFLOW_RELANCE_R1_JOURS")).thenReturn("3");
-        service.executer(LocalDate.of(2026, 1, 5));
         assertThat(instance.getR1EnvoyeeLe()).isNull();
-        service.executer(LocalDate.of(2026, 1, 6));
-        assertThat(instance.getR1EnvoyeeLe()).isNotNull();
+        assertThat(instance.getR2EnvoyeeLe()).isNotNull();
+        assertThat(instance.getEscaladeEnvoyeeLe()).isNotNull();
+        service.executer(LocalDate.of(2026, 1, 21));
+        verify(notifications, times(2)).deposer(any());
+    }
 
-        instance.setR1EnvoyeeLe(null);
-        when(reglages.valeur("WORKFLOW_RELANCE_R1_JOURS")).thenReturn("trois");
-        service.executer(LocalDate.of(2026, 1, 3));
+    @Test
+    void sansRoleDEscaladeSeuleLaPersonneAttendueEstRelancee() {
+        etape.setRoleEscalade(null);
+
+        service.executer(LocalDate.of(2026, 1, 20));
+
+        verify(notifications, times(1)).deposer(any());
+        assertThat(instance.getEscaladeEnvoyeeLe()).isNull();
+    }
+
+    @Test
+    void reglageDeLOrganisationLEmporteEtUneValeurIllisibleEstIgnoree() {
+        dixJoursOuvres();
+        when(reglages.valeur("WORKFLOW_RELANCE_R1_JOURS")).thenReturn("1");
+        service.executer(LocalDate.of(2026, 1, 13));
+        assertThat(instance.getR1EnvoyeeLe()).isNull();
+
+        when(reglages.valeur("WORKFLOW_RELANCE_R1_JOURS")).thenReturn("un");
+        service.executer(LocalDate.of(2026, 1, 13));
         assertThat(instance.getR1EnvoyeeLe()).isNotNull();
+    }
+
+    @Test
+    void escaladePeutEtreDecaleeApresLaDeuxiemeRelance() {
+        when(reglages.valeur("WORKFLOW_ESCALADE_JOURS")).thenReturn("2");
+        service.executer(LocalDate.of(2026, 1, 3));
+        assertThat(instance.getR2EnvoyeeLe()).isNotNull();
+        assertThat(instance.getEscaladeEnvoyeeLe()).isNull();
+
+        service.executer(LocalDate.of(2026, 1, 5));
+        assertThat(instance.getEscaladeEnvoyeeLe()).isNotNull();
     }
 
     @Test

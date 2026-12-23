@@ -1,0 +1,36 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Complément demandé",
+  "titre": "L'évaluation de cet enjeu vous est retournée",
+  "paragraphes": [
+    "[{auteur} vous demande de reprendre l'évaluation de cet enjeu.]",
+    "Merci de la compléter et de la soumettre à nouveau[ avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre l'évaluation",
+  "motif": "Vous recevez ce message en tant que responsable de l'enjeu."
+}

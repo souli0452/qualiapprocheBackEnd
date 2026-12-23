@@ -1,0 +1,36 @@
+{
+  "ton": "SUCCESS",
+  "module": "Enjeux",
+  "kicker": "Plan d'actions engagé",
+  "titre": "Le plan d'actions de l'enjeu est engagé",
+  "paragraphes": [
+    "Cet enjeu et son plan d'actions sont validés[ par {auteur}].",
+    "Chaque responsable d'action est prévenu. L'évaluation de l'efficacité du plan vous sera demandée quand toutes les actions seront soldées."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Stratégie",
+      "valeur": "{strategie}"
+    },
+    {
+      "libelle": "Objectif du plan",
+      "valeur": "{objectif}"
+    },
+    {
+      "libelle": "Actions du plan",
+      "valeur": "{nombreActions}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Suivre le plan d'actions",
+  "motif": "Vous recevez ce message en tant que responsable de l'enjeu."
+}

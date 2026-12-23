@@ -1,0 +1,32 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Traitement relancé",
+  "titre": "Le plan d'actions est à compléter",
+  "paragraphes": [
+    "[{auteur} demande de poursuivre le traitement de cet enjeu.]",
+    "Merci d'ajouter les actions nécessaires au plan."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Résultat",
+      "valeur": "{resultatEfficacite}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Compléter le plan",
+  "motif": "Vous recevez ce message en tant que responsable de l'enjeu."
+}

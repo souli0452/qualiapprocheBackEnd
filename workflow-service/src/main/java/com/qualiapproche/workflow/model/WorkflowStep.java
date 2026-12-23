@@ -76,11 +76,16 @@ public class WorkflowStep {
     @Column(name = "email_template_code")
     private String emailTemplateCode;
 
-    /** Délai accordé pour décider, en jours calendaires ; nul désactive les relances. */
+    /** Délai accordé pour décider, en jours ; nul désactive les relances. */
     @Column(name = "delai_jours")
     private Integer delaiJours;
 
-    /** Rôle prévenu après les deux relances restées sans décision. */
+    /** Le délai se compte en jours ouvrés, du lundi au vendredi ; sinon, en jours calendaires. */
+    @Column(name = "delai_ouvre", nullable = false)
+    @Builder.Default
+    private boolean delaiOuvre = false;
+
+    /** Rôle prévenu quand l'échéance passe sans décision. */
     @Column(name = "role_escalade", length = 100)
     private String roleEscalade;
 

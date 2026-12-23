@@ -29,10 +29,11 @@ class CircuitRisqueParDefautTest {
     }
 
     @Test
-    @DisplayName("Huit étapes, chacune à l'état d'un statut du registre")
+    @DisplayName("Huit étapes et la réaffectation, chacune à l'état d'un statut du registre")
     void etapes() {
         assertThat(circuit.getResourceType()).isEqualTo("RISQUE");
-        assertThat(circuit.getSteps()).hasSize(8);
+        assertThat(circuit.getSteps()).hasSize(9);
+        assertThat(circuit.getSteps().get(0).getCode()).isEqualTo("RISQUE_IDENTIFICATION");
         assertThat(circuit.getSteps()).allSatisfy(e -> assertThat(STATUTS).contains(e.getEtatTraitement()));
     }
 
@@ -88,9 +89,50 @@ class CircuitRisqueParDefautTest {
     @Test
     @DisplayName("Les étapes à délai par défaut désignent leur rôle d'escalade")
     void delaisParDefaut() {
-        assertThat(etape("RISQUE_SUIVI").getDelaiJours()).isEqualTo(30);
-        assertThat(etape("RISQUE_REEVALUATION").getDelaiJours()).isEqualTo(10);
-        assertThat(etape("RISQUE_REEVALUATION").getRoleEscalade()).isEqualTo("RISK_MANAGER");
+        delai("RISQUE_ANALYSE", 10, true, "RESPONSABLE_QUALITE");
+        delai("RISQUE_VALIDATION", 5, true, "RISK_MANAGER");
+        delai("RISQUE_ARBITRAGE", 5, true, "RISK_MANAGER");
+        delai("RISQUE_SUIVI", 30, false, "RISK_MANAGER");
+        delai("RISQUE_REEVALUATION", 10, true, "RISK_MANAGER");
+        delai("RISQUE_CLOTURE", 5, true, null);
+        delai("RISQUE_IDENTIFICATION", null, false, null);
+        delai("RISQUE_TRAITEMENT", null, false, null);
+    }
+
+    @Test
+    @DisplayName("Le responsable refuse le risque : le responsable qualité en nomme un autre, qui reprend l'analyse")
+    void refus_de_la_responsabilite() {
+        WorkflowTransition refus = etape("RISQUE_ANALYSE").getTransitions().stream()
+                .filter(t -> "REFUSER_LA_RESPONSABILITE".equals(t.getCode())).findFirst().orElseThrow();
+        WorkflowStep reaffectation = refus.getToStep();
+
+        assertThat(refus.getRequiredRole()).isEqualTo("@TITULAIRE");
+        assertThat(reaffectation.getCode()).isEqualTo("RISQUE_REAFFECTATION");
+        assertThat(reaffectation.getEtatTraitement()).isEqualTo("EN_ANALYSE");
+        assertThat(reaffectation.getResponsableRole()).isEqualTo("RESPONSABLE_QUALITE");
+        // Le champ nomme le titulaire : l'analyse s'ouvre à la personne désignée, et à elle seule.
+        assertThat(reaffectation.getFields()).singleElement().satisfies(c -> {
+            assertThat(c.getFieldName()).isEqualTo(reaffectation.getChampTitulaire()).isEqualTo("responsableId");
+            assertThat(c.isRequired()).isTrue();
+        });
+        assertThat(reaffectation.getTransitions()).singleElement().satisfies(t -> {
+            assertThat(t.getToStep().getCode()).isEqualTo("RISQUE_ANALYSE");
+            assertThat(t.getRequiredPermission()).isEqualTo("RSK_VALIDATE");
+        });
+    }
+
+    @Test
+    @DisplayName("Seule la fin du traitement se franchit d'elle-même")
+    void automatique() {
+        assertThat(circuit.getSteps()).flatExtracting(WorkflowStep::getTransitions)
+                .filteredOn(WorkflowTransition::isAutomatique)
+                .extracting(WorkflowTransition::getCode).containsExactly("TRAITEMENT_REALISE");
+    }
+
+    private void delai(String code, Integer jours, boolean ouvres, String escalade) {
+        assertThat(etape(code).getDelaiJours()).as(code).isEqualTo(jours);
+        assertThat(etape(code).isDelaiOuvre()).as(code).isEqualTo(ouvres);
+        assertThat(etape(code).getRoleEscalade()).as(code).isEqualTo(escalade);
     }
 
     @Test

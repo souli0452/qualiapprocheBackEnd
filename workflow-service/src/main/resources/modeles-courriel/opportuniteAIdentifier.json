@@ -1,0 +1,27 @@
+{
+  "ton": "INFO",
+  "module": "Opportunités",
+  "kicker": "Opportunité à compléter",
+  "titre": "Une opportunité attend d'être complétée",
+  "paragraphes": [
+    "Cette opportunité est encore au brouillon. Complétez sa fiche, puis soumettez-la à son porteur."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'opportunité",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Compléter la fiche",
+  "motif": "Vous recevez ce message parce que vous avez déclaré cette opportunité."
+}

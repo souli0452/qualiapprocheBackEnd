@@ -9,9 +9,15 @@
     </parent>
     <artifactId>contexte-service</artifactId>
     <name>contexte-service</name>
-    <description>Contexte Service for quali-sira</description>
+    <description>Contexte de l'organisme : enjeux internes et externes</description>
 
     <dependencies>
+        <!-- Preuves des actions, sur le serveur d'objets (MinIO). -->
+        <dependency>
+            <groupId>com.qualiapproche</groupId>
+            <artifactId>lib-storage</artifactId>
+            <version>0.0.1-SNAPSHOT</version>
+        </dependency>
         <dependency>
             <groupId>com.qualiapproche</groupId>
             <artifactId>common</artifactId>
@@ -38,6 +44,28 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <!-- Rappels du circuit des enjeux, par le courtier (ActiveMQ Artemis). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-artemis</artifactId>
+        </dependency>
+        <!-- Appels au référentiel (processus) et à l'annuaire (responsables). -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

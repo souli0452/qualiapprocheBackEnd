@@ -1,0 +1,36 @@
+{
+  "ton": "INFO",
+  "module": "Plans d'action",
+  "kicker": "Rappel",
+  "titre": "Une action attend votre suivi",
+  "paragraphes": [
+    "{observation}",
+    "Merci de mettre à jour son avancement, ou de déclarer sa réalisation si elle est terminée."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'action",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{echeanceAction}"
+    },
+    {
+      "libelle": "Critère d'efficacité",
+      "valeur": "{critereEfficacite}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Ouvrir l'action",
+  "motif": "Vous recevez ce message en tant que responsable de cette action."
+}

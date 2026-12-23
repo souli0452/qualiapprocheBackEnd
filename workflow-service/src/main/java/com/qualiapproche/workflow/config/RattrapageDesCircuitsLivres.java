@@ -642,6 +642,7 @@ public class RattrapageDesCircuitsLivres implements CommandLineRunner {
                 .responsableRole(modele.getResponsableRole())
                 .emailTemplateCode(modele.getEmailTemplateCode())
                 .delaiJours(modele.getDelaiJours())
+                .delaiOuvre(modele.isDelaiOuvre())
                 .roleEscalade(modele.getRoleEscalade())
                 .destinataireCourriel(modele.getDestinataireCourriel())
                 .champTitulaire(modele.getChampTitulaire())
@@ -674,8 +675,11 @@ public class RattrapageDesCircuitsLivres implements CommandLineRunner {
                 .requiredRole(modele.getRequiredRole())
                 .requiredPermission(modele.getRequiredPermission())
                 .emailTemplateCode(modele.getEmailTemplateCode())
+                .destinataireCourriel(modele.getDestinataireCourriel())
+                .copieCourriel(modele.getCopieCourriel())
                 .conditionRequise(modele.getConditionRequise())
                 .conditionLibelle(modele.getConditionLibelle())
+                .automatique(modele.isAutomatique())
                 .terminal(modele.isTerminal())
                 .build();
     }

@@ -56,6 +56,7 @@ public class WorkflowMapper {
                 .etatTraitement(entity.getEtatTraitement())
                 .emailTemplateCode(entity.getEmailTemplateCode())
                 .delaiJours(entity.getDelaiJours())
+                .delaiOuvre(entity.isDelaiOuvre())
                 .roleEscalade(entity.getRoleEscalade())
                 .destinataireCourriel(entity.getDestinataireCourriel())
                 .stepTemplateId(entity.getStepTemplateId())
@@ -80,6 +81,8 @@ public class WorkflowMapper {
                 .requiredRole(entity.getRequiredRole())
                 .requiredPermission(entity.getRequiredPermission())
                 .emailTemplateCode(entity.getEmailTemplateCode())
+                .destinataireCourriel(entity.getDestinataireCourriel())
+                .copieCourriel(entity.getCopieCourriel())
                 .toStepCode(entity.getToStep() != null ? entity.getToStep().getCode() : null)
                 .toStepId(entity.getToStep() != null ? entity.getToStep().getId() : null)
                 .toStepName(entity.getToStep() != null ? entity.getToStep().getNomEtape() : null)
@@ -87,6 +90,7 @@ public class WorkflowMapper {
                 .terminal(entity.isTerminal())
                 .conditionRequise(entity.getConditionRequise())
                 .conditionLibelle(entity.getConditionLibelle())
+                .automatique(entity.isAutomatique())
                 .build();
     }
 
@@ -145,6 +149,7 @@ public class WorkflowMapper {
                 .etatTraitement(dto.getEtatTraitement())
                 .emailTemplateCode(dto.getEmailTemplateCode())
                 .delaiJours(dto.getDelaiJours())
+                .delaiOuvre(Boolean.TRUE.equals(dto.getDelaiOuvre()))
                 .roleEscalade(dto.getRoleEscalade())
                 .destinataireCourriel(dto.getDestinataireCourriel())
                 .stepTemplateId(dto.getStepTemplateId())
@@ -240,9 +245,12 @@ public class WorkflowMapper {
                 .requiredRole(dto.getRequiredRole())
                 .requiredPermission(normaliserPermission(dto.getRequiredPermission()))
                 .emailTemplateCode(dto.getEmailTemplateCode())
+                .destinataireCourriel(dto.getDestinataireCourriel())
+                .copieCourriel(dto.getCopieCourriel())
                 .terminal(dto.isTerminal())
                 .conditionRequise(normaliserFait(dto.getConditionRequise()))
                 .conditionLibelle(dto.getConditionLibelle())
+                .automatique(Boolean.TRUE.equals(dto.getAutomatique()))
                 // Note: toStep mapping needs to be resolved by ID later in the service or by a lookup
                 .build();
     }

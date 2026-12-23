@@ -1,0 +1,36 @@
+{
+  "ton": "INFO",
+  "module": "Plans d'action",
+  "kicker": "Efficacité à mesurer",
+  "titre": "L'efficacité d'une action est à mesurer",
+  "paragraphes": [
+    "La réalisation de cette action est confirmée[ par {auteur}].",
+    "Merci de confronter le résultat obtenu au critère d'efficacité, puis de solder l'action ou de la faire reprendre."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'action",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Dossier",
+      "valeur": "{origine}"
+    },
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Critère d'efficacité",
+      "valeur": "{critereEfficacite}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Mesurer l'efficacité",
+  "motif": "Vous recevez ce message en tant que responsable qualité."
+}

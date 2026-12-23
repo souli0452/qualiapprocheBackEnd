@@ -36,14 +36,48 @@ public class EmailTemplateService {
     static final int TEXTE_MAX = 2000;
 
     /** Valeurs d'exemple de l'aperçu : celles qu'un courriel d'étape réel fournit. */
-    static final Map<String, String> EXEMPLE = Map.of(
-            "fullName", "Awa Traoré",
-            "numeroNc", "NFQT-GSI-2026-00003",
-            "reference", "NFQT-GSI-2026-00003",
-            "auteur", "Issa Kaboré",
-            "observation", "Les pièces justificatives sont incomplètes.",
-            "etape", "Vérification",
-            "link", "https://qualisira.exemple/dossier");
+    static final Map<String, String> EXEMPLE = Map.ofEntries(
+            Map.entry("fullName", "Awa Traoré"),
+            Map.entry("numeroNc", "NFQT-GSI-2026-00003"),
+            Map.entry("reference", "NFQT-GSI-2026-00003"),
+            Map.entry("auteur", "Issa Kaboré"),
+            Map.entry("observation", "Les pièces justificatives sont incomplètes."),
+            Map.entry("etape", "Vérification"),
+            Map.entry("dateEcheance", "15/01/2027"),
+            Map.entry("joursRestants", "2"),
+            Map.entry("intitule", "Rupture d'approvisionnement"),
+            Map.entry("processus", "Achats"),
+            Map.entry("categorie", "Fournisseurs"),
+            Map.entry("niveauCriticite", "Élevé"),
+            Map.entry("criticiteActuelle", "12 (Élevé)"),
+            Map.entry("criticiteCible", "6 (Modéré)"),
+            Map.entry("optionTraitement", "Réduire"),
+            Map.entry("createur", "Issa Kaboré"),
+            Map.entry("responsable", "Awa Traoré"),
+            Map.entry("pilote", "Paul Zongo"),
+            Map.entry("porteur", "Awa Traoré"),
+            Map.entry("dateProchaineRevue", "15/07/2027"),
+            Map.entry("dateReexamen", "15/07/2027"),
+            Map.entry("motifAbandon", "Budget non retenu"),
+            Map.entry("beneficeAttendu", "Réduire les délais de livraison"),
+            Map.entry("priorite", "Prioritaire"),
+            Map.entry("referenceNc", "NFQT-GSI-2026-00003"),
+            Map.entry("typeRemontee", "risque"),
+            Map.entry("suite", "intégrée au registre"),
+            Map.entry("typeEnjeu", "Externe"),
+            Map.entry("pertinence", "Pertinent"),
+            Map.entry("justification", "Le système de facturation doit être refondu."),
+            Map.entry("motifArbitrage", "Priorité haute"),
+            Map.entry("strategie", "Atténuer / maîtriser"),
+            Map.entry("objectif", "Transmettre toutes les factures par voie électronique"),
+            Map.entry("resultatEfficacite", "Efficace"),
+            Map.entry("nombreActions", "3"),
+            Map.entry("origine", "ENJ-2026-001 — Facturation électronique"),
+            Map.entry("echeanceAction", "30/06/2027"),
+            Map.entry("critereEfficacite", "100 % des factures transmises"),
+            Map.entry("constatEfficacite", "100 % atteints au 30/06/2027"),
+            Map.entry("justificationCloture", "Le reliquat est suivi par le module Risques."),
+            Map.entry("link", "https://qualisira.exemple/dossier"));
 
     private final EmailTemplateRepository emailTemplateRepository;
     private final EmailTemplateMapper emailTemplateMapper;

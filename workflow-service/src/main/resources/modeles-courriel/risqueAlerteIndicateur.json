@@ -1,0 +1,31 @@
+{
+  "ton": "DANGER",
+  "module": "Risques",
+  "kicker": "Alerte indicateur",
+  "titre": "Un indicateur de ce risque a dépassé son seuil",
+  "paragraphes": [
+    "Merci d'examiner la situation et, si nécessaire, de demander une réévaluation du risque."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Constat",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Examiner le risque",
+  "motif": "Vous recevez ce message en tant que pilote, responsable ou gestionnaire de ce risque."
+}

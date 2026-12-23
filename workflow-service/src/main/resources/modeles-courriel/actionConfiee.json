@@ -1,0 +1,37 @@
+{
+  "ton": "INFO",
+  "module": "Plans d'action",
+  "kicker": "Action à réaliser",
+  "titre": "Une action vous est confiée",
+  "paragraphes": [
+    "Vous êtes désigné responsable d'une action[ qui répond au dossier {origine}].",
+    "Merci de la réaliser[ avant le {echeanceAction}], puis de déclarer sa réalisation.",
+    "Si cette action ne relève pas de votre responsabilité, utilisez « Décliner l'attribution » en indiquant le motif."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'action",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{echeanceAction}"
+    },
+    {
+      "libelle": "Critère d'efficacité",
+      "valeur": "{critereEfficacite}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Ouvrir l'action",
+  "motif": "Vous recevez ce message en tant que responsable de cette action."
+}

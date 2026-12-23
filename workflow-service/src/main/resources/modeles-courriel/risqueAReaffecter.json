@@ -1,0 +1,32 @@
+{
+  "ton": "WARNING",
+  "module": "Risques",
+  "kicker": "Réaffectation nécessaire",
+  "titre": "Un risque attend un nouveau responsable",
+  "paragraphes": [
+    "[{auteur} indique que ce risque ne relève pas de sa responsabilité.]",
+    "Merci de désigner un nouveau responsable depuis la fiche."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Désigner un responsable",
+  "motif": "Vous recevez ce message en tant que responsable qualité."
+}

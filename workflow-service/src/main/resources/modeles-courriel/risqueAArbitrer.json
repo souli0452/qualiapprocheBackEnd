@@ -1,19 +1,44 @@
 {
-  "ton": "WARNING",
+  "ton": "DANGER",
   "module": "Risques",
-  "kicker": "Arbitrage attendu",
-  "titre": "Un risque hors appétence attend votre arbitrage",
+  "kicker": "Arbitrage de la direction",
+  "titre": "Un risque au-dessus du seuil d'appétence attend votre décision",
   "paragraphes": [
-    "La criticité de ce risque dépasse le seuil d'appétence de l'organisme[ ; il vous a été transmis par {auteur}].",
-    "Décidez de la suite : engager le traitement proposé, accepter le risque en l'état, ou renvoyer l'analyse."
+    "La criticité de ce risque dépasse le niveau que l'organisme accepte sans arbitrage.",
+    "Merci d'engager le traitement, d'accepter le risque ou de retourner le dossier[, avant le {dateEcheance}]."
   ],
   "encadre": {
     "type": "REFERENCE",
     "libelle": "Référence du risque",
     "valeur": "{reference}"
   },
-  "lignes": [],
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Criticité actuelle",
+      "valeur": "{criticiteActuelle}"
+    },
+    {
+      "libelle": "Traitement proposé",
+      "valeur": "{optionTraitement}"
+    },
+    {
+      "libelle": "Criticité visée",
+      "valeur": "{criticiteCible}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
   "actionProposee": null,
-  "libelleBouton": "Arbitrer",
-  "motif": "Vous recevez ce message au titre de la direction."
+  "libelleBouton": "Prendre la décision",
+  "motif": "Vous recevez ce message en tant que membre de la direction."
 }

@@ -1,0 +1,27 @@
+{
+  "ton": "SUCCESS",
+  "module": "Plans d'action",
+  "kicker": "Action soldée",
+  "titre": "Votre action est reconnue efficace",
+  "paragraphes": [
+    "Cette action est soldée[ par {auteur}] : plus rien n'est attendu de votre part."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'action",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Constat",
+      "valeur": "{constatEfficacite}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter l'action",
+  "motif": "Vous recevez ce message en tant que responsable de cette action."
+}

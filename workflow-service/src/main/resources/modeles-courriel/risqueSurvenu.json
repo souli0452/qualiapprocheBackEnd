@@ -1,0 +1,36 @@
+{
+  "ton": "DANGER",
+  "module": "Risques",
+  "kicker": "Risque survenu",
+  "titre": "Ce risque s'est produit pendant son suivi",
+  "paragraphes": [
+    "[{auteur} signale que ce risque s'est produit.]",
+    "Merci de reprendre son évaluation à la lumière de ce qui est arrivé[, avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre le risque",
+  "motif": "Vous recevez ce message en tant que responsable du risque."
+}

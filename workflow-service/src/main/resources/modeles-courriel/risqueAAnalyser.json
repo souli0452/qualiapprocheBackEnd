@@ -2,17 +2,35 @@
   "ton": "INFO",
   "module": "Risques",
   "kicker": "Risque à analyser",
-  "titre": "Un risque vous est confié pour analyse",
+  "titre": "Un nouveau risque vous est confié",
   "paragraphes": [
-    "Vous êtes désigné responsable d'un risque[ déclaré par {auteur}].",
-    "Analysez-le : causes et conséquences, cotations brute et actuelle, puis proposez une option de traitement et la cotation cible visée."
+    "Vous êtes désigné responsable d'un nouveau risque[, déclaré par {createur}].",
+    "Merci d'analyser ce risque : causes, moyens de maîtrise existants, cotation et traitement proposé[, avant le {dateEcheance}].",
+    "Si ce risque ne relève pas de votre responsabilité, utilisez « Refuser la responsabilité » en indiquant le motif."
   ],
   "encadre": {
     "type": "REFERENCE",
     "libelle": "Référence du risque",
     "valeur": "{reference}"
   },
-  "lignes": [],
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Catégorie",
+      "valeur": "{categorie}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
   "actionProposee": null,
   "libelleBouton": "Analyser le risque",
   "motif": "Vous recevez ce message en tant que responsable du risque."

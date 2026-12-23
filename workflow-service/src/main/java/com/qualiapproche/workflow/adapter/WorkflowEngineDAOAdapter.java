@@ -5,6 +5,7 @@ import com.qualiapproche.workflow.core.model.Etat;
 import com.qualiapproche.workflow.core.model.WorkflowConfig;
 import com.qualiapproche.workflow.core.port.output.IWorkflowEngine;
 import com.qualiapproche.workflow.model.Cosignataires;
+import com.qualiapproche.workflow.model.StepDecision;
 import com.qualiapproche.workflow.model.WorkflowStep;
 import com.qualiapproche.workflow.model.WorkflowTransition;
 import com.qualiapproche.workflow.persistence.model.IWorkflowData;
@@ -110,6 +111,7 @@ public class WorkflowEngineDAOAdapter implements IWorkflowEngine<IWorkflowData, 
                             ? dbTrans.getIcon() : dbTrans.getDecision().getIconeParDefaut());
                     transition.setSeverite(dbTrans.getSeverity() != null
                             ? dbTrans.getSeverity() : dbTrans.getDecision().getSeveriteParDefaut());
+                    transition.setRefus(dbTrans.getDecision() == StepDecision.REJETE);
                     transition.setPermission(habilitationDe(dbTrans, dbStep));
                     transition.setRequiredPermission(dbTrans.getRequiredPermission());
                     // Portés par l'étape, recopiés sur chacune de ses issues : le contrôle

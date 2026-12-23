@@ -28,10 +28,13 @@ public class ConvertisseurDesMessages extends MappingJackson2MessageConverter {
             Map.entry(AdressesMessagerie.TYPE_ECART_D_AUDIT, EcartDAudit.class),
             Map.entry(AdressesMessagerie.TYPE_ECART_D_AUDIT_TRANSMIS, EcartDAuditTransmis.class),
             Map.entry(AdressesMessagerie.TYPE_FAIT_DU_DOSSIER, FaitDuDossier.class),
+            Map.entry(AdressesMessagerie.TYPE_DESCRIPTION_DU_DOSSIER, DescriptionDuDossier.class),
+            Map.entry(AdressesMessagerie.TYPE_DEMANDE_DE_COURRIEL, DemandeDeCourriel.class),
             Map.entry(AdressesMessagerie.TYPE_RESSOURCE_SUPPRIMEE, RessourceSupprimee.class),
             Map.entry(AdressesMessagerie.TYPE_DEPOT_DE_NOTIFICATION, com.qualiapproche.common.dto.DepotNotificationDto.class),
             Map.entry(AdressesMessagerie.TYPE_REMONTEE_DECLAREE, RemonteeDeclaree.class),
-            Map.entry(AdressesMessagerie.TYPE_REMONTEE_TRAITEE, RemonteeTraitee.class));
+            Map.entry(AdressesMessagerie.TYPE_REMONTEE_TRAITEE, RemonteeTraitee.class),
+            Map.entry(AdressesMessagerie.TYPE_ENJEU_MODIFIE, EnjeuModifie.class));
 
     private final ObjectMapper json;
 

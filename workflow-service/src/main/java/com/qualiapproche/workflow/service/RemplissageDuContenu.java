@@ -29,7 +29,17 @@ public final class RemplissageDuContenu {
 
     /** Les variables qu'un courriel d'étape fournit ; vides si l'envoi n'en a pas la valeur. */
     public static final java.util.Set<String> VARIABLES = java.util.Set.of(
-            "fullName", "numeroNc", "reference", "auteur", "observation", "etape", "link");
+            "fullName", "numeroNc", "reference", "auteur", "observation", "etape", "dateEcheance", "link",
+            // Décrites par le module qui détient le dossier (risques et opportunités).
+            "intitule", "processus", "categorie", "niveauCriticite", "criticiteActuelle", "criticiteCible",
+            "optionTraitement", "createur", "responsable", "pilote", "porteur", "joursRestants",
+            "dateProchaineRevue", "dateReexamen", "motifAbandon", "beneficeAttendu", "priorite",
+            "referenceNc", "typeRemontee", "suite",
+            // Propres aux enjeux.
+            "typeEnjeu", "pertinence", "justification", "motifArbitrage", "strategie", "objectif",
+            "resultatEfficacite", "nombreActions",
+            // Propres aux actions de traitement : l'échéance de l'action, distincte de celle de l'étape.
+            "origine", "echeanceAction", "critereEfficacite", "constatEfficacite", "justificationCloture");
 
     private static final Pattern VARIABLE = Pattern.compile("\\{([A-Za-z][A-Za-z0-9_]*)\\}");
     private static final Pattern FACULTATIF = Pattern.compile("\\[([^\\[\\]]*\\{[A-Za-z][A-Za-z0-9_]*\\}[^\\[\\]]*)\\]");

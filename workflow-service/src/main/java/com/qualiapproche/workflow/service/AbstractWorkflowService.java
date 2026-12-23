@@ -58,6 +58,10 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
      */
     public static final String CLE_MOTIF_REFUS = "motifRefus";
 
+    /** Marque, dans le contexte, un franchissement que personne n'a demandé. */
+    private static final String CLE_AUTOMATIQUE = "automatique";
+    private static final String AUTEUR_SYSTEME = "SYSTEM";
+
     protected final IWorkflowEnginePort<IWorkflowData, TransitionPersistante, WorkflowPersistant> moteur;
     protected final ValidationHistoryRepository historyRepository;
     protected final ApplicationEventPublisher eventPublisher;
@@ -151,6 +155,24 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
         return this.transitionDossier(pData, pCodeTransition, lotId);
     }
 
+    /**
+     * Franchit une transition sans décideur : le moteur constate que la condition est remplie.
+     *
+     * <p>L'habilitation ne se vérifie pas — il n'y a personne à habiliter —, la condition si.
+     * L'historique porte « Système », et l'événement aucun auteur : le geste n'est attribué à
+     * personne.</p>
+     */
+    protected D franchirAutomatiquement(UUID pId, String pCodeTransition, String observation) {
+        D pData = this.fromDatabase(pId);
+        pData.setObservation(observation);
+        ExecutionContext<IWorkflowData> aContexte = this.construireContexte(pData);
+        aContexte.putParametre(CLE_AUTOMATIQUE, Boolean.TRUE);
+        TransitionPersistante aTransition = this.resoudreTransition(pData, pCodeTransition);
+        this.verifierEtatOrigine(pData, aTransition);
+        this.verifierConditionMetier(pData, aTransition);
+        return this.updateHistorique(pData, aTransition, aContexte);
+    }
+
     protected D transitionDossier(D pData, String pCodeTransition) {
         return this.transitionDossier(pData, pCodeTransition, null);
     }
@@ -164,6 +186,7 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
             aContexte.putParametre(CLE_LOT, lotId);
         }
         TransitionPersistante aTransition = this.resoudreTransition(pData, pCodeTransition);
+        this.verifierMotifDuRefus(pData, aTransition);
         this.verifierEtatOrigine(pData, aTransition);
         this.verifierConditionMetier(pData, aTransition);
         this.verifierHabilitation(aContexte, aTransition);
@@ -179,6 +202,19 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
         if (instance.getObservation() == null || instance.getObservation().isBlank()) {
             throw new BusinessException(
                     "Une observation non vide est obligatoire pour toute décision sur un risque ou une opportunité.",
+                    HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /** Les dossiers qui se valident sans commentaire, mais ne se retournent, ne se refusent ni ne se rejettent sans motif. */
+    private static final Set<String> MOTIF_AU_REFUS = Set.of("ENJEU", "ACTION_ENJEU", "ACTION_RISQUE", "ACTION_OPPORTUNITE");
+
+    private void verifierMotifDuRefus(D pData, TransitionPersistante pTransition) {
+        if (pTransition.isRefus() && pData instanceof WorkflowValidationInstance instance
+                && instance.getResourceType() != null
+                && MOTIF_AU_REFUS.contains(instance.getResourceType().toUpperCase())
+                && (instance.getObservation() == null || instance.getObservation().isBlank())) {
+            throw new BusinessException("Dites pourquoi : un motif est obligatoire pour retourner, refuser ou rejeter ce dossier.",
                     HttpStatus.BAD_REQUEST);
         }
     }
@@ -356,6 +392,7 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
 
     protected D updateHistorique(D pData, TransitionPersistante pTransition, ExecutionContext<IWorkflowData> pContexte) {
         String aEtatAvant = pData.getEtatCode();
+        boolean automatique = pContexte.getParametre(CLE_AUTOMATIQUE, Boolean.class).orElse(false);
         String aEtatAvantLibelle = pData.getEtat() != null ? pData.getEtat().getLibelle() : aEtatAvant;
 
         try {
@@ -386,8 +423,8 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
                 .stepName(aEtatAvantLibelle)
                 .decision(pTransition.getLibelle() != null ? pTransition.getLibelle() : "Action exécutée")
                 .comments(pData.getObservation())
-                .validatorUserId(this.getCurrentUserId())
-                .validatorFullName(this.getCurrentUserFullName())
+                .validatorUserId(automatique ? AUTEUR_SYSTEME : this.getCurrentUserId())
+                .validatorFullName(automatique ? "Système" : this.getCurrentUserFullName())
                 .decisionDate(LocalDateTime.now())
                 .build();
 
@@ -408,7 +445,7 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
                 pTransition.getCode(),
                 aEtatAvant,
                 aEtatApres,
-                this.getCurrentUserId(),
+                automatique ? null : this.getCurrentUserId(),
                 pData.getObservation(),
                 pContexte.getParametre(CLE_LOT, String.class).orElse(null)
         ));

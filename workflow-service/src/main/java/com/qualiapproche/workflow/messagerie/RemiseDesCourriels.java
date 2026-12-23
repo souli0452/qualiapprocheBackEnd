@@ -91,7 +91,8 @@ public class RemiseDesCourriels {
             }
             aide.setTo(courriel.getDestinataire());
             if (courriel.getCopie() != null && !courriel.getCopie().isBlank()) {
-                aide.setCc(courriel.getCopie().trim());
+                // Une ou plusieurs adresses, séparées par des virgules.
+                aide.setCc(org.springframework.util.StringUtils.tokenizeToStringArray(courriel.getCopie(), ","));
             }
             aide.setSubject(courriel.getSujet());
             if (rendu == null) {

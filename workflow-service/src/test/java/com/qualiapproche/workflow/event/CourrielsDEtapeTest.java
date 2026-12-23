@@ -77,6 +77,8 @@ class CourrielsDEtapeTest {
     private EmailTemplateRepository gabaritsPartages;
     private ReglagesOrganisation reglages;
     private NotificateurEtapeParEmail notificateur;
+    private final com.qualiapproche.workflow.service.DescriptionsDesDossiers descriptions =
+            mock(com.qualiapproche.workflow.service.DescriptionsDesDossiers.class);
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -128,11 +130,12 @@ class CourrielsDEtapeTest {
         // que ces cas continuent de juger la règle elle-même, et non un mock qui la reproduirait.
         DestinatairesDeLEtape destinatairesDeLEtape = new DestinatairesDeLEtape(
                 destinatairesEtapeService, instances,
-                org.mockito.Mockito.mock(com.qualiapproche.workflow.service.StructureUtilisateurService.class));
+                org.mockito.Mockito.mock(com.qualiapproche.workflow.service.StructureUtilisateurService.class), descriptions);
         notificateur = new NotificateurEtapeParEmail(gabarits, courriels, rendu,
                 new CopieAuResponsableQualite(reglages), destinatairesDeLEtape, destinatairesEtapeService,
                 liens, instances,
-                org.mockito.Mockito.mock(com.qualiapproche.workflow.service.StructureUtilisateurService.class));
+                org.mockito.Mockito.mock(com.qualiapproche.workflow.service.StructureUtilisateurService.class),
+                descriptions, org.mockito.Mockito.mock(com.qualiapproche.workflow.repository.WorkflowStepRepository.class));
     }
 
     private WorkflowStep etapeVerification() {

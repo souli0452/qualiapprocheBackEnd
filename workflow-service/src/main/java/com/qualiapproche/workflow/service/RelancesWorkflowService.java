@@ -21,15 +21,24 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Les relances d'une étape à délai : R1 avant l'échéance, R2 à l'échéance, puis l'escalade.
+ *
+ * <p>L'escalade suit R2 dans le même passage quand son décalage est atteint. Un dossier dont
+ * l'échéance est déjà passée ne reçoit pas R1, qui annoncerait une échéance à venir.</p>
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class RelancesWorkflowService {
+
+    private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final WorkflowValidationInstanceRepository instanceRepository;
     private final WorkflowStepRepository stepRepository;
@@ -40,17 +49,17 @@ public class RelancesWorkflowService {
     private final LienVersLeDossier lienVersLeDossier;
     private final ReglagesOrganisation reglages;
 
-    @Value("${workflow.relances.r1-decalage-jours:0}")
-    private int decalageR1;
+    @Value("${workflow.relances.r1-avance-jours:2}")
+    private int avanceR1;
 
-    @Value("${workflow.relances.r2-decalage-jours:1}")
+    @Value("${workflow.relances.r2-decalage-jours:0}")
     private int decalageR2;
 
-    @Value("${workflow.relances.escalade-decalage-jours:2}")
+    @Value("${workflow.relances.escalade-decalage-jours:0}")
     private int decalageEscalade;
 
     /** Les décalages d'un passage, lus une fois : un réglage modifié en cours de route vaut au suivant. */
-    private record Decalages(int r1, int r2, int escalade) { }
+    private record Decalages(int avanceR1, int r2, int escalade) { }
 
     public void executer(LocalDate jour) {
         Map<Long, WorkflowStep> etapes = stepRepository.findByDelaiJoursIsNotNull().stream()
@@ -62,7 +71,7 @@ public class RelancesWorkflowService {
         }
 
         Decalages decalages = new Decalages(
-                jours(ClesReglages.WORKFLOW_RELANCE_R1_JOURS, decalageR1),
+                jours(ClesReglages.WORKFLOW_RELANCE_R1_JOURS, avanceR1),
                 jours(ClesReglages.WORKFLOW_RELANCE_R2_JOURS, decalageR2),
                 jours(ClesReglages.WORKFLOW_ESCALADE_JOURS, decalageEscalade));
         for (WorkflowValidationInstance instance : instanceRepository.findByStatus(ValidationStatus.EN_COURS)) {
@@ -87,34 +96,40 @@ public class RelancesWorkflowService {
 
     private void relancer(WorkflowValidationInstance instance, WorkflowStep etape, LocalDate jour,
                           Decalages decalages) {
-        LocalDate echeance = instance.getEtapeEntreeLe().toLocalDate().plusDays(etape.getDelaiJours());
+        LocalDate echeance = EcheanceDEtape.de(etape, instance.getEtapeEntreeLe().toLocalDate());
+        String echeanceLisible = echeance.format(JOUR);
         TransitionFranchieEvent evenement = evenement(instance, etape);
+        boolean ouvres = etape.isDelaiOuvre();
+        boolean r2Atteinte = !jour.isBefore(EcheanceDEtape.decaler(echeance, decalages.r2(), ouvres));
 
-        if (instance.getR1EnvoyeeLe() == null && atteint(jour, echeance, decalages.r1())) {
-            List<DestinataireDto> destinataires = destinatairesDeLEtape.resoudre(etape, evenement);
-            if (notifier(instance, etape, evenement, destinataires, "R1",
-                    "Première relance : décision en retard",
-                    "Le délai de l'étape « " + etape.getNomEtape() + " » est dépassé. Merci de décider.")) {
-                instance.setR1EnvoyeeLe(LocalDateTime.now());
-                instanceRepository.save(instance);
-            }
-        } else if (instance.getR1EnvoyeeLe() != null && instance.getR2EnvoyeeLe() == null
-                && atteint(jour, echeance, decalages.r2())) {
+        if (instance.getR2EnvoyeeLe() == null && r2Atteinte) {
             List<DestinataireDto> destinataires = destinatairesDeLEtape.resoudre(etape, evenement);
             if (notifier(instance, etape, evenement, destinataires, "R2",
-                    "Deuxième relance : décision toujours attendue",
-                    "L'étape « " + etape.getNomEtape() + " » reste en retard malgré la première relance.")) {
+                    "Échéance atteinte : décision attendue",
+                    "L'étape « " + etape.getNomEtape() + " » était à décider pour le " + echeanceLisible + ".")) {
                 instance.setR2EnvoyeeLe(LocalDateTime.now());
                 instanceRepository.save(instance);
             }
-        } else if (instance.getR2EnvoyeeLe() != null && instance.getEscaladeEnvoyeeLe() == null
+        } else if (instance.getR1EnvoyeeLe() == null && instance.getR2EnvoyeeLe() == null
+                && !jour.isBefore(EcheanceDEtape.decaler(echeance, -decalages.avanceR1(), ouvres))) {
+            List<DestinataireDto> destinataires = destinatairesDeLEtape.resoudre(etape, evenement);
+            if (notifier(instance, etape, evenement, destinataires, "R1",
+                    "Rappel : décision attendue",
+                    "L'étape « " + etape.getNomEtape() + " » est à décider avant le " + echeanceLisible + ".")) {
+                instance.setR1EnvoyeeLe(LocalDateTime.now());
+                instanceRepository.save(instance);
+            }
+        }
+
+        if (instance.getR2EnvoyeeLe() != null && instance.getEscaladeEnvoyeeLe() == null
                 && etape.getRoleEscalade() != null && !etape.getRoleEscalade().isBlank()
-                && atteint(jour, echeance, decalages.escalade())) {
+                && !jour.isBefore(EcheanceDEtape.decaler(echeance, decalages.escalade(), ouvres))) {
             List<DestinataireDto> destinataires = destinatairesEtapeService.destinatairesDuRole(
                     etape.getRoleEscalade(), instance.getStructureId());
             if (notifier(instance, etape, evenement, destinataires, "R3",
                     "Escalade : étape en retard",
-                    "L'étape « " + etape.getNomEtape() + " » vous est escaladée après deux relances.")) {
+                    "L'étape « " + etape.getNomEtape() + " » était à décider pour le " + echeanceLisible
+                            + " et reste sans décision.")) {
                 instance.setEscaladeEnvoyeeLe(LocalDateTime.now());
                 instanceRepository.save(instance);
             }
@@ -159,10 +174,6 @@ public class RelancesWorkflowService {
         evenement.setResourceId(instance.getResourceId());
         evenement.setResourceType(instance.getResourceType());
         return evenement;
-    }
-
-    private static boolean atteint(LocalDate jour, LocalDate echeance, int decalage) {
-        return !jour.isBefore(echeance.plusDays(decalage));
     }
 
     private static Long identifiantEtape(String code) {

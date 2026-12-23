@@ -16,7 +16,9 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 @Component
 @RequiredArgsConstructor
@@ -162,6 +164,7 @@ public class RoleInitializer implements CommandLineRunner {
         ouvrirLAssistantIaAuSuperAdmin();
         ouvrirLePilotageDesProcessus();
         ouvrirLeModuleRisques();
+        ouvrirLeModuleEnjeux();
 
         log.info("Rôles standards : traitement terminé.");
     }
@@ -318,25 +321,48 @@ public class RoleInitializer implements CommandLineRunner {
      */
     private void ouvrirLeModuleRisques() {
         creerSiAbsent("RISK_MANAGER", "Gère le registre des risques : qualifie, clôture et rouvre", Arrays.asList(
-                "risque-read", "risque-submit", "risque-assess", "risque-treat", "risque-validate",
-                "risque-accept", "risque-manage", "risque-report", "risque-config",
                 "structure-read", "menu-accueil", PermissionsTableauDeBord.PERSONNEL,
                 PermissionsPortee.TOUTES_STRUCTURES
         ));
-        creerSiAbsent("DIRECTION", "Arbitre les risques hors appétence et décide des opportunités", Arrays.asList(
-                "risque-read", "risque-submit", "risque-accept", "risque-accept-high", "risque-report",
+        creerSiAbsent("DIRECTION", "Arbitre les risques et les enjeux, et décide des opportunités", Arrays.asList(
                 "structure-read", "menu-accueil", PermissionsTableauDeBord.PERSONNEL,
                 PermissionsPortee.TOUTES_STRUCTURES
         ));
 
-        String raison = "sans elles, le module Risques restait fermé à ce rôle";
-        completer("AGENT", raison, "risque-read", "risque-submit", "risque-assess", "risque-treat");
-        completer("PILOTE", raison, "risque-read", "risque-submit", "risque-assess", "risque-treat", "risque-report");
-        completer("RESPONSABLE_QUALITE", raison, "risque-read", "risque-submit", "risque-assess", "risque-treat",
-                "risque-validate", "risque-accept", "risque-report");
-        completer("SUPER_ADMIN", raison, "risque-read", "risque-submit", "risque-assess", "risque-treat",
-                "risque-validate", "risque-accept", "risque-accept-high", "risque-manage", "risque-report",
-                "risque-config");
+        ouvrirLesRisques("AGENT", "READ", "SUBMIT", "ASSESS", "TREAT");
+        ouvrirLesRisques("PILOTE", "READ", "SUBMIT", "ASSESS", "TREAT", "REPORT");
+        ouvrirLesRisques("RESPONSABLE_QUALITE", "READ", "SUBMIT", "ASSESS", "TREAT", "VALIDATE", "ACCEPT", "REPORT");
+        ouvrirLesRisques("RISK_MANAGER", "READ", "SUBMIT", "ASSESS", "TREAT", "VALIDATE", "ACCEPT", "MANAGE", "REPORT", "CONFIG");
+        ouvrirLesRisques("DIRECTION", "READ", "SUBMIT", "ACCEPT", "ACCEPT_HIGH", "REPORT");
+        ouvrirLesRisques("SUPER_ADMIN", "READ", "SUBMIT", "ASSESS", "TREAT", "VALIDATE", "ACCEPT", "ACCEPT_HIGH", "MANAGE",
+                "REPORT", "CONFIG");
+    }
+
+    /**
+     * Ajoute les droits du module Risques sous leurs deux noms : {@code RSK_ACCEPT_HIGH}, que les
+     * services exigent, et {@code risque-accept-high}, leur nom d'avant, que le frontal peut encore lire.
+     */
+    private void ouvrirLesRisques(String role, String... droits) {
+        completer(role, "sans elles, le module Risques restait fermé à ce rôle", Arrays.stream(droits)
+                .flatMap(droit -> Stream.of("RSK_" + droit, "risque-" + droit.toLowerCase(Locale.ROOT).replace('_', '-')))
+                .toArray(String[]::new));
+    }
+
+    /**
+     * Ouvre le module Enjeux : la matrice des rôles de son dossier de conception. Tous consultent ;
+     * évaluer, valider et arbitrer restent en outre réservés, par le circuit, à l'acteur de l'étape.
+     */
+    private void ouvrirLeModuleEnjeux() {
+        String raison = "sans elles, le module Enjeux restait fermé à ce rôle";
+        completer("AGENT", raison, "ENJ_READ", "ENJ_SUBMIT");
+        completer("COPILOTE", raison, "ENJ_READ");
+        completer("PILOTE", raison, "ENJ_READ", "ENJ_SUBMIT", "ENJ_ASSESS", "ENJ_MONITOR", "ENJ_REPORT");
+        completer("RESPONSABLE_QUALITE", raison, "ENJ_READ", "ENJ_SUBMIT", "ENJ_ASSESS", "ENJ_VALIDATE", "ENJ_MONITOR",
+                "ENJ_MANAGE", "ENJ_CONFIDENTIAL", "ENJ_REPORT", "ENJ_CONFIG");
+        completer("RISK_MANAGER", raison, "ENJ_READ", "ENJ_SUBMIT", "ENJ_ASSESS", "ENJ_MONITOR", "ENJ_REPORT");
+        completer("DIRECTION", raison, "ENJ_READ", "ENJ_SUBMIT", "ENJ_ARBITRATE", "ENJ_CONFIDENTIAL", "ENJ_REPORT");
+        completer("SUPER_ADMIN", raison, "ENJ_READ", "ENJ_SUBMIT", "ENJ_ASSESS", "ENJ_VALIDATE", "ENJ_ARBITRATE",
+                "ENJ_MONITOR", "ENJ_MANAGE", "ENJ_CONFIDENTIAL", "ENJ_REPORT", "ENJ_CONFIG");
     }
 
     /**

@@ -1,0 +1,36 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Clôture du traitement",
+  "titre": "L'évaluation d'un plan d'actions attend votre décision",
+  "paragraphes": [
+    "[{auteur} a évalué l'efficacité du plan d'actions de cet enjeu.]",
+    "Merci de clore le traitement ou de le relancer[, avant le {dateEcheance}]."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Critère d'efficacité",
+      "valeur": "{critereEfficacite}"
+    },
+    {
+      "libelle": "Résultat",
+      "valeur": "{resultatEfficacite}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Examiner l'évaluation",
+  "motif": "Vous recevez ce message en tant que valideur des enjeux."
+}

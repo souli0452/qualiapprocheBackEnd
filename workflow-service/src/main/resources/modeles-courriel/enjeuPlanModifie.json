@@ -1,0 +1,32 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Plan d'actions modifié",
+  "titre": "Le plan d'actions d'un enjeu a changé",
+  "paragraphes": [
+    "{observation}",
+    "La fiche de l'enjeu montre le plan à jour."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Stratégie",
+      "valeur": "{strategie}"
+    },
+    {
+      "libelle": "Actions du plan",
+      "valeur": "{nombreActions}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter le plan d'actions",
+  "motif": "Vous recevez ce message parce que vous suivez le traitement de cet enjeu."
+}

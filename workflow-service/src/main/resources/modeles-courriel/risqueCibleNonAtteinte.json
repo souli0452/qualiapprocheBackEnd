@@ -1,0 +1,39 @@
+{
+  "ton": "WARNING",
+  "module": "Risques",
+  "kicker": "Cible non atteinte",
+  "titre": "La réévaluation montre que la cible n'est pas atteinte",
+  "paragraphes": [
+    "Le risque repasse en traitement. Merci de compléter le plan d'actions."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du risque",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Processus",
+      "valeur": "{processus}"
+    },
+    {
+      "libelle": "Criticité actuelle",
+      "valeur": "{criticiteActuelle}"
+    },
+    {
+      "libelle": "Criticité visée",
+      "valeur": "{criticiteCible}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Compléter le plan d'actions",
+  "motif": "Vous recevez ce message en tant que responsable du risque."
+}

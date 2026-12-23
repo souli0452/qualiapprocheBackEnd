@@ -1,0 +1,27 @@
+{
+  "ton": "INFO",
+  "module": "Risques",
+  "kicker": "Proposition traitée",
+  "titre": "Votre proposition a été traitée",
+  "paragraphes": [
+    "Votre proposition[ « {intitule} »] issue de la non-conformité {referenceNc} a été traitée[ : {suite}]."
+  ],
+  "encadre": null,
+  "lignes": [
+    {
+      "libelle": "Non-conformité",
+      "valeur": "{referenceNc}"
+    },
+    {
+      "libelle": "Référence dans le registre",
+      "valeur": "{reference}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la non-conformité",
+  "motif": "Vous recevez ce message parce que vous avez déclaré cette proposition ou que vous pilotez la non-conformité."
+}

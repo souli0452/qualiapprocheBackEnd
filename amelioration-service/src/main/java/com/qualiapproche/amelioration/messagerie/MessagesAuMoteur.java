@@ -3,6 +3,7 @@ package com.qualiapproche.amelioration.messagerie;
 import com.qualiapproche.common.dto.DepotNotificationDto;
 import com.qualiapproche.common.messagerie.AdressesMessagerie;
 import com.qualiapproche.common.messagerie.BoiteDEnvoi;
+import com.qualiapproche.common.messagerie.DemandeDeCourriel;
 import com.qualiapproche.common.messagerie.FaitDuDossier;
 import com.qualiapproche.common.messagerie.RessourceSupprimee;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,11 @@ public class MessagesAuMoteur {
     public void oublierRessource(UUID ressourceId) {
         boiteDEnvoi.deposer(AdressesMessagerie.RESSOURCES_SUPPRIMEES, AdressesMessagerie.TYPE_RESSOURCE_SUPPRIMEE,
                 RessourceSupprimee.builder().ressourceId(ressourceId).build());
+    }
+
+    /** Un courriel rédigé par le moteur, hors de tout franchissement d'étape. */
+    public void demanderCourriel(DemandeDeCourriel demande) {
+        boiteDEnvoi.deposer(AdressesMessagerie.DEMANDES_DE_COURRIEL, AdressesMessagerie.TYPE_DEMANDE_DE_COURRIEL, demande);
     }
 
     /** Une notification à déposer dans la boîte de réception de quelqu'un. */
