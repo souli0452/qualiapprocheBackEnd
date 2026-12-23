@@ -2,6 +2,7 @@ package com.qualiapproche.referentiel.service.impl;
 
 import com.qualiapproche.common.dto.ParametreDto;
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.utils.FormatsDesReglages;
 import com.qualiapproche.referentiel.entities.Parametre;
 import com.qualiapproche.referentiel.entities.TypeParametre;
 import com.qualiapproche.referentiel.repository.ParametreRepository;
@@ -42,7 +43,7 @@ public class ParametreServiceImpl implements ParametreService {
         }
         exigerUnLibelle(dto.getLibelle());
         TypeParametre type = typeDe(dto.getType());
-        verifierLaValeur(type, dto.getValeur());
+        verifierLaValeur(cle, type, dto.getValeur());
 
         Parametre parametre = Parametre.builder()
                 .cle(cle)
@@ -82,7 +83,7 @@ public class ParametreServiceImpl implements ParametreService {
         TypeParametre type = dto.getType() != null && !dto.getType().isBlank()
                 ? typeDe(dto.getType())
                 : existant.getType();
-        verifierLaValeur(type, dto.getValeur());
+        verifierLaValeur(existant.getCle(), type, dto.getValeur());
 
         existant.setValeur(dto.getValeur());
         existant.setLibelle(dto.getLibelle().trim());
@@ -186,12 +187,16 @@ public class ParametreServiceImpl implements ParametreService {
     /**
      * Refuse une valeur que sa nature ne permet pas.
      *
-     * <p>Seuls les nombres sont vérifiés : un délai de rappel saisi « deux jours » ne se verrait
+     * <p>Les nombres sont vérifiés, ainsi que les réglages des tâches planifiées, dont la clé impose
+     * le format ({@link FormatsDesReglages}) : un délai de rappel saisi « deux jours » ne se verrait
      * qu'au moment de l'échéance, dans un fil de fond, sous la forme d'une conversion qui échoue.
      * Autant le dire à qui le saisit. Une valeur vide reste admise — un réglage non renseigné est
      * simplement ignoré par ce qui le lit.</p>
      */
-    private void verifierLaValeur(TypeParametre type, String valeur) {
+    private void verifierLaValeur(String cle, TypeParametre type, String valeur) {
+        FormatsDesReglages.anomalie(cle, valeur).ifPresent(anomalie -> {
+            throw new BusinessException(anomalie, HttpStatus.BAD_REQUEST);
+        });
         if (type != TypeParametre.NOMBRE || valeur == null || valeur.isBlank()) {
             return;
         }

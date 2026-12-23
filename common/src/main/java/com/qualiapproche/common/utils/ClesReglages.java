@@ -42,6 +42,39 @@ public final class ClesReglages {
     /** Exige une déclaration ou la réponse « aucun risque identifié » à la clôture d'une NC. */
     public static final String REMONTEE_NC_OBLIGATOIRE = "REMONTEE_NC_OBLIGATOIRE";
 
+    /** Heure (HH:mm) de la relance des délais de traitement des risques. */
+    public static final String RISQUES_DELAIS_HEURE = "RISQUES_DELAIS_HEURE";
+
+    /** Heure (HH:mm) de la réouverture des risques dont la revue est échue. */
+    public static final String RISQUES_REVUES_HEURE = "RISQUES_REVUES_HEURE";
+
+    /** Heure (HH:mm) du rappel des mesures d'indicateurs (KRI) dues. */
+    public static final String RISQUES_MESURES_HEURE = "RISQUES_MESURES_HEURE";
+
+    /** Heure (HH:mm) de la reprise des opportunités à réexaminer. */
+    public static final String OPPORTUNITES_REEXAMENS_HEURE = "OPPORTUNITES_REEXAMENS_HEURE";
+
+    /** Heure (HH:mm) de l'alerte sur les remontées non qualifiées à temps. */
+    public static final String REMONTEES_HORS_DELAI_HEURE = "REMONTEES_HORS_DELAI_HEURE";
+
+    /** Active ou coupe les relances des étapes en retard : OUI ou NON. */
+    public static final String WORKFLOW_RELANCES_ACTIF = "WORKFLOW_RELANCES_ACTIF";
+
+    /** Heure (HH:mm) des relances des étapes en retard. */
+    public static final String WORKFLOW_RELANCES_HEURE = "WORKFLOW_RELANCES_HEURE";
+
+    /** Fuseau horaire dans lequel se lit l'heure des relances des étapes. */
+    public static final String WORKFLOW_RELANCES_FUSEAU = "WORKFLOW_RELANCES_FUSEAU";
+
+    /** Jours après l'échéance d'une étape avant la première relance. */
+    public static final String WORKFLOW_RELANCE_R1_JOURS = "WORKFLOW_RELANCE_R1_JOURS";
+
+    /** Jours après l'échéance d'une étape avant la deuxième relance. */
+    public static final String WORKFLOW_RELANCE_R2_JOURS = "WORKFLOW_RELANCE_R2_JOURS";
+
+    /** Jours après l'échéance d'une étape avant l'escalade. */
+    public static final String WORKFLOW_ESCALADE_JOURS = "WORKFLOW_ESCALADE_JOURS";
+
     private ClesReglages() {
     }
 }

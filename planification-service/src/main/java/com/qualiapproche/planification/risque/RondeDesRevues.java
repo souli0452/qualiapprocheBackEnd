@@ -3,7 +3,6 @@ package com.qualiapproche.planification.risque;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -25,8 +24,7 @@ public class RondeDesRevues {
 
     private final RisqueService risques;
 
-    @Scheduled(cron = "${qualisira.risques.revues-cron:0 30 6 * * *}")
-    @SchedulerLock(name = "risques-ronde-des-revues-de-risques", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
+    @SchedulerLock(name = "risques-ronde-des-revues-de-risques", lockAtMostFor = "PT30M", lockAtLeastFor = "PT10M")
     public void ronde() {
         LocalDate jour = LocalDate.now();
         int rouverts = 0;

@@ -5,7 +5,6 @@ import com.qualiapproche.planification.pilotage.notification.Cloche;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -25,8 +24,7 @@ public class RelancesDesDelaisDeTraitement {
     private final RisqueRepository depot;
     private final Cloche cloche;
 
-    @Scheduled(cron = "${qualisira.risques.delais-cron:0 15 6 * * *}")
-    @SchedulerLock(name = "risques-relances-des-delais-de-traitement", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
+    @SchedulerLock(name = "risques-relances-des-delais-de-traitement", lockAtMostFor = "PT30M", lockAtLeastFor = "PT10M")
     public void ronde() {
         ronde(LocalDate.now());
     }

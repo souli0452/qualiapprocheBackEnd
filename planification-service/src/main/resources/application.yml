@@ -101,6 +101,8 @@ qualisira:
   # Le registre des risques et des opportunités, hébergé à côté du pilotage.
   risques:
     # Les rondes du matin : revues échues, délais de traitement, mesures des indicateurs (KRI).
+    # Valeurs par défaut, ici comme pour les opportunités et les remontées : l'heure réglée dans le
+    # référentiel (RISQUES_DELAIS_HEURE…), quand elle est renseignée, l'emporte.
     revues-cron: ${RISQUES_REVUES_CRON:0 30 6 * * *}
     delais-cron: ${RISQUES_DELAIS_CRON:0 15 6 * * *}
     mesures-cron: ${RISQUES_MESURES_CRON:0 0 7 * * *}

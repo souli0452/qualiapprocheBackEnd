@@ -234,4 +234,16 @@ class ParametreCleImmuableTest {
 
         assertThat(service.create(dto).getType()).isEqualTo("TEXTE");
     }
+
+    @Test
+    @DisplayName("L'heure d'une tâche planifiée est vérifiée à la création comme à la modification")
+    void heureDUneTache_verifiee() {
+        when(repository.findById(ID)).thenReturn(java.util.Optional.of(existant("RISQUES_DELAIS_HEURE", null)));
+
+        assertThatThrownBy(() -> service.create(propose("RISQUES_DELAIS_HEURE", "6h15")))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("06:15");
+        assertThatThrownBy(() -> service.update(ID, propose("RISQUES_DELAIS_HEURE", "6h15")))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("06:15");
+        assertThat(service.update(ID, propose("RISQUES_DELAIS_HEURE", "08:30")).getValeur()).isEqualTo("08:30");
+    }
 }

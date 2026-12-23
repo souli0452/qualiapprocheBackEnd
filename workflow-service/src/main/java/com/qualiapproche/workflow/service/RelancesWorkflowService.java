@@ -3,6 +3,8 @@ package com.qualiapproche.workflow.service;
 import com.qualiapproche.common.dto.DestinataireDto;
 import com.qualiapproche.common.dto.DepotNotificationDto;
 import com.qualiapproche.common.enumeration.GraviteNotification;
+import com.qualiapproche.common.utils.ClesReglages;
+import com.qualiapproche.common.utils.FormatsDesReglages;
 import com.qualiapproche.workflow.config.LienVersLeDossier;
 import com.qualiapproche.workflow.event.DestinatairesDeLEtape;
 import com.qualiapproche.workflow.event.NotificateurEtapeParEmail;
@@ -36,6 +38,7 @@ public class RelancesWorkflowService {
     private final NotificationsUtilisateurService notifications;
     private final NotificateurEtapeParEmail notificateurParEmail;
     private final LienVersLeDossier lienVersLeDossier;
+    private final ReglagesOrganisation reglages;
 
     @Value("${workflow.relances.r1-decalage-jours:0}")
     private int decalageR1;
@@ -46,6 +49,9 @@ public class RelancesWorkflowService {
     @Value("${workflow.relances.escalade-decalage-jours:2}")
     private int decalageEscalade;
 
+    /** Les décalages d'un passage, lus une fois : un réglage modifié en cours de route vaut au suivant. */
+    private record Decalages(int r1, int r2, int escalade) { }
+
     public void executer(LocalDate jour) {
         Map<Long, WorkflowStep> etapes = stepRepository.findByDelaiJoursIsNotNull().stream()
                 .filter(etape -> etape.getId() != null && etape.getDelaiJours() != null
@@ -55,6 +61,10 @@ public class RelancesWorkflowService {
             return;
         }
 
+        Decalages decalages = new Decalages(
+                jours(ClesReglages.WORKFLOW_RELANCE_R1_JOURS, decalageR1),
+                jours(ClesReglages.WORKFLOW_RELANCE_R2_JOURS, decalageR2),
+                jours(ClesReglages.WORKFLOW_ESCALADE_JOURS, decalageEscalade));
         for (WorkflowValidationInstance instance : instanceRepository.findByStatus(ValidationStatus.EN_COURS)) {
             Long etapeId = identifiantEtape(instance.getEtatCode());
             WorkflowStep etape = etapeId == null ? null : etapes.get(etapeId);
@@ -62,7 +72,7 @@ public class RelancesWorkflowService {
                 continue;
             }
             try {
-                relancer(instance, etape, jour);
+                relancer(instance, etape, jour, decalages);
             } catch (Exception e) {
                 log.error("Relance impossible pour le dossier {} à l'étape {} : {}",
                         instance.getResourceId(), etape.getCode(), e.getMessage());
@@ -70,11 +80,17 @@ public class RelancesWorkflowService {
         }
     }
 
-    private void relancer(WorkflowValidationInstance instance, WorkflowStep etape, LocalDate jour) {
+    /** Le réglage de l'organisation, ou la configuration du service s'il est vide ou illisible. */
+    private int jours(String cle, int parDefaut) {
+        return FormatsDesReglages.jours(reglages.valeur(cle)).orElse(parDefaut);
+    }
+
+    private void relancer(WorkflowValidationInstance instance, WorkflowStep etape, LocalDate jour,
+                          Decalages decalages) {
         LocalDate echeance = instance.getEtapeEntreeLe().toLocalDate().plusDays(etape.getDelaiJours());
         TransitionFranchieEvent evenement = evenement(instance, etape);
 
-        if (instance.getR1EnvoyeeLe() == null && atteint(jour, echeance, decalageR1)) {
+        if (instance.getR1EnvoyeeLe() == null && atteint(jour, echeance, decalages.r1())) {
             List<DestinataireDto> destinataires = destinatairesDeLEtape.resoudre(etape, evenement);
             if (notifier(instance, etape, evenement, destinataires, "R1",
                     "Première relance : décision en retard",
@@ -83,7 +99,7 @@ public class RelancesWorkflowService {
                 instanceRepository.save(instance);
             }
         } else if (instance.getR1EnvoyeeLe() != null && instance.getR2EnvoyeeLe() == null
-                && atteint(jour, echeance, decalageR2)) {
+                && atteint(jour, echeance, decalages.r2())) {
             List<DestinataireDto> destinataires = destinatairesDeLEtape.resoudre(etape, evenement);
             if (notifier(instance, etape, evenement, destinataires, "R2",
                     "Deuxième relance : décision toujours attendue",
@@ -93,7 +109,7 @@ public class RelancesWorkflowService {
             }
         } else if (instance.getR2EnvoyeeLe() != null && instance.getEscaladeEnvoyeeLe() == null
                 && etape.getRoleEscalade() != null && !etape.getRoleEscalade().isBlank()
-                && atteint(jour, echeance, decalageEscalade)) {
+                && atteint(jour, echeance, decalages.escalade())) {
             List<DestinataireDto> destinataires = destinatairesEtapeService.destinatairesDuRole(
                     etape.getRoleEscalade(), instance.getStructureId());
             if (notifier(instance, etape, evenement, destinataires, "R3",

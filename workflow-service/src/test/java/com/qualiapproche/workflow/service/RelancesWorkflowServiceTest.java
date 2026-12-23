@@ -45,6 +45,7 @@ class RelancesWorkflowServiceTest {
     @Mock private NotificationsUtilisateurService notifications;
     @Mock private NotificateurEtapeParEmail emails;
     @Mock private LienVersLeDossier liens;
+    @Mock private ReglagesOrganisation reglages;
 
     private RelancesWorkflowService service;
     private WorkflowStep etape;
@@ -55,7 +56,7 @@ class RelancesWorkflowServiceTest {
     @BeforeEach
     void setUp() {
         service = new RelancesWorkflowService(instances, etapes, destinatairesDeLEtape,
-                destinatairesEtapeService, notifications, emails, liens);
+                destinatairesEtapeService, notifications, emails, liens, reglages);
         ReflectionTestUtils.setField(service, "decalageR1", 0);
         ReflectionTestUtils.setField(service, "decalageR2", 1);
         ReflectionTestUtils.setField(service, "decalageEscalade", 2);
@@ -122,6 +123,20 @@ class RelancesWorkflowServiceTest {
         assertThat(instance.getR2EnvoyeeLe()).isNull();
         assertThat(instance.getEscaladeEnvoyeeLe()).isNull();
         verify(notifications, times(1)).deposer(any());
+    }
+
+    @Test
+    void decalageRegleParLOrganisationLEmporteEtUneValeurIllisibleEstIgnoree() {
+        when(reglages.valeur("WORKFLOW_RELANCE_R1_JOURS")).thenReturn("3");
+        service.executer(LocalDate.of(2026, 1, 5));
+        assertThat(instance.getR1EnvoyeeLe()).isNull();
+        service.executer(LocalDate.of(2026, 1, 6));
+        assertThat(instance.getR1EnvoyeeLe()).isNotNull();
+
+        instance.setR1EnvoyeeLe(null);
+        when(reglages.valeur("WORKFLOW_RELANCE_R1_JOURS")).thenReturn("trois");
+        service.executer(LocalDate.of(2026, 1, 3));
+        assertThat(instance.getR1EnvoyeeLe()).isNotNull();
     }
 
     @Test

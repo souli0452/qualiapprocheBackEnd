@@ -86,6 +86,7 @@ spring:
           writetimeout: ${MAIL_TIMEOUT_MS:10000}
 
 workflow:
+  # Valeurs par défaut : les réglages WORKFLOW_* du référentiel, quand ils sont renseignés, l'emportent.
   relances:
     actif: ${WORKFLOW_RELANCES_ACTIF:true}
     cron: ${WORKFLOW_RELANCES_CRON:0 15 6 * * *}

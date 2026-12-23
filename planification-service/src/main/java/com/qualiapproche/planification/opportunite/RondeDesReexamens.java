@@ -3,7 +3,6 @@ package com.qualiapproche.planification.opportunite;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -17,8 +16,7 @@ public class RondeDesReexamens {
 
     private final OpportuniteService opportunites;
 
-    @Scheduled(cron = "${qualisira.opportunites.reexamens-cron:0 40 6 * * *}")
-    @SchedulerLock(name = "risques-ronde-des-reexamens-opportunites", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
+    @SchedulerLock(name = "risques-ronde-des-reexamens-opportunites", lockAtMostFor = "PT30M", lockAtLeastFor = "PT10M")
     public void ronde() {
         LocalDate jour = LocalDate.now();
         int rouverts = 0;

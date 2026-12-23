@@ -55,7 +55,18 @@ class ParametresLivresTest {
         assertThat(semes()).extracting(Parametre::getCle).contains(
                 "ORGANISATION_NOM", "CONTACT_EMAIL", "CONTACT_TELEPHONE", "ADRESSE_POSTALE",
                 "SITE_WEB", "LOGO_URL", "RESPONSABLE_QUALITE_NOM", "RESPONSABLE_QUALITE_EMAIL",
-                "RAPPEL_ECHEANCE_JOURS");
+                "RAPPEL_ECHEANCE_JOURS",
+                "RISQUES_DELAIS_HEURE",
+                "RISQUES_REVUES_HEURE",
+                "RISQUES_MESURES_HEURE",
+                "OPPORTUNITES_REEXAMENS_HEURE",
+                "REMONTEES_HORS_DELAI_HEURE",
+                "WORKFLOW_RELANCES_ACTIF",
+                "WORKFLOW_RELANCES_HEURE",
+                "WORKFLOW_RELANCES_FUSEAU",
+                "WORKFLOW_RELANCE_R1_JOURS",
+                "WORKFLOW_RELANCE_R2_JOURS",
+                "WORKFLOW_ESCALADE_JOURS");
     }
 
     @Test
@@ -73,6 +84,17 @@ class ParametresLivresTest {
 
         assertThat(semes()).allSatisfy(parametre ->
                 assertThat(parametre.getLibelle()).isNotBlank());
+    }
+
+    @Test
+    @DisplayName("Tout réglage tient dans sa colonne et se lit sans habilitation, faute de quoi aucun service ne le verrait")
+    void reglages_lisiblesEtBornes() {
+        livres.semer();
+
+        assertThat(semes()).allSatisfy(parametre -> {
+            assertThat(parametre.isLisibleSansHabilitation()).isTrue();
+            assertThat(parametre.getDescription()).hasSizeLessThanOrEqualTo(255);
+        });
     }
 
     @Test

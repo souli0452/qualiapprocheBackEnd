@@ -30,7 +30,7 @@ public class ReglagesOrganisation {
 
     private final ParametreClient parametreClient;
 
-    @Value("${workflow.notifications.reglages.cache-secondes:600}")
+    @Value("${workflow.notifications.reglages.cache-secondes:300}")
     private long retentionSecondes;
 
     private Map<String, String> reglages = Map.of();

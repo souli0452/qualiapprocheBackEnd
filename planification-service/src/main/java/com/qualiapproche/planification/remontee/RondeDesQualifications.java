@@ -2,7 +2,7 @@ package com.qualiapproche.planification.remontee;
 
 import com.qualiapproche.common.enumeration.StatutRemontee;
 import lombok.RequiredArgsConstructor;
-import org.springframework.scheduling.annotation.Scheduled;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,7 +17,7 @@ public class RondeDesQualifications {
     private final ReglagesRemontees reglages;
 
     @Transactional
-    @Scheduled(cron = "${qualisira.remontees.hors-delai-cron:0 0 7 * * *}")
+    @SchedulerLock(name = "remontees-ronde-des-qualifications", lockAtMostFor = "PT30M", lockAtLeastFor = "PT10M")
     public void alerterLesRetards() {
         Instant maintenant = reglages.maintenant();
         depot.findAllByStatutAndEcheanceQualificationLeLessThanEqual(StatutRemontee.A_QUALIFIER, maintenant)
