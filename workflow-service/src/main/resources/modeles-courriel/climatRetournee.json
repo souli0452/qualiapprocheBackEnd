@@ -1,0 +1,23 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Déclaration à compléter",
+  "titre": "La direction vous retourne la déclaration sur le changement climatique",
+  "paragraphes": [
+    "Merci de la compléter et de la soumettre à nouveau."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre la déclaration",
+  "motif": "Vous recevez ce message parce que vous avez établi cette déclaration."
+}

@@ -1,0 +1,23 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Cohérence à vérifier",
+  "titre": "Le changement climatique est déclaré pertinent, mais aucun enjeu validé n'y est lié",
+  "paragraphes": [
+    "Identifiez au moins un enjeu qui en découle, ou rattachez-y un enjeu existant lors de sa revue."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de la déclaration",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Décision",
+      "valeur": "{pertinence}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la déclaration",
+  "motif": "Vous recevez ce message en tant que responsable qualité."
+}

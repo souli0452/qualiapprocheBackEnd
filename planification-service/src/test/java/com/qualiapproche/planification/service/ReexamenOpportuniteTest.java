@@ -47,7 +47,7 @@ class ReexamenOpportuniteTest {
             mock(MesureBeneficeRepository.class), mock(ProcessusService.class), mock(NumerotationDesOpportunites.class),
             mock(RisqueRepository.class), mock(Journal.class), mock(JournalPilotageRepository.class),
             mock(PermissionChecker.class), new CircuitDesOpportunites(moteur, boite), mock(CategorieService.class),
-            mock(EngagementDesActions.class));
+            mock(EngagementDesActions.class), mock(AnnonceAuxEnjeux.class));
     private final Opportunite reportee = new Opportunite();
     private final UUID circuitId = UUID.randomUUID();
 

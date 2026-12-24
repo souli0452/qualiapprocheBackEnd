@@ -1,0 +1,32 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Changement significatif",
+  "titre": "Un changement significatif a été relevé sur un enjeu",
+  "paragraphes": [
+    "{observation}",
+    "Une revue est ouverte : son responsable doit réexaminer cet enjeu."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Priorité",
+      "valeur": "{priorite}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Réexaminer l'enjeu",
+  "motif": "Vous recevez ce message parce que vous suivez cet enjeu."
+}

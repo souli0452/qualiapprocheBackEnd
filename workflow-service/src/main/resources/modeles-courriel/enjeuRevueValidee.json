@@ -1,0 +1,43 @@
+{
+  "ton": "SUCCESS",
+  "module": "Enjeux",
+  "kicker": "Revue validée",
+  "titre": "La revue de cet enjeu est validée",
+  "paragraphes": [
+    "La fiche de l'enjeu est à jour."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Suite donnée",
+      "valeur": "{suite}"
+    },
+    {
+      "libelle": "Pertinence",
+      "valeur": "{pertinence}"
+    },
+    {
+      "libelle": "Priorité",
+      "valeur": "{priorite}"
+    },
+    {
+      "libelle": "Prochaine revue",
+      "valeur": "{dateProchaineRevue}"
+    },
+    {
+      "libelle": "Commentaire",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la fiche",
+  "motif": "Vous recevez ce message parce que vous suivez cet enjeu."
+}

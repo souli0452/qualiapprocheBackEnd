@@ -56,6 +56,9 @@ public final class AdressesMessagerie {
     /** Le registre validé des enjeux d'une direction a changé : de contexte-service vers planification-service. */
     public static final String ENJEUX_MODIFIES = "qualisira.enjeux.modifies";
 
+    /** Ce qui arrive aux risques et opportunités liés à un enjeu : de planification-service vers contexte-service. */
+    public static final String RISQUES_LIES = "qualisira.risques.lies";
+
     /** Propriété JMS qui porte le type logique du message (et non un nom de classe). */
     public static final String PROPRIETE_TYPE = "_type";
     /** Propriété JMS qui porte l'identifiant de la ligne d'outbox : clé de dédoublonnage du consommateur. */
@@ -78,6 +81,7 @@ public final class AdressesMessagerie {
     public static final String TYPE_REMONTEE_DECLAREE = "remontee-declaree";
     public static final String TYPE_REMONTEE_TRAITEE = "remontee-traitee";
     public static final String TYPE_ENJEU_MODIFIE = "enjeu-modifie";
+    public static final String TYPE_RISQUE_LIE_MODIFIE = "risque-lie-modifie";
 
     private AdressesMessagerie() {
     }

@@ -1,0 +1,32 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Événement lié",
+  "titre": "Un risque ou une opportunité lié à cet enjeu a évolué",
+  "paragraphes": [
+    "{observation}",
+    "Voyez s'il y a lieu d'ouvrir une revue de l'enjeu : rien n'est ouvert automatiquement."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Priorité",
+      "valeur": "{priorite}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter l'enjeu",
+  "motif": "Vous recevez ce message parce que vous suivez cet enjeu."
+}

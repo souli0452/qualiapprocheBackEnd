@@ -1,0 +1,27 @@
+{
+  "ton": "SUCCESS",
+  "module": "Enjeux",
+  "kicker": "Déclaration validée",
+  "titre": "La déclaration sur le changement climatique est validée",
+  "paragraphes": [
+    "Elle remplace la précédente."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Décision",
+      "valeur": "{pertinence}"
+    },
+    {
+      "libelle": "Réexamen prévu le",
+      "valeur": "{dateReexamen}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la déclaration",
+  "motif": "Vous recevez ce message parce que vous avez établi cette déclaration."
+}

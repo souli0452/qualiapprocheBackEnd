@@ -13,9 +13,11 @@ import com.qualiapproche.contexte.dto.EvaluationDto;
 import com.qualiapproche.contexte.dto.FiltreEnjeux;
 import com.qualiapproche.contexte.dto.LigneDeJournalDto;
 import com.qualiapproche.contexte.dto.RepereDto;
+import com.qualiapproche.contexte.dto.RevueDto;
 import com.qualiapproche.contexte.entities.Categorie;
 import com.qualiapproche.contexte.entities.ConfigurationEnjeux;
 import com.qualiapproche.contexte.entities.Enjeu;
+import com.qualiapproche.contexte.entities.Revue;
 import com.qualiapproche.contexte.entities.StructureConcernee;
 import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.MethodeIdentification;
@@ -27,6 +29,7 @@ import com.qualiapproche.contexte.repository.EnjeuRepository;
 import com.qualiapproche.contexte.repository.EvaluationRepository;
 import com.qualiapproche.contexte.repository.FacteurRepository;
 import com.qualiapproche.contexte.repository.RepereRepository;
+import com.qualiapproche.contexte.repository.RevueRepository;
 import com.qualiapproche.contexte.utils.Saisie;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -43,7 +46,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -68,6 +70,8 @@ public class EnjeuService {
     private static final int TEXTE_MAX = 2000;
     private static final int COURT_MAX = 255;
     private static final int DOUBLONS_MAX = 5;
+    static final Set<StatutAction> ACTIONS_EN_COURS = Set.of(StatutAction.A_REALISER, StatutAction.A_REAFFECTER,
+            StatutAction.REALISATION_A_VERIFIER, StatutAction.EFFICACITE_A_MESURER);
 
     private final EnjeuRepository depot;
     private final EvaluationRepository evaluations;
@@ -82,12 +86,30 @@ public class EnjeuService {
     private final AccesAuxEnjeux acces;
     private final LectureDuTraitement traitements;
     private final ActionEnjeuRepository actions;
+    private final RevueRepository revues;
 
     @Transactional(readOnly = true)
     public Page<EnjeuResumeDto> registre(FiltreEnjeux f, Pageable page) {
-        UUID directionId = DirectionCourante.exiger();
-        Specification<Enjeu> filtres = Filtres.tous(
-                Filtres.deLaDirection(directionId),
+        Map<UUID, Categorie> connues = categoriesDe(DirectionCourante.exiger());
+        return depot.findAll(filtres(f), Filtres.ordonnee(page, Sort.by(Sort.Direction.DESC, "reference")))
+                .map(e -> EnjeuResumeDto.de(e, connues));
+    }
+
+    /** Les enjeux que l'appelant peut voir parmi ceux que le filtre retient, tous : pour un export ou un tableau de bord. */
+    @Transactional(readOnly = true)
+    public List<Enjeu> selection(FiltreEnjeux f) {
+        return depot.findAll(filtres(f), Sort.by("reference"));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, Categorie> categoriesDe(UUID directionId) {
+        return categories.findAllByDirectionIdOrderByOrdreAscLibelleAsc(directionId).stream()
+                .collect(Collectors.toMap(Categorie::getId, Function.identity()));
+    }
+
+    private Specification<Enjeu> filtres(FiltreEnjeux f) {
+        return Filtres.tous(
+                Filtres.deLaDirection(DirectionCourante.exiger()),
                 acces.visibles(),
                 Filtres.egal("archive", f.archives()),
                 Filtres.contient(List.of("reference", "intitule", "description"), f.texte()),
@@ -100,10 +122,6 @@ public class EnjeuService {
                 Filtres.egal("lieClimat", f.lieClimat()),
                 surLeProcessus(f.processusId()),
                 enRetard(f.revueEnRetard()));
-        Map<UUID, Categorie> connues = categories.findAllByDirectionIdOrderByOrdreAscLibelleAsc(directionId).stream()
-                .collect(Collectors.toMap(Categorie::getId, Function.identity()));
-        return depot.findAll(filtres, Filtres.ordonnee(page, Sort.by(Sort.Direction.DESC, "reference")))
-                .map(e -> EnjeuResumeDto.de(e, connues));
     }
 
     @Transactional
@@ -142,10 +160,11 @@ public class EnjeuService {
         acces.exigerModifiable(enjeu);
         String responsableAvant = enjeu.getResponsableId();
         String responsableApres = Saisie.texte(saisie.responsableId());
-        if (enjeu.getStatut() == StatutEnjeu.EN_EVALUATION && !Objects.equals(responsableAvant, responsableApres)
+        if (AccesAuxEnjeux.SOUS_EXAMEN.contains(enjeu.getStatut()) && !Objects.equals(responsableAvant, responsableApres)
                 && !acces.gere()) {
-            throw new BusinessException("Pour passer la main, refusez la responsabilité dans le circuit : le responsable "
-                    + "qualité désignera quelqu'un d'autre.", HttpStatus.FORBIDDEN);
+            throw new BusinessException(enjeu.getStatut() == StatutEnjeu.EN_EVALUATION
+                    ? "Pour passer la main, refusez la responsabilité dans le circuit : le responsable qualité désignera quelqu'un d'autre."
+                    : "Pour passer la main pendant une revue, adressez-vous au responsable qualité.", HttpStatus.FORBIDDEN);
         }
         if (enjeu.isConfidentiel() && !Boolean.TRUE.equals(saisie.confidentiel()) && !acces.voitLesConfidentiels()) {
             throw new BusinessException("Lever la confidentialité d'un enjeu demande l'accès aux enjeux confidentiels.",
@@ -189,9 +208,8 @@ public class EnjeuService {
         if (enjeu.isArchive()) {
             throw Saisie.conflit("Cet enjeu est déjà archivé.");
         }
-        if (actions.existsByEnjeuIdAndStatutIn(id, EnumSet.of(StatutAction.A_REALISER, StatutAction.A_REAFFECTER,
-                StatutAction.REALISATION_A_VERIFIER, StatutAction.EFFICACITE_A_MESURER))) {
-            throw Saisie.conflit("Cet enjeu a des actions en cours : annulez-les, en le motivant, avant de l'archiver.");
+        if (actions.existsByEnjeuIdAndStatutIn(id, ACTIONS_EN_COURS)) {
+            throw Saisie.conflit("Cet enjeu a des actions en cours : annulez-les ou rattachez-les à un autre enjeu avant de l'archiver.");
         }
         if (!enjeu.getStatut().termine()) {
             throw Saisie.conflit("Le circuit de cet enjeu est en cours : il ne s'archive qu'une fois validé ou rejeté.");
@@ -234,13 +252,15 @@ public class EnjeuService {
     public void informerLeCircuit(Enjeu enjeu) {
         ConfigurationEnjeux reglages = parametrage.reglages(enjeu.getDirectionId());
         EtatDuTraitement traitement = traitements.de(enjeu.getId());
-        Set<FaitsDeLEnjeu> etablis = FaitsDeLEnjeu.etablis(enjeu, reglages, traitement);
+        Revue revue = enRevue(enjeu);
+        Set<FaitsDeLEnjeu> etablis = revue == null ? FaitsDeLEnjeu.etablis(enjeu, reglages, traitement)
+                : FaitsDeLEnjeu.etablisEnRevue(enjeu, revue, reglages, traitement);
         circuit.declarer(enjeu.getId(), FaitsDeLEnjeu.lire(enjeu.getFaits()), etablis);
         enjeu.setFaits(FaitsDeLEnjeu.ecrire(etablis));
         String categorie = enjeu.getCategorieId() == null ? null
                 : categories.findById(enjeu.getCategorieId()).map(Categorie::getLibelle).orElse(null);
         circuit.decrire(enjeu.getId(), DescriptionDeLEnjeu.de(enjeu, categorie,
-                ControleDeLaFiche.casDArbitrage(enjeu, reglages, traitement), traitement));
+                casDArbitrage(enjeu, revue, reglages, traitement), traitement, revue));
     }
 
     /** La fiche telle que l'écran la montre, avec ce que l'appelant peut y faire. */
@@ -254,6 +274,8 @@ public class EnjeuService {
                 : reperes.findAllByDirectionIdAndIdIn(e.getDirectionId(), e.getReperes()).stream().map(RepereDto::de).toList();
         EvaluationDto derniere = evaluations.findFirstByEnjeuIdOrderByCreatedAtDesc(e.getId()).map(EvaluationDto::de).orElse(null);
         boolean modifiable = acces.modifiable(e);
+        Revue revue = enRevue(e);
+        boolean surveille = !e.isArchive() && StatutEnjeu.VALIDES.contains(e.getStatut());
         return new EnjeuDto(e.getId(), e.getReference(), e.getIntitule(), e.getDescription(), e.getType(), categorie,
                 sousCategorie, e.getSens(), e.getMethodeIdentification(), e.getOrigine(), e.getOriginePrecision(),
                 e.getDateIdentification(), e.getHorizon(), e.getTendance(), e.getLieClimat(), e.getLieClimatExplication(),
@@ -263,9 +285,30 @@ public class EnjeuService {
                 e.getFrequenceMois(), e.getDateDerniereRevue(), e.getDateProchaineRevue(), EnjeuResumeDto.enRetard(e),
                 e.getStatut(), e.getStatut().libelle(), e.isArchive(), e.getMotifArchivage(), e.getCreatedById(),
                 e.getCurrentUserfullName(), e.getCreatedAt(), ControleDeLaFiche.manquantsPourSoumettre(e),
-                ControleDeLaFiche.manquantsPourValider(e, traitement), ControleDeLaFiche.casDArbitrage(e, reglages, traitement), derniere, modifiable,
+                e.getStatut() == StatutEnjeu.A_REEXAMINER ? List.of() : ControleDeLaFiche.manquantsPourValider(e, traitement),
+                casDArbitrage(e, revue, reglages, traitement), derniere, modifiable,
                 acces.evaluable(e), !e.isArchive() && e.getStatut().termine() && acces.gere(),
-                modifiable && e.getStatut() == StatutEnjeu.BROUILLON && !facteurs.existsByEnjeuId(e.getId()));
+                modifiable && e.getStatut() == StatutEnjeu.BROUILLON && !facteurs.existsByEnjeuId(e.getId()),
+                e.getEvolutionConstatee(), revue == null ? null : versDto(e, revue),
+                surveille && e.getDateProchaineRevue() != null && !e.isRevueReportee() && acces.gere(),
+                e.isArchive() && e.getStatut() != StatutEnjeu.REJETE && acces.gere(),
+                acces.jugeEtPartie(e) ? "Vous êtes le créateur ou le responsable de cet enjeu : faites-le valider par un cosignataire." : null);
+    }
+
+    /** Une revue en cours, avec ce qu'il lui manque et ce qui la mènera devant la direction. */
+    RevueDto versDto(Enjeu e, Revue revue) {
+        EtatDuTraitement traitement = traitements.de(e.getId());
+        return RevueDto.de(revue, ControleDeLaRevue.manquants(e, revue, traitement),
+                ControleDeLaRevue.casDArbitrage(e, revue, parametrage.reglages(e.getDirectionId()), traitement));
+    }
+
+    private Revue enRevue(Enjeu e) {
+        return e.getStatut() != StatutEnjeu.A_REEXAMINER ? null : revues.findByEnjeuIdAndDateClotureIsNull(e.getId()).orElse(null);
+    }
+
+    private static List<String> casDArbitrage(Enjeu e, Revue revue, ConfigurationEnjeux reglages, EtatDuTraitement traitement) {
+        return revue == null ? ControleDeLaFiche.casDArbitrage(e, reglages, traitement)
+                : ControleDeLaRevue.casDArbitrage(e, revue, reglages, traitement);
     }
 
     static Journal.Objet objet(Enjeu e) {

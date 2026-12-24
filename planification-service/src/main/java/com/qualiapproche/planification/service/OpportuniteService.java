@@ -3,6 +3,7 @@ package com.qualiapproche.planification.service;
 import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.common.dto.StructureDto;
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.messagerie.RisqueLieModifie;
 import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.planification.dto.CotationOpportuniteDto;
@@ -74,6 +75,7 @@ public class OpportuniteService {
     private final CircuitDesOpportunites circuit;
     private final CategorieService categories;
     private final EngagementDesActions engagement;
+    private final AnnonceAuxEnjeux annonces;
 
     @Transactional(readOnly = true)
     public List<OpportuniteResumeDto> registre(UUID processusId, StatutOpportunite statut) {
@@ -264,6 +266,9 @@ public class OpportuniteService {
         if ("RETENIR".equals(action) && avant != StatutOpportunite.EN_CONCRETISATION) {
             engagement.deLOpportunite(enregistre);
         }
+        if (apres.termine() && avant != apres) {
+            annonces.opportunite(enregistre, RisqueLieModifie.Evenement.CLOS);
+        }
     }
 
     /** Le compte des actions de l'opportunité a changé : les faits de son circuit s'en déduisent. */
@@ -304,6 +309,7 @@ public class OpportuniteService {
                 StatutOpportunite.EVALUEE + " — " + MOTIF_REEXAMEN + " (" + echeance + ")");
         declarerLesFaits(rouvert);
         circuit.annoncerLeReexamen(rouvert.getId(), MOTIF_REEXAMEN);
+        annonces.opportunite(rouvert, RisqueLieModifie.Evenement.ROUVERT);
         return true;
     }
 

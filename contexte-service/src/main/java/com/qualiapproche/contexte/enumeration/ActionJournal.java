@@ -9,5 +9,14 @@ public enum ActionJournal {
     /** Un franchissement d'étape du circuit. */
     DECISION,
     ARCHIVAGE,
-    FINALISATION
+    REACTIVATION,
+    FUSION,
+    /** Une revue ouverte, instruite ou reportée. */
+    REVUE,
+    /** Un relevé de surveillance. */
+    RELEVE,
+    FINALISATION,
+    EXPORT,
+    /** Une synthèse figée pour la revue de direction. */
+    SYNTHESE
 }

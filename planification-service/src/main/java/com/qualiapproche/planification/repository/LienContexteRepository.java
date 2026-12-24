@@ -28,5 +28,7 @@ public interface LienContexteRepository extends JpaRepository<LienContexte, UUID
     boolean existsByDirectionIdAndElementTypeAndElementIdAndExigencePiIdAndObsoleteFalse(
             UUID directionId, TypeElementRO elementType, UUID elementId, UUID exigencePiId);
 
+    List<LienContexte> findAllByDirectionIdAndEnjeuIdIsNotNullAndObsoleteFalse(UUID directionId);
+
     long countByDirectionId(UUID directionId);
 }

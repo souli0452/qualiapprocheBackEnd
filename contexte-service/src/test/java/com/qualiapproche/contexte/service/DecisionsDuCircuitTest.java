@@ -2,6 +2,7 @@ package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.contexte.Fiches;
 import com.qualiapproche.contexte.entities.Enjeu;
+import com.qualiapproche.contexte.entities.Revue;
 import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.NiveauPertinence;
 import com.qualiapproche.contexte.enumeration.Priorite;
@@ -9,6 +10,7 @@ import com.qualiapproche.contexte.enumeration.StatutEnjeu;
 import com.qualiapproche.contexte.repository.EnjeuRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 import java.time.LocalDate;
 import java.util.Map;
@@ -17,6 +19,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -32,8 +35,9 @@ class DecisionsDuCircuitTest {
     private final Journal journal = mock(Journal.class);
     private final ActionEnjeuService actions = mock(ActionEnjeuService.class);
     private final PlanTraitementService plans = mock(PlanTraitementService.class);
+    private final RevueService revues = mock(RevueService.class);
     private final DecisionsDuCircuit decisions = new DecisionsDuCircuit(depot, registre, parametrage, organisme, circuit, journal,
-            actions, plans);
+            actions, plans, revues);
 
     private Enjeu connu(Enjeu enjeu) {
         when(depot.findById(enjeu.getId())).thenReturn(Optional.of(enjeu));
@@ -132,5 +136,53 @@ class DecisionsDuCircuitTest {
         assertThat(e.getDateProchaineRevue()).isEqualTo(LocalDate.now().plusMonths(12));
         verify(journal).action(any(), eq(ActionJournal.DECISION), eq("statut"), eq(StatutEnjeu.A_EVALUER_EFFICACITE),
                 eq("PERTINENT — Reliquat suivi"));
+    }
+
+    @Test
+    @DisplayName("La revue validée se clôt, l'enjeu repart pour un cycle et les risques en sont avertis (RG-ENJ-053)")
+    void revueValidee() {
+        Enjeu e = connu(Fiches.evalue(Priorite.MOYENNE));
+        e.setStatut(StatutEnjeu.A_REEXAMINER);
+        e.setRevueReportee(true);
+        e.setDateDerniereRevue(LocalDate.now().minusMonths(13));
+        Revue revue = new Revue();
+        when(revues.enCours(e.getId())).thenReturn(Optional.of(revue));
+
+        decisions.appliquer(e.getId(), "TERMINE", "VALIDER_LA_REVUE", null, Map.of());
+
+        assertThat(e.getStatut()).isEqualTo(StatutEnjeu.PERTINENT);
+        assertThat(e.getDateProchaineRevue()).isEqualTo(LocalDate.now().plusMonths(12));
+        assertThat(e.isRevueReportee()).isFalse();
+        verify(revues).clore(e, revue);
+        verify(circuit).annoncerLaModification(e);
+    }
+
+    @Test
+    @DisplayName("Soumise, la revue fige la fiche ; retournée, elle la rend au responsable")
+    void revueRetournee() {
+        Enjeu e = connu(Fiches.evalue(Priorite.MOYENNE));
+        e.setStatut(StatutEnjeu.A_REEXAMINER);
+
+        decisions.appliquer(e.getId(), "A_REEXAMINER", "SOUMETTRE_LA_REVUE", null, Map.of());
+        assertThat(e.isRevueSoumise()).isTrue();
+
+        decisions.appliquer(e.getId(), "A_REEXAMINER", "RETOURNER_LA_REVUE", "À compléter", Map.of());
+        assertThat(e.isRevueSoumise()).isFalse();
+        verify(revues, never()).clore(any(), any());
+    }
+
+    @Test
+    @DisplayName("Une revue qui relance un traitement ouvre un nouveau cycle avant d'engager ses actions")
+    void revueQuiRelance() {
+        Enjeu e = connu(Fiches.evalue(Priorite.MOYENNE));
+        e.setStatut(StatutEnjeu.A_REEXAMINER);
+        when(revues.enCours(e.getId())).thenReturn(Optional.of(new Revue()));
+
+        decisions.appliquer(e.getId(), "EN_TRAITEMENT", "ENGAGER_LE_TRAITEMENT", null, Map.of());
+
+        InOrder ordre = inOrder(plans, actions);
+        ordre.verify(plans).recommencer(e);
+        ordre.verify(actions).engagerLePlan(e);
+        assertThat(e.getStatut()).isEqualTo(StatutEnjeu.EN_TRAITEMENT);
     }
 }

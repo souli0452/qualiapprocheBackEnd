@@ -108,6 +108,19 @@ public class ActionEnjeuService {
         return presentation.une(action, enjeuDe(action));
     }
 
+    /**
+     * De quoi préremplir une action nouvelle d'après celle-ci. Rien n'est créé ; ni les dates ni le
+     * responsable ne se reprennent, ils ne valent que pour le plan d'origine.
+     */
+    @Transactional(readOnly = true)
+    public ActionSaisie modele(UUID id) {
+        ActionEnjeu a = exiger(id);
+        return new ActionSaisie(a.getIntitule(), a.getDescription(), a.getTypeAction(), a.getProcessusId(), null, null,
+                a.getContributeurs(), null, null, a.getRessourcesHumaines(), a.getRessourcesMaterielles(), a.getRessourcesExternes(),
+                a.getBudgetEstime(), a.getCritereEfficacite(), a.getValeurCible(), a.getMethodeVerification(), null,
+                a.getMoyensSurveillance(), a.getFrequenceSuivi());
+    }
+
     @Transactional
     public ActionEnjeuDto ajouter(UUID enjeuId, ActionSaisie saisie) {
         Enjeu enjeu = acces.exiger(enjeuId);
@@ -190,6 +203,53 @@ public class ActionEnjeuService {
             prevenir(enjeu, "L'annulation de l'action " + action.getNumero() + " est demandée : " + action.getMotifAnnulation());
             return presentation.une(demandee, enjeu);
         }
+        return presentation.une(solderParAnnulation(action, enjeu), enjeu);
+    }
+
+    /**
+     * Rattache à un autre enjeu en traitement une action qui reste à réaliser (RG-ENJ-165).
+     *
+     * <p>Elle y repart sous un nouveau numéro et dans un nouveau circuit, au nom du responsable de cet
+     * enjeu ; ici, elle est annulée en disant où elle est passée. La déplacer laisserait à l'ancien
+     * responsable le soin de la réattribuer, et l'enjeu quitté sans rien qui termine son traitement.</p>
+     */
+    @Transactional
+    public ActionEnjeuDto rattacher(UUID id, UUID cibleId) {
+        ActionEnjeu action = exiger(id);
+        Enjeu enjeu = verrouiller(action);
+        if (!acces.gere()) {
+            throw new BusinessException("Rattacher une action à un autre enjeu demande la gestion des enjeux.", HttpStatus.FORBIDDEN);
+        }
+        if (action.getStatut() != StatutAction.A_REALISER) {
+            throw Saisie.conflit("Seule une action à réaliser se rattache à un autre enjeu : celle-ci est « "
+                    + action.getStatut().libelle() + " ».");
+        }
+        if (cibleId == null || cibleId.equals(enjeu.getId())) {
+            throw Saisie.refus("Choisissez l'autre enjeu, celui qui reçoit l'action.");
+        }
+        Enjeu cible = acces.exiger(cibleId);
+        PlanTraitement plan = plans.findByEnjeuId(cibleId).orElse(null);
+        if (cible.isArchive() || cible.getStatut() != StatutEnjeu.EN_TRAITEMENT || plan == null) {
+            throw Saisie.conflit("L'enjeu " + cible.getReference() + " n'est pas en traitement : il ne peut pas recevoir d'action.");
+        }
+        if (enjeu.isConfidentiel() && !cible.isConfidentiel()) {
+            throw Saisie.conflit("L'action d'un enjeu confidentiel ne se rattache pas à un enjeu qui ne l'est pas : elle le trahirait.");
+        }
+        ActionEnjeu reprise = action.reprisePour(cibleId, plan.getNbBoucles());
+        repousserLEvaluation(plan, reprise);
+        ActionEnjeu engagee = depot.save(reprise);
+        engager(engagee, cible);
+        journal.action(EnjeuService.objet(cible), ActionJournal.CREATION, "action." + engagee.getNumero(), null,
+                "Reprise de " + action.getNumero() + " (" + enjeu.getReference() + ")");
+        prevenir(cible, "L'action " + engagee.getNumero() + " « " + engagee.getIntitule() + " » a été rattachée au plan.");
+        registre.informerLeCircuit(cible);
+
+        action.setMotifAnnulation("Rattachée à l'enjeu " + cible.getReference() + " sous le numéro " + engagee.getNumero());
+        solderParAnnulation(action, enjeu);
+        return presentation.une(engagee, cible);
+    }
+
+    private ActionEnjeu solderParAnnulation(ActionEnjeu action, Enjeu enjeu) {
         StatutAction avant = action.getStatut();
         action.setStatut(StatutAction.ANNULEE);
         ActionEnjeu annulee = depot.saveAndFlush(action);
@@ -198,7 +258,7 @@ public class ActionEnjeuService {
         circuit.oublier(annulee.getId());
         prevenir(enjeu, "L'action " + annulee.getNumero() + " est annulée : " + annulee.getMotifAnnulation());
         registre.informerLeCircuit(enjeu);
-        return presentation.une(annulee, enjeu);
+        return annulee;
     }
 
     /** Repousse l'échéance, deux fois au plus ; la vérification et l'évaluation du plan suivent s'il le faut (RG-ENJ-161). */
@@ -309,8 +369,13 @@ public class ActionEnjeuService {
     /** Le plan est validé : chaque brouillon devient exécutoire. Rejouable : une action engagée ne l'est pas deux fois. */
     @Transactional
     public void engagerLePlan(Enjeu enjeu) {
+        int boucle = plans.findByEnjeuId(enjeu.getId()).map(PlanTraitement::getNbBoucles).orElse(0);
         depot.findAllByEnjeuIdOrderByCreatedAtAsc(enjeu.getId()).stream()
-                .filter(a -> a.getStatut() == StatutAction.BROUILLON).forEach(a -> engager(a, enjeu));
+                .filter(a -> a.getStatut() == StatutAction.BROUILLON).forEach(a -> {
+                    // Préparée pendant une revue, elle portait encore la boucle du cycle précédent.
+                    a.setBoucle(boucle);
+                    engager(a, enjeu);
+                });
     }
 
     /**

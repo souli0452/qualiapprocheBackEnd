@@ -1,14 +1,11 @@
 package com.qualiapproche.planification.service;
 
 import com.qualiapproche.planification.ConnexionTest;
-import com.qualiapproche.planification.dto.BasculeSaisie;
 import com.qualiapproche.planification.dto.OuvertureAlerte;
-import com.qualiapproche.planification.dto.SourceReferentielDto;
 import com.qualiapproche.planification.entities.EnjeuRef;
 import com.qualiapproche.planification.entities.ExigencePIRef;
 import com.qualiapproche.planification.entities.LienContexte;
 import com.qualiapproche.planification.entities.PartieInteresseeRef;
-import com.qualiapproche.planification.entities.SourceReferentiel;
 import com.qualiapproche.planification.enumeration.ImportanceContexte;
 import com.qualiapproche.planification.enumeration.NatureAlerte;
 import com.qualiapproche.planification.enumeration.OrientationEnjeu;
@@ -46,18 +43,16 @@ class SynchronisationContexteServiceTest {
     private final FournisseursContexte fournisseurs = mock(FournisseursContexte.class);
     private final AdaptateurTransitoire transitoire = mock(AdaptateurTransitoire.class);
     private final AlerteSurveillanceService alertes = mock(AlerteSurveillanceService.class);
-    private final IFournisseurEnjeux fournisseurEnjeux = mock(IFournisseurEnjeux.class);
+    private final ModuleEnjeux moduleEnjeux = mock(ModuleEnjeux.class);
     private final IFournisseurPI fournisseurPI = mock(IFournisseurPI.class);
     private final SynchronisationContexteService service = new SynchronisationContexteService(enjeux, parties,
-            exigences, liens, sources, fournisseurs, transitoire, alertes);
+            exigences, liens, sources, moduleEnjeux, fournisseurs, transitoire, alertes);
 
     @BeforeEach
     void preparer() {
         ConnexionTest.en(DIRECTION);
         when(sources.findByDirectionIdAndTypeReferentiel(any(), any())).thenReturn(Optional.empty());
-        when(fournisseurs.enjeux(AdaptateurTransitoire.SOURCE)).thenReturn(fournisseurEnjeux);
         when(fournisseurs.parties(AdaptateurTransitoire.SOURCE)).thenReturn(fournisseurPI);
-        when(fournisseurEnjeux.source()).thenReturn(AdaptateurTransitoire.SOURCE);
         when(fournisseurPI.source()).thenReturn(AdaptateurTransitoire.SOURCE);
         when(enjeux.save(any())).thenAnswer(i -> i.getArgument(0));
         when(parties.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -74,7 +69,7 @@ class SynchronisationContexteServiceTest {
         EnjeuRef existant = enjeu(ImportanceContexte.MOYENNE);
         LienContexte lien = lienEnjeu(existant);
         when(enjeux.findAllByDirectionId(DIRECTION)).thenReturn(List.of(existant));
-        when(fournisseurEnjeux.listerEnjeux(DIRECTION)).thenReturn(List.of(externe(ImportanceContexte.FORTE)));
+        when(moduleEnjeux.listerEnjeux(DIRECTION)).thenReturn(List.of(externe(ImportanceContexte.FORTE)));
         when(liens.findAllByDirectionIdAndEnjeuIdAndObsoleteFalse(DIRECTION, existant.getId())).thenReturn(List.of(lien));
 
         service.synchroniserEnjeux();
@@ -91,7 +86,7 @@ class SynchronisationContexteServiceTest {
         EnjeuRef existant = enjeu(ImportanceContexte.FORTE);
         LienContexte lien = lienEnjeu(existant);
         when(enjeux.findAllByDirectionId(DIRECTION)).thenReturn(List.of(existant));
-        when(fournisseurEnjeux.listerEnjeux(DIRECTION)).thenReturn(List.of());
+        when(moduleEnjeux.listerEnjeux(DIRECTION)).thenReturn(List.of());
         when(liens.findAllByDirectionIdAndEnjeuIdAndObsoleteFalse(DIRECTION, existant.getId())).thenReturn(List.of(lien));
 
         service.synchroniserEnjeux();
@@ -133,45 +128,16 @@ class SynchronisationContexteServiceTest {
     }
 
     @Test
-    void laBasculeConserveLesLiensEtRafraichitLeLibelle() {
-        EnjeuRef existant = enjeu(ImportanceContexte.FORTE);
-        when(enjeux.findAllByDirectionId(DIRECTION)).thenReturn(List.of(existant));
-        when(fournisseurs.enjeux("MODULE_ENJEUX")).thenReturn(fournisseurEnjeux);
-        when(fournisseurEnjeux.source()).thenReturn("MODULE_ENJEUX");
-        when(fournisseurEnjeux.listerEnjeux(DIRECTION)).thenReturn(List.of(externe(ImportanceContexte.FORTE)));
-        when(liens.countByDirectionId(DIRECTION)).thenReturn(7L);
+    void uneModificationDuModuleSuffitAMettreSesEnjeuxADispositionDesRisques() {
+        when(moduleEnjeux.listerEnjeux(DIRECTION)).thenReturn(List.of(externe(ImportanceContexte.FORTE)));
 
-        SourceReferentielDto resultat = service.basculerEnjeux(new BasculeSaisie("MODULE_ENJEUX"));
-
-        assertThat(resultat.nombreLiensConserves()).isEqualTo(7);
-        assertThat(resultat.source()).isEqualTo("MODULE_ENJEUX");
-        assertThat(existant.getSource()).isEqualTo("MODULE_ENJEUX");
-        assertThat(existant.getLibelle()).isEqualTo("Enjeu synchronisé");
-        verify(sources).save(any(SourceReferentiel.class));
-    }
-
-    @Test
-    void auPassageAuModuleUnEnjeuDeMemeIntituleGardeSesLiens() {
-        EnjeuRef existant = enjeu(ImportanceContexte.FORTE);
-        UUID id = existant.getId();
-        when(enjeux.findAllByDirectionId(DIRECTION)).thenReturn(List.of(existant));
-        when(fournisseurs.enjeux(ModuleEnjeux.SOURCE)).thenReturn(fournisseurEnjeux);
-        when(fournisseurEnjeux.source()).thenReturn(ModuleEnjeux.SOURCE);
-        when(fournisseurEnjeux.listerEnjeux(DIRECTION)).thenReturn(List.of(new IFournisseurEnjeux.EnjeuExterne("nouvel-id",
-                "ENJ-2026-001 — ancien libellé", TypeEnjeu.EXTERNE, OrientationEnjeu.MENACE, ImportanceContexte.FORTE, false)));
-
-        service.basculerEnjeux(new BasculeSaisie(ModuleEnjeux.SOURCE));
-
-        assertThat(existant.getId()).isEqualTo(id);
-        assertThat(existant.getIdExterne()).isEqualTo("nouvel-id");
-        assertThat(existant.isObsolete()).isFalse();
-    }
-
-    @Test
-    void uneModificationDuModuleNeTouchePasUneDirectionResteeSurSaListeImportee() {
         service.surModificationDuModuleEnjeux(DIRECTION);
 
-        org.mockito.Mockito.verifyNoInteractions(fournisseurEnjeux, enjeux);
+        ArgumentCaptor<EnjeuRef> retenu = ArgumentCaptor.forClass(EnjeuRef.class);
+        verify(enjeux).save(retenu.capture());
+        assertThat(retenu.getValue().getIdExterne()).isEqualTo("E-1");
+        assertThat(retenu.getValue().getSource()).isEqualTo(ModuleEnjeux.SOURCE);
+        assertThat(retenu.getValue().isObsolete()).isFalse();
     }
 
     private static EnjeuRef enjeu(ImportanceContexte importance) {
@@ -182,12 +148,12 @@ class SynchronisationContexteServiceTest {
         ref.setLibelle("Ancien libellé");
         ref.setType(TypeEnjeu.EXTERNE);
         ref.setImportance(importance);
-        ref.setSource(AdaptateurTransitoire.SOURCE);
+        ref.setSource(ModuleEnjeux.SOURCE);
         return ref;
     }
 
-    private static IFournisseurEnjeux.EnjeuExterne externe(ImportanceContexte importance) {
-        return new IFournisseurEnjeux.EnjeuExterne("E-1", "Enjeu synchronisé", TypeEnjeu.EXTERNE,
+    private static ModuleEnjeux.EnjeuExterne externe(ImportanceContexte importance) {
+        return new ModuleEnjeux.EnjeuExterne("E-1", "Enjeu synchronisé", TypeEnjeu.EXTERNE,
                 OrientationEnjeu.MENACE, importance, false);
     }
 

@@ -23,6 +23,7 @@ import com.qualiapproche.planification.enumeration.TypeElementRO;
 import com.qualiapproche.planification.repository.EnjeuRefRepository;
 import com.qualiapproche.planification.repository.ExigencePIRefRepository;
 import com.qualiapproche.planification.repository.LienContexteRepository;
+import com.qualiapproche.planification.repository.OpportuniteRepository;
 import com.qualiapproche.planification.repository.PartieInteresseeRefRepository;
 import com.qualiapproche.planification.repository.RisqueRepository;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,8 @@ public class LienContexteService {
     private final ExigencePIRefRepository exigences;
     private final RisqueRepository risques;
     private final Journal journal;
+    private final OpportuniteRepository opportunites;
+    private final AnnonceAuxEnjeux annonces;
 
     @Transactional
     public LienContexteDto lier(LienSaisie saisie) {
@@ -79,7 +82,21 @@ public class LienContexteService {
             journal.action(objet(risque), ActionJournal.CREATION, "lienContexte", null,
                     resolution.type() + ":" + resolution.idExterne() + " — " + saisie.nature());
         }
+        if (cree.getEnjeuId() != null) {
+            annoncer(cree, risque);
+        }
         return versDto(cree);
+    }
+
+    /** Le module des enjeux prévient si l'enjeu lié n'est pas jugé pertinent (RG-ENJ-076). */
+    private void annoncer(LienContexte lien, Risque risque) {
+        EnjeuRef enjeu = enjeux.findById(lien.getEnjeuId()).orElseThrow();
+        if (risque != null) {
+            annonces.lien(lien.getDirectionId(), enjeu, risque.getReference(), risque.getIntitule());
+        } else {
+            opportunites.findById(lien.getElementId())
+                    .ifPresent(o -> annonces.lien(lien.getDirectionId(), enjeu, o.getReference(), o.getIntitule()));
+        }
     }
 
     @Transactional(readOnly = true)

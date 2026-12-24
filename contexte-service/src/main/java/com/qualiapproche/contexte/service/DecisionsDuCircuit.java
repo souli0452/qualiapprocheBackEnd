@@ -1,6 +1,8 @@
 package com.qualiapproche.contexte.service;
 
+import com.qualiapproche.contexte.dto.PertinenceValidee;
 import com.qualiapproche.contexte.entities.Enjeu;
+import com.qualiapproche.contexte.entities.Revue;
 import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.NiveauPertinence;
 import com.qualiapproche.contexte.enumeration.StatutEnjeu;
@@ -35,6 +37,12 @@ public class DecisionsDuCircuit {
     static final String CLOTURER_MALGRE_TOUT = "CLOTURER_AVEC_JUSTIFICATION";
     static final String RELANCER = "RELANCER_LE_TRAITEMENT";
 
+    /** Ceux du circuit de revue. */
+    static final String SOUMETTRE_LA_REVUE = "SOUMETTRE_LA_REVUE";
+    static final String VALIDER_LA_REVUE = "VALIDER_LA_REVUE";
+    static final String CONFIRMER_LA_REVUE = "CONFIRMER_LA_REVUE";
+    static final String RETOURNER_LA_REVUE = "RETOURNER_LA_REVUE";
+
     /** Les statuts dont les faits dépendent du traitement : y entrer ou en sortir les change. */
     private static final Set<StatutEnjeu> EN_COURS_DE_TRAITEMENT = Set.of(StatutEnjeu.EN_TRAITEMENT, StatutEnjeu.A_EVALUER_EFFICACITE);
 
@@ -46,6 +54,7 @@ public class DecisionsDuCircuit {
     private final Journal journal;
     private final ActionEnjeuService actions;
     private final PlanTraitementService plans;
+    private final RevueService revues;
 
     /**
      * Applique une décision déjà prise au moteur. L'enjeu inconnu ou l'état illisible sont signalés
@@ -67,8 +76,16 @@ public class DecisionsDuCircuit {
             return;
         }
         enjeu.setStatut(apres);
-        if (StatutEnjeu.VALIDES.contains(apres)) {
-            mettreSousSurveillance(enjeu);
+        // Quitter le réexamen, c'est avoir validé la revue — qu'elle s'arrête là ou relance un traitement.
+        Revue revue = avant == StatutEnjeu.A_REEXAMINER && apres != avant ? revues.enCours(enjeuId).orElse(null) : null;
+        boolean valide = revue != null || StatutEnjeu.VALIDES.contains(apres);
+        if (valide) {
+            mettreSousSurveillance(enjeu, revue);
+        }
+        if (revue != null) {
+            revues.clore(enjeu, revue);
+        } else if (SOUMETTRE_LA_REVUE.equals(code) || RETOURNER_LA_REVUE.equals(code)) {
+            enjeu.setRevueSoumise(SOUMETTRE_LA_REVUE.equals(code));
         }
         if (REAFFECTER.equals(code)) {
             changerDeResponsable(enjeu, champs.get("responsableId"));
@@ -79,8 +96,11 @@ public class DecisionsDuCircuit {
             journal.action(EnjeuService.objet(enregistre), ActionJournal.DECISION, "statut", avant,
                     observation == null ? apres : apres + " — " + observation);
         }
-        if (StatutEnjeu.VALIDES.contains(apres)) {
+        if (valide) {
             circuit.annoncerLaModification(enregistre);
+        }
+        if (revue != null && ENGAGER.equals(code)) {
+            plans.recommencer(enregistre);
         }
         poursuivreLeTraitement(enregistre, code);
         if (avant != apres && (EN_COURS_DE_TRAITEMENT.contains(avant) || EN_COURS_DE_TRAITEMENT.contains(apres))) {
@@ -106,7 +126,7 @@ public class DecisionsDuCircuit {
     /** Validé, l'enjeu prend la décision que porte sa fiche : le valideur approuve, il ne décide pas à sa place. */
     private static StatutEnjeu statutApres(Enjeu enjeu, String decision, String etat) {
         return switch (decision) {
-            case VALIDER, CONFIRMER -> enjeu.getNiveauPertinence() == null ? null
+            case VALIDER, CONFIRMER, VALIDER_LA_REVUE, CONFIRMER_LA_REVUE -> enjeu.getNiveauPertinence() == null ? null
                     : enjeu.getNiveauPertinence() == NiveauPertinence.PERTINENT ? StatutEnjeu.PERTINENT : StatutEnjeu.NON_PERTINENT;
             case REJETER -> StatutEnjeu.REJETE;
             case CLOTURER, CLOTURER_MALGRE_TOUT -> StatutEnjeu.PERTINENT;
@@ -115,13 +135,17 @@ public class DecisionsDuCircuit {
     }
 
     /** La prochaine revue se compte de la validation (RG-ENJ-050). */
-    private void mettreSousSurveillance(Enjeu enjeu) {
+    private void mettreSousSurveillance(Enjeu enjeu, Revue revue) {
+        PertinenceValidee ancienne = PertinenceValidee.de(enjeu, revue);
         if (enjeu.getFrequenceMois() == null) {
             enjeu.setFrequenceMois(parametrage.reglages(enjeu.getDirectionId()).frequence(enjeu.getPriorite()));
         }
         LocalDate jour = LocalDate.now();
         enjeu.setDateDerniereRevue(jour);
         enjeu.setDateProchaineRevue(jour.plusMonths(enjeu.getFrequenceMois()));
+        enjeu.setRevueReportee(false);
+        enjeu.setRappelDeRevue(null);
+        journal.modifications(EnjeuService.objet(enjeu), ancienne.releve(), PertinenceValidee.de(enjeu, null).releve());
     }
 
     /** Le moteur a déjà fait du nouveau responsable le titulaire : il n'y a que la fiche à accorder. */

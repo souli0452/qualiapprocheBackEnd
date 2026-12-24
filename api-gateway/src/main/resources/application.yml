@@ -279,6 +279,7 @@ gateway:
       /planification-service/api/v1/opportunites: RISQUE
       /planification-service/api/v1/remontees: RISQUE
       /planification-service/api/v1/liens-contexte: RISQUE
+      /planification-service/api/v1/enjeux-lies: RISQUE
       /planification-service/api/v1/referentiel-contexte: RISQUE
       /planification-service/api/v1/alertes-surveillance: RISQUE
       /planification-service/api/v1/indicateurs-suivi: RISQUE

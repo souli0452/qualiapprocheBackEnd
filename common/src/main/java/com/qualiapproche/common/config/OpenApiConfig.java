@@ -29,7 +29,13 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("quali-sira API")
                         .version("1.0")
-                        .description("Documentation des APIs du système quali-sira")
+                        .description("""
+                                Toute réponse porte une enveloppe : le contenu utile est sous « data ». Une liste y devient une page, \
+                                dont les éléments sont sous « data.content » ; sans « size », elle en rend dix.
+
+                                Un refus porte dans « message » ce qu'il faut corriger. Les étapes d'un dossier (soumettre, valider, \
+                                rejeter…) se franchissent dans workflow-service ; les autres modules en publient l'état.
+                                """)
                         .license(new License().name("Apache 2.0").url("http://springdoc.org")));
     }
 }

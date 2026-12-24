@@ -5,6 +5,7 @@ import com.qualiapproche.planification.dto.AlerteSurveillanceDto;
 import com.qualiapproche.planification.dto.ClassementSaisie;
 import com.qualiapproche.planification.service.AlerteSurveillanceService;
 import com.qualiapproche.planification.utils.PermissionsRisques;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -31,18 +32,23 @@ public class AlerteSurveillanceController {
 
     private final AlerteSurveillanceService service;
 
+    @Operation(summary = "Les alertes ouvertes", description = "De la plus récente à la plus ancienne.")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping
     public ResponseEntity<List<AlerteSurveillanceDto>> ouvertes() {
         return ResponseEntity.ok(service.ouvertes());
     }
 
+    @Operation(summary = "Classer une alerte",
+            description = "La justification est obligatoire ; réservé au responsable et à la gestion des risques.")
     @PreAuthorize("@perm.canUpdate(this)")
     @PostMapping("/{id}/classement")
     public ResponseEntity<AlerteSurveillanceDto> classer(@PathVariable UUID id, @RequestBody ClassementSaisie saisie) {
         return ResponseEntity.ok(service.classer(id, saisie));
     }
 
+    @Operation(summary = "Demander la réévaluation du risque",
+            description = "Clôt l'alerte et rouvre le risque ; sans objet pour une opportunité.")
     @PreAuthorize("@perm.canUpdate(this)")
     @PostMapping("/{id}/reevaluation")
     public ResponseEntity<AlerteSurveillanceDto> demanderReevaluation(@PathVariable UUID id) {

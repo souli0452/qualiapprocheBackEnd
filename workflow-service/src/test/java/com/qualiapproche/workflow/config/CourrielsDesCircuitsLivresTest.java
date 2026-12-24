@@ -39,6 +39,7 @@ class CourrielsDesCircuitsLivresTest {
             Map.entry("RISQUE", WorkflowDataInitializer::circuitRisqueParDefaut),
             Map.entry("OPPORTUNITE", WorkflowDataInitializer::circuitOpportuniteParDefaut),
             Map.entry("ENJEU", WorkflowDataInitializer::circuitEnjeuParDefaut),
+            Map.entry("ENJEU en revue", WorkflowDataInitializer::circuitRevueEnjeu),
             Map.entry("ACTION_ENJEU", WorkflowDataInitializer::circuitActionEnjeuParDefaut),
             Map.entry("ACTION_RISQUE", WorkflowDataInitializer::circuitActionRisqueParDefaut),
             Map.entry("ACTION_OPPORTUNITE", WorkflowDataInitializer::circuitActionOpportuniteParDefaut));

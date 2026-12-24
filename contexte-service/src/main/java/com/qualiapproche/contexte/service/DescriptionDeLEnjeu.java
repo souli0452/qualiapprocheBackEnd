@@ -2,6 +2,7 @@ package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.contexte.entities.Enjeu;
 import com.qualiapproche.contexte.entities.PlanTraitement;
+import com.qualiapproche.contexte.entities.Revue;
 import com.qualiapproche.contexte.entities.StructureConcernee;
 
 import java.util.LinkedHashMap;
@@ -19,7 +20,8 @@ final class DescriptionDeLEnjeu {
     private DescriptionDeLEnjeu() {
     }
 
-    static Map<String, String> de(Enjeu e, String categorie, List<String> casDArbitrage, EtatDuTraitement traitement) {
+    static Map<String, String> de(Enjeu e, String categorie, List<String> casDArbitrage, EtatDuTraitement traitement,
+                                  Revue revue) {
         Map<String, String> valeurs = new LinkedHashMap<>();
         valeurs.put("reference", e.getReference());
         valeurs.put("intitule", e.getIntitule());
@@ -41,6 +43,7 @@ final class DescriptionDeLEnjeu {
         valeurs.put("resultatEfficacite", traitement.evaluation() == null ? null : traitement.evaluation().getResultat().libelle());
         // La date de revue n'est fixée qu'après la décision que le courriel annonce : le moteur la déduit.
         valeurs.put("moisAvantRevue", e.getFrequenceMois() == null ? null : e.getFrequenceMois().toString());
+        valeurs.put("suite", revue == null || revue.getDecision() == null ? null : revue.getDecision().libelle());
         valeurs.put("createur", e.getCurrentUserfullName());
         valeurs.put("responsable", e.getResponsableNom());
         valeurs.put("declarantId", e.getCreatedById());

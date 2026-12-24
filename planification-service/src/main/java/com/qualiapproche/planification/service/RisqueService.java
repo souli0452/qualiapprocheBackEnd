@@ -4,6 +4,7 @@ import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.common.dto.DestinataireDto;
 import com.qualiapproche.common.dto.StructureDto;
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.messagerie.RisqueLieModifie;
 import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.planification.dto.CotationDto;
@@ -93,6 +94,7 @@ public class RisqueService {
     private final CategorieService categories;
     private final PersonnesDeLaDirection personnes;
     private final EngagementDesActions engagement;
+    private final AnnonceAuxEnjeux annonces;
 
     /** Le registre de la direction, d'un processus et d'un statut si on les précise ; les archivés sur demande. */
     @Transactional(readOnly = true)
@@ -202,6 +204,7 @@ public class RisqueService {
         cotation.setDirectionId(risque.getDirectionId());
         cotations.save(cotation);
 
+        boolean etaitCritique = critique(risque, seuils);
         Map<String, Object> avant = risque.releve();
         risque.noter(saisie.type(), probabilite, gravite, maitrise, score);
         if (saisie.type() == TypeCotation.ACTUELLE) {
@@ -210,7 +213,15 @@ public class RisqueService {
         Risque cote = depot.save(risque);
         journal.modifications(objet(cote), avant, cote.releve());
         declarerLesFaits(cote, seuils);
+        if (!etaitCritique && critique(cote, seuils)) {
+            annonces.risque(cote, RisqueLieModifie.Evenement.CRITIQUE);
+        }
         return versDto(cote, seuils);
+    }
+
+    private static boolean critique(Risque risque, ReglagesRisques seuils) {
+        Evaluation evaluation = seuils.evaluer(risque.coteCourante());
+        return evaluation != null && evaluation.niveau() == NiveauCriticite.CRITIQUE;
     }
 
     @Transactional(readOnly = true)
@@ -271,6 +282,9 @@ public class RisqueService {
         if (avant != apres) {
             journal.action(objet(enregistre), actionDuJournal(apres), "statut", avant,
                     commentaire == null || commentaire.isBlank() ? apres : apres + " — " + commentaire.strip());
+        }
+        if (apres == StatutRisque.CLOS && avant != apres) {
+            annonces.risque(enregistre, RisqueLieModifie.Evenement.CLOS);
         }
         String titulaire = titulaireAttendu(enregistre);
         if (titulaire != null && avant != apres) {
@@ -492,6 +506,7 @@ public class RisqueService {
                 StatutRisque.A_REEVALUER + " — " + motif);
         declarerLesFaits(rouvert, seuils);
         circuit.annoncerLaRevue(rouvert.getId(), motif);
+        annonces.risque(rouvert, RisqueLieModifie.Evenement.ROUVERT);
         return rouvert;
     }
 

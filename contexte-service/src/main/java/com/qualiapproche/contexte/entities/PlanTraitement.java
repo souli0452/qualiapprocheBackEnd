@@ -55,6 +55,10 @@ public class PlanTraitement extends AuditEntity {
     @Column(name = "nb_boucles", nullable = false)
     private int nbBoucles;
 
+    /** La boucle où commence le cycle en cours : une revue qui relance un traitement en ouvre un nouveau. */
+    @Column(name = "boucle_initiale", nullable = false)
+    private int boucleInitiale;
+
     /** L'évaluation est devant le responsable qualité : elle ne change plus. */
     @Column(name = "evaluation_soumise", nullable = false)
     private boolean evaluationSoumise;

@@ -2,6 +2,7 @@ package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.contexte.entities.EvaluationEfficacite;
 import com.qualiapproche.contexte.entities.PlanTraitement;
+import com.qualiapproche.contexte.repository.ActionContributiveRepository;
 import com.qualiapproche.contexte.repository.ActionEnjeuRepository;
 import com.qualiapproche.contexte.repository.EvaluationEfficaciteRepository;
 import com.qualiapproche.contexte.repository.PlanTraitementRepository;
@@ -20,9 +21,11 @@ public class LectureDuTraitement {
     private final ActionEnjeuRepository actions;
     private final EvaluationEfficaciteRepository evaluations;
     private final PreuveRepository preuves;
+    private final ActionContributiveRepository citations;
 
-    /** Efface le plan d'un brouillon qu'on supprime : aucune de ses actions n'a été engagée. */
+    /** Efface le plan et les citations d'un brouillon qu'on supprime : aucune de ses actions n'a été engagée. */
     void effacer(UUID enjeuId) {
+        citations.deleteAll(citations.findAllByEnjeuIdOrderByCreatedAtAsc(enjeuId));
         actions.deleteAll(actions.findAllByEnjeuIdOrderByCreatedAtAsc(enjeuId));
         plans.findByEnjeuId(enjeuId).ifPresent(plans::delete);
     }

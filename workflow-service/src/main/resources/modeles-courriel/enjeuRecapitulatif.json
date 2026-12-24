@@ -1,0 +1,47 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Récapitulatif du jour",
+  "titre": "Ce qui vous attend dans le module Enjeux",
+  "paragraphes": [
+    "Voici les dossiers qui demandent une action de votre part."
+  ],
+  "encadre": null,
+  "lignes": [
+    {
+      "libelle": "Enjeux à évaluer",
+      "valeur": "{aEvaluer}"
+    },
+    {
+      "libelle": "Enjeux à réexaminer",
+      "valeur": "{aReexaminer}"
+    },
+    {
+      "libelle": "Plans dont mesurer l'efficacité",
+      "valeur": "{plansAEvaluer}"
+    },
+    {
+      "libelle": "Revues dans les sept jours",
+      "valeur": "{revuesProches}"
+    },
+    {
+      "libelle": "Actions en retard",
+      "valeur": "{actionsEnRetard}"
+    },
+    {
+      "libelle": "Actions à échéance dans les sept jours",
+      "valeur": "{actionsProches}"
+    },
+    {
+      "libelle": "Actions déclinées, à réattribuer",
+      "valeur": "{actionsAReattribuer}"
+    },
+    {
+      "libelle": "Enjeux, revues et évaluations à valider",
+      "valeur": "{aValider}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Ouvrir les enjeux",
+  "motif": "Vous recevez ce message parce que votre organisme a activé le récapitulatif quotidien."
+}

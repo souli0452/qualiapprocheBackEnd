@@ -18,6 +18,7 @@ import com.qualiapproche.planification.enumeration.TypeEnjeu;
 import com.qualiapproche.planification.repository.EnjeuRefRepository;
 import com.qualiapproche.planification.repository.ExigencePIRefRepository;
 import com.qualiapproche.planification.repository.LienContexteRepository;
+import com.qualiapproche.planification.repository.OpportuniteRepository;
 import com.qualiapproche.planification.repository.PartieInteresseeRefRepository;
 import com.qualiapproche.planification.repository.RisqueRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -46,7 +47,9 @@ class LienContexteServiceTest {
     private final ExigencePIRefRepository exigences = mock(ExigencePIRefRepository.class);
     private final RisqueRepository risques = mock(RisqueRepository.class);
     private final Journal journal = mock(Journal.class);
-    private final LienContexteService service = new LienContexteService(depot, enjeux, parties, exigences, risques, journal);
+    private final AnnonceAuxEnjeux annonces = mock(AnnonceAuxEnjeux.class);
+    private final LienContexteService service = new LienContexteService(depot, enjeux, parties, exigences, risques, journal,
+            mock(OpportuniteRepository.class), annonces);
 
     @BeforeEach
     void connecter() {
@@ -140,7 +143,7 @@ class LienContexteServiceTest {
         ref.setType(TypeEnjeu.INTERNE);
         ref.setOrientation(OrientationEnjeu.MENACE);
         ref.setImportance(importance);
-        ref.setSource(AdaptateurTransitoire.SOURCE);
+        ref.setSource(ModuleEnjeux.SOURCE);
         return ref;
     }
 }

@@ -12,6 +12,7 @@ import com.qualiapproche.common.messagerie.FaitDuDossier;
 import com.qualiapproche.common.messagerie.RessourceSupprimee;
 import com.qualiapproche.contexte.client.CircuitClient;
 import com.qualiapproche.contexte.entities.Enjeu;
+import com.qualiapproche.contexte.enumeration.TypeRevue;
 import com.qualiapproche.contexte.messagerie.MessageSortant;
 import com.qualiapproche.contexte.utils.Saisie;
 import feign.FeignException;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -39,6 +41,10 @@ import java.util.UUID;
 public class CircuitDesEnjeux {
 
     static final String FAMILLE = "ENJEU";
+    /** La cible du circuit de revue dans la famille ({@code WorkflowDataInitializer.CIBLE_REVUE_ENJEU}). */
+    static final String CIBLE_REVUE = "REVUE";
+
+    private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final CircuitClient circuit;
     private final BoiteDEnvoi<MessageSortant> boiteDEnvoi;
@@ -57,6 +63,47 @@ public class CircuitDesEnjeux {
             throw new BusinessException("Le moteur de circuits ne répond pas : l'enjeu n'a pas été enregistré, réessayez.",
                     HttpStatus.SERVICE_UNAVAILABLE);
         }
+    }
+
+    /**
+     * Ouvre une revue : une nouvelle instance, du circuit réservé à la revue, au nom du responsable.
+     * L'instance précédente est terminée et le reste ; l'historique du moteur garde les deux.
+     *
+     * <p>Le moteur rend le circuit par défaut quand aucun n'est réservé : l'ouvrir renverrait l'enjeu
+     * à l'identification. La cible rendue est donc vérifiée. Rejouer est sans effet.</p>
+     */
+    void ouvrirLaRevue(Enjeu enjeu) {
+        try {
+            RelaisDeLUtilisateur.auNomDuService(() -> {
+                WorkflowSummaryDto aOuvrir = circuit.circuitReserve(FAMILLE, CIBLE_REVUE);
+                if (aOuvrir == null || !CIBLE_REVUE.equals(aOuvrir.getCibleId())) {
+                    throw Saisie.conflit("Aucun circuit de revue des enjeux n'est configuré : voyez avec l'administrateur.");
+                }
+                return circuit.ouvrirAuNomDe(enjeu.getId(), FAMILLE, aOuvrir.getId(), enjeu.getReference(),
+                        enjeu.getDirectionId().toString(), enjeu.getResponsableId(), enjeu.getResponsableId());
+            });
+        } catch (FeignException.Conflict e) {
+            throw Saisie.conflit("Un circuit est déjà en cours sur l'enjeu " + enjeu.getReference() + " : sa revue ne peut pas s'ouvrir.");
+        } catch (FeignException e) {
+            log.error("Revue de l'enjeu {} non ouverte : {}.", enjeu.getReference(), e.getMessage());
+            throw new BusinessException("Le moteur de circuits ne répond pas : la revue n'a pas été ouverte, réessayez.",
+                    HttpStatus.SERVICE_UNAVAILABLE);
+        }
+    }
+
+    /** Annonce la revue (E5, E8) : l'ouverture d'un circuit ne franchit aucune étape, le moteur n'en dit rien. */
+    void annoncerLaRevue(UUID enjeuId, TypeRevue type, String motif) {
+        if (type == TypeRevue.EVENEMENTIELLE) {
+            demanderUnCourriel(enjeuId, "enjeuChangementSignificatif", "@RESPONSABLE,RESPONSABLE_QUALITE", "RISK_MANAGER", motif);
+        } else {
+            demanderUnCourriel(enjeuId, "enjeuAReexaminer", "@RESPONSABLE", "RESPONSABLE_QUALITE", motif);
+        }
+    }
+
+    /** Prévient que la revue approche (R1). */
+    public void rappelerLaRevue(Enjeu enjeu, String constat) {
+        demanderUnCourriel(enjeu.getId(), "enjeuRevueProche", "@RESPONSABLE", "@SURVEILLANT",
+                Map.of("observation", constat, "dateProchaineRevue", enjeu.getDateProchaineRevue().format(JOUR)));
     }
 
     /** Dit au moteur les faits qui ont changé depuis la dernière déclaration, et rend ceux qui sont établis. */
@@ -78,9 +125,13 @@ public class CircuitDesEnjeux {
 
     /** Un courriel hors de tout franchissement d'étape ; le moteur le rédige d'après la description de l'enjeu. */
     void demanderUnCourriel(UUID enjeuId, String modele, String destinataires, String copies, String observation) {
+        demanderUnCourriel(enjeuId, modele, destinataires, copies, Map.of("observation", observation));
+    }
+
+    private void demanderUnCourriel(UUID enjeuId, String modele, String destinataires, String copies, Map<String, String> valeurs) {
         boiteDEnvoi.deposer(AdressesMessagerie.DEMANDES_DE_COURRIEL, AdressesMessagerie.TYPE_DEMANDE_DE_COURRIEL,
                 DemandeDeCourriel.builder().modele(modele).typeRessource(FAMILLE).ressourceId(enjeuId)
-                        .destinataires(destinataires).copies(copies).valeurs(Map.of("observation", observation)).build());
+                        .destinataires(destinataires).copies(copies).valeurs(valeurs).build());
     }
 
     /** Le dossier n'existe plus : le moteur en efface le circuit. */

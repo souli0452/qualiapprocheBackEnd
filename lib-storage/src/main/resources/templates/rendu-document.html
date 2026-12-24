@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8"/>
     <title th:text="${doc.titre()}">Document d'audit</title>
-    <style>
+    <style th:inline="text">
         @page {
-            size: A4;
+            size: [(${page})];
             margin: 20mm 15mm 18mm 15mm;
             @top-left {
                 content: element(rappel);

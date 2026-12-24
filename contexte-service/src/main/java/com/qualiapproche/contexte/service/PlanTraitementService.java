@@ -1,6 +1,7 @@
 package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.plan.StatutAction;
 import com.qualiapproche.contexte.dto.EvaluationEfficaciteDto;
 import com.qualiapproche.contexte.dto.EvaluationEfficaciteSaisie;
 import com.qualiapproche.contexte.dto.PlanSaisie;
@@ -145,12 +146,30 @@ public class PlanTraitementService {
             plan.setNbBoucles(plan.getNbBoucles() + 1);
             plan.setEvaluationSoumise(false);
             depot.save(plan);
-            if (plan.getNbBoucles() >= BOUCLES_AVANT_ALERTE) {
+            int relances = plan.getNbBoucles() - plan.getBoucleInitiale();
+            if (relances >= BOUCLES_AVANT_ALERTE) {
                 circuit.demanderUnCourriel(enjeu.getId(), "enjeuPlanNonEfficace", "DIRECTION,RESPONSABLE_QUALITE", "@RESPONSABLE",
-                        "Le traitement de l'enjeu " + enjeu.getReference() + " a été relancé " + plan.getNbBoucles()
+                        "Le traitement de l'enjeu " + enjeu.getReference() + " a été relancé " + relances
                                 + " fois sans que son plan soit efficace.");
             }
         });
+    }
+
+    /**
+     * Une revue relance le traitement : un nouveau cycle commence, distinct des boucles du précédent.
+     * Si rien n'a encore été engagé sur ce plan, c'est son premier cycle, et rien ne change.
+     */
+    @Transactional
+    public void recommencer(Enjeu enjeu) {
+        EtatDuTraitement etat = lecture.de(enjeu.getId());
+        PlanTraitement plan = etat.plan();
+        if (plan == null || etat.actions().stream().allMatch(a -> a.getStatut() == StatutAction.BROUILLON)) {
+            return;
+        }
+        plan.setNbBoucles(plan.getNbBoucles() + 1);
+        plan.setBoucleInitiale(plan.getNbBoucles());
+        plan.setEvaluationSoumise(false);
+        depot.save(plan);
     }
 
     private PlanTraitement exigerEvaluable(Enjeu enjeu) {
@@ -177,7 +196,9 @@ public class PlanTraitementService {
     private PlanTraitementDto versDto(Enjeu enjeu) {
         EtatDuTraitement etat = lecture.de(enjeu.getId());
         PlanTraitement plan = etat.plan();
-        List<String> manquants = enjeu.getNiveauPertinence() == NiveauPertinence.NON_PERTINENT ? List.of()
+        List<String> manquants = enjeu.getNiveauPertinence() == NiveauPertinence.NON_PERTINENT
+                // Pendant une revue, c'est elle qui dit ce qu'il manque.
+                || enjeu.getStatut() == StatutEnjeu.A_REEXAMINER ? List.of()
                 : ControleDuPlan.manquants(enjeu, etat);
         boolean modifiable = acces.planifiable(enjeu);
         if (plan == null) {

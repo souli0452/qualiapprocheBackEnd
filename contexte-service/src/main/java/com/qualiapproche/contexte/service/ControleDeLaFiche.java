@@ -37,6 +37,15 @@ final class ControleDeLaFiche {
 
     /** Les champs exigés pour proposer à la validation (RG-ENJ-011, 021), plan de traitement compris. */
     static List<String> manquantsPourValider(Enjeu e, EtatDuTraitement traitement) {
+        List<String> manquants = manquantsHorsPlan(e);
+        if (e.getNiveauPertinence() == NiveauPertinence.PERTINENT) {
+            manquants.addAll(ControleDuPlan.manquants(e, traitement));
+        }
+        return manquants;
+    }
+
+    /** Les mêmes, plan de traitement mis à part : une revue ne le remet pas toujours en cause. */
+    static List<String> manquantsHorsPlan(Enjeu e) {
         List<String> manquants = manquantsPourSoumettre(e);
         exiger(manquants, e.getNiveauPertinence(), "Décision de pertinence justifiée");
         if (e.getNiveauPertinence() == NiveauPertinence.PERTINENT) {
@@ -46,7 +55,6 @@ final class ControleDeLaFiche {
             exiger(manquants, e.getSurveillantId(), "Responsable de surveillance");
             exiger(manquants, e.getModalitesSurveillance(), "Modalités de surveillance");
             exiger(manquants, e.getFrequenceMois(), "Fréquence de réévaluation");
-            manquants.addAll(ControleDuPlan.manquants(e, traitement));
         }
         return manquants;
     }

@@ -1,0 +1,36 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Enjeu à réexaminer",
+  "titre": "Un enjeu est à réexaminer",
+  "paragraphes": [
+    "{observation}",
+    "Merci de le réévaluer, de constater son évolution et de proposer la suite à lui donner."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Priorité",
+      "valeur": "{priorite}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Réexaminer l'enjeu",
+  "motif": "Vous recevez ce message en tant que responsable de l'enjeu."
+}

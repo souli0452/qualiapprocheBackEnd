@@ -1,6 +1,7 @@
 package com.qualiapproche.contexte.entities;
 
 import com.qualiapproche.common.plan.AbstractActionDeTraitement;
+import com.qualiapproche.common.plan.StatutAction;
 import com.qualiapproche.contexte.enumeration.FrequenceSuivi;
 import com.qualiapproche.contexte.enumeration.MethodeVerification;
 import com.qualiapproche.contexte.enumeration.Priorite;
@@ -101,4 +102,39 @@ public class ActionEnjeu extends AbstractActionDeTraitement {
 
     @Column(name = "derniere_relance")
     private LocalDate derniereRelance;
+
+    /** La même action, à engager pour un autre enjeu : son circuit, son numéro et ses rappels, eux, recommencent. */
+    public ActionEnjeu reprisePour(UUID autreEnjeuId, int boucleDuPlan) {
+        ActionEnjeu a = new ActionEnjeu();
+        a.setEnjeuId(autreEnjeuId);
+        a.setBoucle(boucleDuPlan);
+        a.setDirectionId(getDirectionId());
+        a.setStatut(StatutAction.BROUILLON);
+        a.setIntitule(getIntitule());
+        a.setDescription(getDescription());
+        a.setTypeAction(typeAction);
+        a.setPriorite(priorite);
+        a.setProcessusId(getProcessusId());
+        a.setProcessusLibelle(getProcessusLibelle());
+        a.setResponsableId(getResponsableId());
+        a.setResponsableNom(getResponsableNom());
+        a.setDesigneParNom(designeParNom);
+        a.setContributeurs(contributeurs);
+        a.setDateDebutPrevue(dateDebutPrevue);
+        a.setDateEcheance(getDateEcheance());
+        a.setNbReports(nbReports);
+        a.setAvancement(getAvancement());
+        a.setRessourcesHumaines(ressourcesHumaines);
+        a.setRessourcesMaterielles(ressourcesMaterielles);
+        a.setRessourcesExternes(ressourcesExternes);
+        a.setBudgetEstime(budgetEstime);
+        a.setBudgetConsomme(budgetConsomme);
+        a.setCritereEfficacite(getCritereEfficacite());
+        a.setValeurCible(valeurCible);
+        a.setMethodeVerification(methodeVerification);
+        a.setDateVerificationPrevue(dateVerificationPrevue);
+        a.setMoyensSurveillance(moyensSurveillance);
+        a.setFrequenceSuivi(frequenceSuivi);
+        return a;
+    }
 }

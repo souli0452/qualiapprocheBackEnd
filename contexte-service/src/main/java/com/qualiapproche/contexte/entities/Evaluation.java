@@ -35,6 +35,10 @@ public class Evaluation extends AuditEntity {
     @Column(name = "enjeu_id", nullable = false, updatable = false)
     private UUID enjeuId;
 
+    /** La revue pendant laquelle elle a été faite ; {@code null} pour l'évaluation initiale. */
+    @Column(name = "revue_id", updatable = false)
+    private UUID revueId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "methode", nullable = false, length = 20)
     private TypeMethode methode;

@@ -44,19 +44,10 @@ public class SynchronisationContexteService {
     private final ExigencePIRefRepository exigences;
     private final LienContexteRepository liens;
     private final SourceReferentielRepository sources;
+    private final ModuleEnjeux moduleEnjeux;
     private final FournisseursContexte fournisseurs;
     private final AdaptateurTransitoire transitoire;
     private final AlerteSurveillanceService alertes;
-
-    @Transactional
-    public List<EnjeuRef> importerEnjeux(List<IFournisseurEnjeux.EnjeuExterne> importes) {
-        UUID directionId = DirectionCourante.exiger();
-        transitoire.importerEnjeux(directionId, importes);
-        if (AdaptateurTransitoire.SOURCE.equals(source(directionId, TypeReferentiel.ENJEUX))) {
-            return synchroniserEnjeux(directionId, AdaptateurTransitoire.SOURCE);
-        }
-        return enjeux.findAllByDirectionIdAndObsoleteFalseOrderByLibelle(directionId);
-    }
 
     @Transactional
     public List<PartieInteresseeRef> importerParties(ImportPartiesSaisie saisie) {
@@ -71,16 +62,13 @@ public class SynchronisationContexteService {
 
     @Transactional
     public List<EnjeuRef> synchroniserEnjeux() {
-        UUID directionId = DirectionCourante.exiger();
-        return synchroniserEnjeux(directionId, source(directionId, TypeReferentiel.ENJEUX));
+        return synchroniserEnjeux(DirectionCourante.exiger());
     }
 
-    /** Relit les enjeux d'une direction qui a adopté le module Enjeux ; les autres gardent leur liste importée. */
+    /** Le module Enjeux annonce un changement : les références que citent les risques sont relues. */
     @Transactional
     public void surModificationDuModuleEnjeux(UUID directionId) {
-        if (ModuleEnjeux.SOURCE.equals(source(directionId, TypeReferentiel.ENJEUX))) {
-            synchroniserEnjeux(directionId, ModuleEnjeux.SOURCE);
-        }
+        synchroniserEnjeux(directionId);
     }
 
     @Transactional
@@ -90,28 +78,12 @@ public class SynchronisationContexteService {
     }
 
     @Transactional
-    public SourceReferentielDto basculerEnjeux(BasculeSaisie saisie) {
-        UUID directionId = DirectionCourante.exiger();
-        String source = sourceDemandee(saisie);
-        synchroniserEnjeux(directionId, source);
-        enregistrerSource(directionId, TypeReferentiel.ENJEUX, source);
-        return new SourceReferentielDto(TypeReferentiel.ENJEUX, source, liens.countByDirectionId(directionId));
-    }
-
-    @Transactional
     public SourceReferentielDto basculerParties(BasculeSaisie saisie) {
         UUID directionId = DirectionCourante.exiger();
         String source = sourceDemandee(saisie);
         synchroniserParties(directionId, source);
         enregistrerSource(directionId, TypeReferentiel.PARTIES_INTERESSEES, source);
         return new SourceReferentielDto(TypeReferentiel.PARTIES_INTERESSEES, source, liens.countByDirectionId(directionId));
-    }
-
-    @Transactional(readOnly = true)
-    public SourceReferentielDto sourceEnjeux() {
-        UUID directionId = DirectionCourante.exiger();
-        return new SourceReferentielDto(TypeReferentiel.ENJEUX, source(directionId, TypeReferentiel.ENJEUX),
-                liens.countByDirectionId(directionId));
     }
 
     @Transactional(readOnly = true)
@@ -136,15 +108,12 @@ public class SynchronisationContexteService {
         return exigences.findAllByDirectionIdAndObsoleteFalseOrderByLibelle(DirectionCourante.exiger());
     }
 
-    private List<EnjeuRef> synchroniserEnjeux(UUID directionId, String source) {
-        IFournisseurEnjeux fournisseur = fournisseurs.enjeux(source);
+    private List<EnjeuRef> synchroniserEnjeux(UUID directionId) {
         Instant maintenant = Instant.now();
         Map<String, EnjeuRef> existants = enjeux.findAllByDirectionId(directionId).stream()
                 .collect(Collectors.toMap(EnjeuRef::getIdExterne, Function.identity()));
-        List<IFournisseurEnjeux.EnjeuExterne> externes = fournisseur.listerEnjeux(directionId);
-        adopterLesHomonymes(existants, externes, fournisseur.source());
         Set<String> vus = new HashSet<>();
-        for (IFournisseurEnjeux.EnjeuExterne externe : externes) {
+        for (ModuleEnjeux.EnjeuExterne externe : moduleEnjeux.listerEnjeux(directionId)) {
             verifierIdentifiant(externe == null ? null : externe.idExterne());
             if (!vus.add(externe.idExterne())) {
                 throw doublon(externe.idExterne());
@@ -158,7 +127,7 @@ public class SynchronisationContexteService {
             ref.setType(Objects.requireNonNull(externe.type(), "Le type de l'enjeu est obligatoire."));
             ref.setOrientation(externe.orientation());
             ref.setImportance(Objects.requireNonNull(externe.importance(), "L'importance de l'enjeu est obligatoire."));
-            ref.setSource(fournisseur.source());
+            ref.setSource(ModuleEnjeux.SOURCE);
             ref.setSynchroniseLe(maintenant);
             if (externe.obsolete()) {
                 supprimerEnjeu(ref, maintenant);
@@ -174,33 +143,6 @@ public class SynchronisationContexteService {
         existants.values().stream().filter(e -> !vus.contains(e.getIdExterne()) && !e.isObsolete())
                 .forEach(e -> supprimerEnjeu(e, maintenant));
         return enjeux.findAllByDirectionIdAndObsoleteFalseOrderByLibelle(directionId);
-    }
-
-    /**
-     * Au changement de source, les identifiants changent mais les enjeux restent : une référence de
-     * l'ancienne source prend l'identifiant de l'enjeu nouveau qui porte le même intitulé, et garde
-     * ainsi ses liens. Le module fait précéder l'intitulé de sa référence, d'où la comparaison de fin.
-     */
-    private static void adopterLesHomonymes(Map<String, EnjeuRef> existants, List<IFournisseurEnjeux.EnjeuExterne> externes,
-                                            String source) {
-        for (IFournisseurEnjeux.EnjeuExterne externe : externes) {
-            if (externe == null || externe.idExterne() == null || externe.libelle() == null
-                    || existants.containsKey(externe.idExterne())) {
-                continue;
-            }
-            String libelle = externe.libelle().strip().toLowerCase();
-            List<EnjeuRef> homonymes = existants.values().stream()
-                    .filter(ref -> !source.equals(ref.getSource()) && !ref.isObsolete())
-                    .filter(ref -> libelle.equals(ref.getLibelle().strip().toLowerCase())
-                            || libelle.endsWith(" — " + ref.getLibelle().strip().toLowerCase()))
-                    .toList();
-            if (homonymes.size() == 1) {
-                EnjeuRef ref = homonymes.getFirst();
-                existants.remove(ref.getIdExterne());
-                ref.setIdExterne(externe.idExterne());
-                existants.put(externe.idExterne(), ref);
-            }
-        }
     }
 
     private List<PartieInteresseeRef> synchroniserParties(UUID directionId, String source) {

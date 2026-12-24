@@ -134,6 +134,9 @@ workflow:
       OPPORTUNITE: /opportunites?opportuniteId={resourceId}
       ENJEU: /enjeux?enjeuId={resourceId}
       ACTION_ENJEU: /enjeux/actions?actionId={resourceId}
+      EVALUATION_CLIMAT: /enjeux/climat?declarationId={resourceId}
+      SYNTHESE_ENJEUX: /enjeux/syntheses?syntheseId={resourceId}
+      RECAPITULATIF_ENJEUX: /enjeux
       ACTION_RISQUE: /risques/actions?actionId={resourceId}
       ACTION_OPPORTUNITE: /opportunites/actions?actionId={resourceId}
       PROPOSITION_REMONTEE: /risques?propositionId={resourceId}

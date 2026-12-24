@@ -12,6 +12,7 @@ import com.qualiapproche.contexte.entities.Enjeu;
 import com.qualiapproche.contexte.entities.Evaluation;
 import com.qualiapproche.contexte.entities.MethodeEvaluation;
 import com.qualiapproche.contexte.entities.NoteCritere;
+import com.qualiapproche.contexte.entities.Revue;
 import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.NiveauPertinence;
 import com.qualiapproche.contexte.enumeration.Priorite;
@@ -21,6 +22,7 @@ import com.qualiapproche.contexte.enumeration.Tendance;
 import com.qualiapproche.contexte.enumeration.TypeMethode;
 import com.qualiapproche.contexte.repository.EnjeuRepository;
 import com.qualiapproche.contexte.repository.EvaluationRepository;
+import com.qualiapproche.contexte.repository.RevueRepository;
 import com.qualiapproche.contexte.utils.Saisie;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -31,6 +33,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /** L'évaluation de la pertinence d'un enjeu, par son responsable. */
@@ -47,6 +50,7 @@ public class EvaluationService {
     private final AccesAuxEnjeux acces;
     private final ParametrageService parametrage;
     private final Journal journal;
+    private final RevueRepository revues;
 
     @Transactional(readOnly = true)
     public List<EvaluationDto> historique(UUID enjeuId) {
@@ -68,8 +72,12 @@ public class EvaluationService {
     @Transactional
     public EnjeuDto evaluer(UUID enjeuId, EvaluationSaisie saisie) {
         Enjeu enjeu = acces.exiger(enjeuId);
-        if (enjeu.getStatut() != StatutEnjeu.EN_EVALUATION) {
-            throw Saisie.conflit("La pertinence s'évalue à l'étape d'évaluation : l'enjeu est « " + enjeu.getStatut().libelle() + " ».");
+        if (!AccesAuxEnjeux.SOUS_EXAMEN.contains(enjeu.getStatut())) {
+            throw Saisie.conflit("La pertinence s'évalue à l'étape d'évaluation ou pendant une revue : "
+                    + "l'enjeu est « " + enjeu.getStatut().libelle() + " ».");
+        }
+        if (enjeu.isRevueSoumise()) {
+            throw Saisie.conflit("La revue est soumise : l'évaluation ne change plus avant sa validation.");
         }
         if (!acces.evaluable(enjeu)) {
             throw new BusinessException("Seul le responsable de l'enjeu peut l'évaluer.", HttpStatus.FORBIDDEN);
@@ -81,6 +89,9 @@ public class EvaluationService {
         Evaluation evaluation = new Evaluation();
         evaluation.setDirectionId(enjeu.getDirectionId());
         evaluation.setEnjeuId(enjeu.getId());
+        Revue revue = enjeu.getStatut() != StatutEnjeu.A_REEXAMINER ? null
+                : revues.findByEnjeuIdAndDateClotureIsNull(enjeuId).orElse(null);
+        evaluation.setRevueId(revue == null ? null : revue.getId());
         evaluation.setMethode(saisie.methode() != null ? saisie.methode() : reglages.getMethodeDefaut());
         evaluation.setDecision(saisie.decision());
         evaluation.setJustification(Saisie.borne(Saisie.motive(saisie.justification(), JUSTIFICATION_MIN, "La justification"),
@@ -90,10 +101,15 @@ public class EvaluationService {
         }
         fixerLaPriorite(evaluation, saisie);
         Evaluation enregistree = depot.save(evaluation);
+        if (revue != null) {
+            revue.setEvaluationId(enregistree.getId());
+            revues.save(revue);
+        }
+        Map<String, Object> avant = enjeu.releve();
         reporter(enregistree, enjeu, reglages);
         Enjeu evalue = enjeux.save(enjeu);
-        journal.action(new Journal.Objet("Enjeu", evalue.getId(), evalue.getReference(), evalue.getDirectionId()),
-                ActionJournal.EVALUATION, "niveauPertinence", null, resume(enregistree));
+        journal.modifications(EnjeuService.objet(evalue), avant, evalue.releve());
+        journal.action(EnjeuService.objet(evalue), ActionJournal.EVALUATION, "niveauPertinence", null, resume(enregistree));
         registre.informerLeCircuit(evalue);
         return registre.versDto(evalue);
     }

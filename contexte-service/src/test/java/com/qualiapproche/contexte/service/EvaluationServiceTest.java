@@ -10,6 +10,7 @@ import com.qualiapproche.contexte.enumeration.StatutEnjeu;
 import com.qualiapproche.contexte.enumeration.TypeMethode;
 import com.qualiapproche.contexte.repository.EnjeuRepository;
 import com.qualiapproche.contexte.repository.EvaluationRepository;
+import com.qualiapproche.contexte.repository.RevueRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,8 @@ class EvaluationServiceTest {
     private final EnjeuService registre = mock(EnjeuService.class);
     private final AccesAuxEnjeux acces = mock(AccesAuxEnjeux.class);
     private final ParametrageService parametrage = mock(ParametrageService.class);
-    private final EvaluationService service = new EvaluationService(depot, enjeux, registre, acces, parametrage, mock(Journal.class));
+    private final RevueRepository revues = mock(RevueRepository.class);
+    private final EvaluationService service = new EvaluationService(depot, enjeux, registre, acces, parametrage, mock(Journal.class), revues);
 
     private final Enjeu enjeu = Fiches.complete(StatutEnjeu.EN_EVALUATION);
 

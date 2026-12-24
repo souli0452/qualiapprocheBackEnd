@@ -13,6 +13,8 @@ public interface FacteurRepository extends JpaRepository<Facteur, UUID> {
 
     Optional<Facteur> findByIdAndAnalyseId(UUID id, UUID analyseId);
 
+    List<Facteur> findAllByEnjeuId(UUID enjeuId);
+
     boolean existsByEnjeuId(UUID enjeuId);
 
     void deleteAllByAnalyseId(UUID analyseId);

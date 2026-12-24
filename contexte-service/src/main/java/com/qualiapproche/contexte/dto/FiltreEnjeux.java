@@ -12,4 +12,9 @@ import java.util.UUID;
 public record FiltreEnjeux(String texte, List<StatutEnjeu> statuts, TypeEnjeu type, UUID categorieId, SensInfluence sens,
                            Priorite priorite, UUID processusId, String responsableId, Boolean lieClimat,
                            Boolean revueEnRetard, boolean archives) {
+
+    /** Tout ce qui porte sur ce type, cette catégorie, ce processus ; {@code null} ne restreint rien. */
+    public static FiltreEnjeux portant(TypeEnjeu type, UUID categorieId, UUID processusId, boolean archives) {
+        return new FiltreEnjeux(null, null, type, categorieId, null, null, processusId, null, null, null, archives);
+    }
 }

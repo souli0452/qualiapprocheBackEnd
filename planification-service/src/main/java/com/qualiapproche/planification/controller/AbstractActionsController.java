@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
@@ -57,6 +58,7 @@ public abstract class AbstractActionsController {
     @Operation(summary = "Ajouter une action", description = "Une proposition avant la validation ; engagée aussitôt pendant le traitement.")
     @PreAuthorize("@perm.canCreate(this)")
     @PostMapping("/{id}/actions")
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<ActionDuRegistreDto> ajouter(@PathVariable("id") UUID id, @RequestBody ActionDuRegistreSaisie saisie) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.ajouter(id, saisie));
     }
@@ -72,6 +74,7 @@ public abstract class AbstractActionsController {
     @Operation(summary = "Supprimer une action proposée")
     @PreAuthorize("@perm.canDelete(this)")
     @DeleteMapping("/actions/{actionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> supprimer(@PathVariable("actionId") UUID actionId) {
         service.supprimer(actionId);
         return ResponseEntity.noContent().build();
@@ -96,10 +99,12 @@ public abstract class AbstractActionsController {
     @Operation(summary = "Joindre une pièce", description = "25 Mo au plus.")
     @PreAuthorize("@perm.canRead(this)")
     @PostMapping(value = "/actions/{actionId}/pieces", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<PieceDto> joindre(@PathVariable("actionId") UUID actionId, @RequestPart("fichier") MultipartFile fichier) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.joindre(actionId, fichier));
     }
 
+    @Operation(summary = "Télécharger une pièce")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/actions/{actionId}/pieces/{pieceId}")
     public ResponseEntity<InputStreamResource> telecharger(@PathVariable("actionId") UUID actionId,
@@ -113,8 +118,10 @@ public abstract class AbstractActionsController {
                 .body(new InputStreamResource(pieces.contenu(piece)));
     }
 
+    @Operation(summary = "Retirer une pièce")
     @PreAuthorize("@perm.canRead(this)")
     @DeleteMapping("/actions/{actionId}/pieces/{pieceId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> retirer(@PathVariable("actionId") UUID actionId, @PathVariable("pieceId") UUID pieceId) {
         service.retirer(actionId, pieceId);
         return ResponseEntity.noContent().build();

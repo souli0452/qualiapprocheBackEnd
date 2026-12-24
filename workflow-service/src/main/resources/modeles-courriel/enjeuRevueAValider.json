@@ -1,0 +1,48 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Revue à valider",
+  "titre": "La revue d'un enjeu attend votre validation",
+  "paragraphes": [
+    "Son responsable l'a réexaminé et propose une suite.",
+    "Merci de valider la revue ou de la retourner."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Type",
+      "valeur": "{typeEnjeu}"
+    },
+    {
+      "libelle": "Suite proposée",
+      "valeur": "{suite}"
+    },
+    {
+      "libelle": "Pertinence",
+      "valeur": "{pertinence}"
+    },
+    {
+      "libelle": "Priorité",
+      "valeur": "{priorite}"
+    },
+    {
+      "libelle": "Justification",
+      "valeur": "{justification}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Examiner la revue",
+  "motif": "Vous recevez ce message en tant que responsable qualité."
+}

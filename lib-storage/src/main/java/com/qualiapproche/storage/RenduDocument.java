@@ -65,11 +65,20 @@ public class RenduDocument {
 
     /** @throws RenduDocumentException si la mise en page échoue */
     public byte[] rendre(ModeleDeDocument document, Format format) {
-        return format == Format.PDF ? pdf(document) : word(document);
+        return rendre(document, format, false);
     }
 
-    private byte[] pdf(ModeleDeDocument document) {
+    /**
+     * @param paysage pour un tableau aux nombreuses colonnes ; sans effet sur le Word, toujours en portrait
+     * @throws RenduDocumentException si la mise en page échoue
+     */
+    public byte[] rendre(ModeleDeDocument document, Format format, boolean paysage) {
+        return format == Format.PDF ? pdf(document, paysage) : word(document);
+    }
+
+    private byte[] pdf(ModeleDeDocument document, boolean paysage) {
         Context contexte = new Context();
+        contexte.setVariable("page", paysage ? "A4 landscape" : "A4");
         contexte.setVariable("doc", document);
         String html = moteur.process(GABARIT, contexte);
         try (ByteArrayOutputStream sortie = new ByteArrayOutputStream()) {

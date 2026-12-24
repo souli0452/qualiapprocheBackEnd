@@ -1,0 +1,27 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Réexamen à faire",
+  "titre": "La déclaration sur le changement climatique est à réexaminer",
+  "paragraphes": [
+    "Établissez une nouvelle déclaration : la précédente reste active jusqu'à sa validation."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Décision en vigueur",
+      "valeur": "{pertinence}"
+    },
+    {
+      "libelle": "Réexamen prévu le",
+      "valeur": "{dateReexamen}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Réexaminer la déclaration",
+  "motif": "Vous recevez ce message en tant que responsable qualité."
+}

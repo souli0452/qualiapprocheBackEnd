@@ -7,9 +7,9 @@ import com.qualiapproche.planification.dto.ExigencePIRefDto;
 import com.qualiapproche.planification.dto.ImportPartiesSaisie;
 import com.qualiapproche.planification.dto.PartieInteresseeRefDto;
 import com.qualiapproche.planification.dto.SourceReferentielDto;
-import com.qualiapproche.planification.service.IFournisseurEnjeux;
 import com.qualiapproche.planification.service.SynchronisationContexteService;
 import com.qualiapproche.planification.utils.PermissionsRisques;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -35,67 +35,58 @@ public class ReferentielContexteController {
 
     private final SynchronisationContexteService service;
 
+    @Operation(summary = "Les enjeux qu'un risque peut citer",
+            description = "Ceux que le module Enjeux a validés et qui ne sont pas archivés. La liste suit ce module d'elle-même.")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/enjeux")
     public ResponseEntity<List<EnjeuRefDto>> enjeux() {
         return ResponseEntity.ok(service.enjeuxCaches().stream().map(EnjeuRefDto::de).toList());
     }
 
+    @Operation(summary = "Les parties intéressées connues")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/parties-interessees")
     public ResponseEntity<List<PartieInteresseeRefDto>> parties() {
         return ResponseEntity.ok(service.partiesCachees().stream().map(PartieInteresseeRefDto::de).toList());
     }
 
+    @Operation(summary = "Les exigences des parties intéressées")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/exigences")
     public ResponseEntity<List<ExigencePIRefDto>> exigences() {
         return ResponseEntity.ok(service.exigencesCachees().stream().map(ExigencePIRefDto::de).toList());
     }
 
-    @PreAuthorize("@perm.canCreate(this)")
-    @PostMapping("/transitoire/enjeux/import")
-    public ResponseEntity<List<EnjeuRefDto>> importerEnjeux(
-            @RequestBody List<IFournisseurEnjeux.EnjeuExterne> importes) {
-        return ResponseEntity.ok(service.importerEnjeux(importes).stream().map(EnjeuRefDto::de).toList());
-    }
-
+    @Operation(summary = "Importer les parties intéressées",
+            description = "Provisoire, en attendant leur module. La liste importée remplace la précédente.")
     @PreAuthorize("@perm.canCreate(this)")
     @PostMapping("/transitoire/parties-interessees/import")
     public ResponseEntity<List<PartieInteresseeRefDto>> importerParties(@RequestBody ImportPartiesSaisie saisie) {
         return ResponseEntity.ok(service.importerParties(saisie).stream().map(PartieInteresseeRefDto::de).toList());
     }
 
+    @Operation(summary = "Relire les enjeux du module Enjeux", description = "En secours : la liste se met à jour seule.")
     @PreAuthorize("@perm.canUpdate(this)")
     @PostMapping("/enjeux/synchronisation")
     public ResponseEntity<List<EnjeuRefDto>> synchroniserEnjeux() {
         return ResponseEntity.ok(service.synchroniserEnjeux().stream().map(EnjeuRefDto::de).toList());
     }
 
+    @Operation(summary = "Relire les parties intéressées depuis leur source")
     @PreAuthorize("@perm.canUpdate(this)")
     @PostMapping("/parties-interessees/synchronisation")
     public ResponseEntity<List<PartieInteresseeRefDto>> synchroniserParties() {
         return ResponseEntity.ok(service.synchroniserParties().stream().map(PartieInteresseeRefDto::de).toList());
     }
 
-    @PreAuthorize("@perm.canRead(this)")
-    @GetMapping("/enjeux/source")
-    public ResponseEntity<SourceReferentielDto> sourceEnjeux() {
-        return ResponseEntity.ok(service.sourceEnjeux());
-    }
-
+    @Operation(summary = "La source des parties intéressées")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/parties-interessees/source")
     public ResponseEntity<SourceReferentielDto> sourceParties() {
         return ResponseEntity.ok(service.sourceParties());
     }
 
-    @PreAuthorize("@perm.canUpdate(this)")
-    @PostMapping("/enjeux/bascule")
-    public ResponseEntity<SourceReferentielDto> basculerEnjeux(@RequestBody BasculeSaisie saisie) {
-        return ResponseEntity.ok(service.basculerEnjeux(saisie));
-    }
-
+    @Operation(summary = "Changer la source des parties intéressées", description = "Les liens existants sont conservés.")
     @PreAuthorize("@perm.canUpdate(this)")
     @PostMapping("/parties-interessees/bascule")
     public ResponseEntity<SourceReferentielDto> basculerParties(@RequestBody BasculeSaisie saisie) {

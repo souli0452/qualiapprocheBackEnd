@@ -1,0 +1,27 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Revue de direction",
+  "titre": "La synthèse des enjeux pour la revue de direction est prête",
+  "paragraphes": [
+    "Elle est figée : les enjeux peuvent évoluer, elle ne change plus."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Période",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Établie par",
+      "valeur": "{createur}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter la synthèse",
+  "motif": "Vous recevez ce message en tant que membre de la direction."
+}

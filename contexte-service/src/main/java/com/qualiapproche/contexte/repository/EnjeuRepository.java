@@ -1,6 +1,7 @@
 package com.qualiapproche.contexte.repository;
 
 import com.qualiapproche.contexte.entities.Enjeu;
+import com.qualiapproche.contexte.enumeration.NiveauPertinence;
 import com.qualiapproche.contexte.enumeration.StatutEnjeu;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -9,6 +10,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +31,16 @@ public interface EnjeuRepository extends JpaRepository<Enjeu, UUID>, JpaSpecific
     /** Les enjeux qu'une saisie nouvelle pourrait répéter : tous, sauf les rejetés. */
     List<Enjeu> findAllByDirectionIdAndStatutNot(UUID directionId, StatutEnjeu statut);
 
-    /** Le registre validé, archivés compris : le module qui les lit doit savoir qu'ils le sont. */
-    List<Enjeu> findAllByDirectionIdAndStatutInOrderByReference(UUID directionId, Collection<StatutEnjeu> statuts);
+    /** Le registre validé, archivés et enjeux en revue compris : tout ce qui a été validé un jour. */
+    List<Enjeu> findAllByDirectionIdAndDateDerniereRevueIsNotNullOrderByReference(UUID directionId);
+
+    List<Enjeu> findAllByDirectionIdAndArchiveFalseAndStatutNotOrderByReference(UUID directionId, StatutEnjeu statut);
+
+    List<Enjeu> findAllByStatutAndArchiveFalseAndCreatedAtBetween(StatutEnjeu statut, LocalDateTime debut, LocalDateTime fin);
+
+    /** Les enjeux dont la revue est échue ou approche. */
+    List<Enjeu> findAllByStatutInAndArchiveFalseAndDateProchaineRevueLessThanEqual(Collection<StatutEnjeu> statuts, LocalDate jour);
+
+    boolean existsByDirectionIdAndLieClimatTrueAndArchiveFalseAndNiveauPertinenceAndDateDerniereRevueIsNotNull(
+            UUID directionId, NiveauPertinence niveau);
 }

@@ -232,4 +232,38 @@ class ActionEnjeuServiceTest {
         assertThat(action.getResponsableNom()).isEqualTo("Awa Traoré");
         verify(circuit).decrire(action, enjeu);
     }
+
+    @Test
+    @DisplayName("Rattachée à un autre enjeu, l'action y repart en neuf et s'annule ici en disant où elle est passée (RG-ENJ-165)")
+    void rattachement() {
+        engagee();
+        action.setAvancement(40);
+        Enjeu cible = Fiches.evalue(Priorite.MOYENNE);
+        cible.setReference("ENJ-2026-009");
+        cible.setStatut(StatutEnjeu.PERTINENT);
+        when(enjeux.findByIdAndDirectionId(cible.getId(), Fiches.DIRECTION)).thenReturn(Optional.of(cible));
+        when(plans.findByEnjeuId(cible.getId())).thenReturn(Optional.of(Fiches.plan(cible, StrategieReponse.S_ADAPTER)));
+        when(numerotation.action(any())).thenReturn("A-2026-002");
+        assertThatThrownBy(() -> service.rattacher(action.getId(), cible.getId())).hasMessageContaining("gestion");
+        when(perm.detient(GESTION)).thenReturn(true);
+        assertThatThrownBy(() -> service.rattacher(action.getId(), cible.getId())).hasMessageContaining("pas en traitement");
+        cible.setStatut(StatutEnjeu.EN_TRAITEMENT);
+        enjeu.setConfidentiel(true);
+        when(perm.detient("ENJ_CONFIDENTIAL")).thenReturn(true);
+        assertThatThrownBy(() -> service.rattacher(action.getId(), cible.getId())).hasMessageContaining("confidentiel");
+        enjeu.setConfidentiel(false);
+
+        assertThat(service.rattacher(action.getId(), cible.getId())).satisfies(r -> {
+            assertThat(r.numero()).isEqualTo("A-2026-002");
+            assertThat(r.enjeuReference()).isEqualTo("ENJ-2026-009");
+            assertThat(r.avancement()).isEqualTo(40);
+        });
+
+        assertThat(action.getStatut()).isEqualTo(StatutAction.ANNULEE);
+        assertThat(action.getMotifAnnulation()).contains("ENJ-2026-009", "A-2026-002");
+        verify(circuit).ouvrir(any(), eq(cible));
+        verify(circuit).oublier(action.getId());
+        verify(registre).informerLeCircuit(enjeu);
+        verify(registre).informerLeCircuit(cible);
+    }
 }

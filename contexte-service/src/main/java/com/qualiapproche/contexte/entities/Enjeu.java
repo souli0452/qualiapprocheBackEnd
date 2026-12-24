@@ -152,6 +152,22 @@ public class Enjeu extends AuditEntity {
     @Column(name = "motif_archivage", columnDefinition = "text")
     private String motifArchivage;
 
+    /** Ce que la dernière revue, ou le dernier relevé, a constaté. */
+    @Column(name = "evolution_constatee", columnDefinition = "text")
+    private String evolutionConstatee;
+
+    /** La revue en cours est devant le responsable qualité ou la direction : la fiche ne change plus. */
+    @Column(name = "revue_soumise", nullable = false)
+    private boolean revueSoumise;
+
+    /** L'échéance de revue a déjà été reportée dans ce cycle (RG-ENJ-051). */
+    @Column(name = "revue_reportee", nullable = false)
+    private boolean revueReportee;
+
+    /** L'échéance de revue déjà rappelée au responsable. */
+    @Column(name = "rappel_de_revue")
+    private LocalDate rappelDeRevue;
+
     /** Les faits déjà déclarés établis au moteur : seuls les changements lui sont dits. */
     @Column(name = "faits", length = 500)
     private String faits;
@@ -199,6 +215,7 @@ public class Enjeu extends AuditEntity {
         releve.put("surveillant", surveillantNom);
         releve.put("modalitesSurveillance", modalitesSurveillance);
         releve.put("frequenceMois", frequenceMois);
+        releve.put("evolutionConstatee", evolutionConstatee);
         releve.put("entites", noms(entites));
         releve.put("processus", noms(processus));
         releve.put("reperes", new TreeSet<>(reperes));

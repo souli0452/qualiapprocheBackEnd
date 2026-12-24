@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /** Les réglages du module, propres à une direction. */
 @Getter
@@ -54,6 +55,13 @@ public class ConfigurationEnjeux extends AuditEntity {
     /** Au-delà de ce budget, le plan d'actions passe devant la direction (RG-ENJ-162) ; en FCFA. */
     @Column(name = "seuil_budget_arbitrage", nullable = false, precision = 15, scale = 2)
     private BigDecimal seuilBudgetArbitrage;
+
+    /** À chacun, chaque matin, ce qui l'attend ; en plus des courriels de chaque événement. */
+    @Column(name = "recapitulatif_quotidien", nullable = false)
+    private boolean recapitulatifQuotidien;
+
+    @Column(name = "dernier_recapitulatif")
+    private LocalDate dernierRecapitulatif;
 
     @Version
     @Column(name = "version", nullable = false)

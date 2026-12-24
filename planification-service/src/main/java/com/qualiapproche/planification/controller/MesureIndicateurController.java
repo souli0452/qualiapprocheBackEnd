@@ -5,6 +5,7 @@ import com.qualiapproche.planification.dto.MesureDto;
 import com.qualiapproche.planification.dto.MesureSaisie;
 import com.qualiapproche.planification.service.SurveillanceKriService;
 import com.qualiapproche.planification.utils.PermissionsRisques;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,7 @@ public class MesureIndicateurController {
 
     private final SurveillanceKriService service;
 
+    @Operation(summary = "Saisir une mesure", description = "Date et valeur obligatoires ; une seule mesure par date.")
     @PreAuthorize("@perm.canCreate(this)")
     @PostMapping("/{id}/mesures")
     public ResponseEntity<MesureDto> mesurer(@PathVariable UUID id, @RequestBody MesureSaisie saisie) {

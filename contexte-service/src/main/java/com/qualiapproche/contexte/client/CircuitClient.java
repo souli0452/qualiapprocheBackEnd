@@ -20,6 +20,13 @@ public interface CircuitClient {
     @GetMapping("/api/v1/workflows/actif")
     WorkflowSummaryDto circuitAOuvrir(@RequestParam("famille") String famille);
 
+    /**
+     * Le circuit réservé à une cible de la famille ; à défaut, le moteur rend celui par défaut : à
+     * l'appelant de vérifier la cible rendue.
+     */
+    @GetMapping("/api/v1/workflows/actif")
+    WorkflowSummaryDto circuitReserve(@RequestParam("famille") String famille, @RequestParam("cible") String cible);
+
     @PostMapping("/api/v1/workflows/initiate")
     Map<String, Object> ouvrir(@RequestParam("resourceId") UUID resourceId,
                                @RequestParam("resourceType") String resourceType,

@@ -10,17 +10,10 @@ import java.util.List;
 @Component
 public class FournisseursContexte {
 
-    private final List<IFournisseurEnjeux> enjeux;
     private final List<IFournisseurPI> parties;
 
-    public FournisseursContexte(ObjectProvider<IFournisseurEnjeux> enjeux, ObjectProvider<IFournisseurPI> parties) {
-        this.enjeux = enjeux.orderedStream().toList();
+    public FournisseursContexte(ObjectProvider<IFournisseurPI> parties) {
         this.parties = parties.orderedStream().toList();
-    }
-
-    public IFournisseurEnjeux enjeux(String source) {
-        return enjeux.stream().filter(f -> f.source().equalsIgnoreCase(source)).findFirst()
-                .orElseThrow(() -> sourceInconnue(source));
     }
 
     public IFournisseurPI parties(String source) {

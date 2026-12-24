@@ -15,12 +15,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
 import java.util.UUID;
 
 /** Qui voit quel enjeu, et qui peut y toucher (RG-ENJ-095, 120, 131). */
 @Component
 @RequiredArgsConstructor
 public class AccesAuxEnjeux {
+
+    /** Les statuts où le responsable a la fiche en main. */
+    static final Set<StatutEnjeu> SOUS_EXAMEN = Set.of(StatutEnjeu.EN_EVALUATION, StatutEnjeu.A_REEXAMINER);
 
     private final EnjeuRepository depot;
     private final PermissionChecker perm;
@@ -62,21 +66,31 @@ public class AccesAuxEnjeux {
         return perm.detient(PermissionsEnjeux.GESTION);
     }
 
-    /** Le brouillon est à son créateur, la fiche en évaluation à son responsable ; ensuite, elle est figée. */
+    /** Le brouillon est à son créateur, la fiche en évaluation ou en revue à son responsable ; ensuite, elle est figée. */
     public boolean modifiable(Enjeu e) {
         if (e.isArchive()) {
             return false;
         }
         return switch (e.getStatut()) {
             case BROUILLON -> gere() || estLui(e.getCreatedById());
-            case EN_EVALUATION -> gere() || estLui(e.getResponsableId());
+            case EN_EVALUATION -> conduit(e);
+            case A_REEXAMINER -> !e.isRevueSoumise() && conduit(e);
             default -> false;
         };
     }
 
     public boolean evaluable(Enjeu e) {
-        return e.getStatut() == StatutEnjeu.EN_EVALUATION && modifiable(e)
+        return SOUS_EXAMEN.contains(e.getStatut()) && modifiable(e)
                 && perm.detient(PermissionsEnjeux.EVALUATION, PermissionsEnjeux.GESTION);
+    }
+
+    /**
+     * Le valideur juge-t-il sa propre fiche (RG-ENJ-045) ? On le lui signale ; l'interdire tient au
+     * circuit, dont l'étape peut nommer des cosignataires.
+     */
+    public boolean jugeEtPartie(Enjeu e) {
+        boolean aValider = e.getStatut() == StatutEnjeu.A_VALIDER || e.getStatut() == StatutEnjeu.A_REEXAMINER && e.isRevueSoumise();
+        return aValider && perm.detient(PermissionsEnjeux.VALIDATION) && (estLui(e.getCreatedById()) || estLui(e.getResponsableId()));
     }
 
     /** Celui qui conduit le traitement : le responsable de l'enjeu, ou la gestion des enjeux. */
@@ -98,7 +112,10 @@ public class AccesAuxEnjeux {
     }
 
     void exigerModifiable(Enjeu e) {
-        if (e.isArchive() || e.getStatut() != StatutEnjeu.BROUILLON && e.getStatut() != StatutEnjeu.EN_EVALUATION) {
+        if (e.getStatut() == StatutEnjeu.A_REEXAMINER && e.isRevueSoumise()) {
+            throw Saisie.conflit("La revue de l'enjeu " + e.getReference() + " est soumise : la fiche ne change plus avant sa validation.");
+        }
+        if (e.isArchive() || e.getStatut() != StatutEnjeu.BROUILLON && !SOUS_EXAMEN.contains(e.getStatut())) {
             throw Saisie.conflit("L'enjeu " + e.getReference() + " ne se modifie plus : il est « "
                     + (e.isArchive() ? "Archivé" : e.getStatut().libelle()) + " ».");
         }

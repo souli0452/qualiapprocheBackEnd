@@ -2,6 +2,7 @@ package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.contexte.entities.ConfigurationEnjeux;
 import com.qualiapproche.contexte.entities.Enjeu;
+import com.qualiapproche.contexte.entities.Revue;
 import com.qualiapproche.contexte.enumeration.ResultatEfficacite;
 import com.qualiapproche.contexte.enumeration.StatutEnjeu;
 
@@ -26,7 +27,9 @@ enum FaitsDeLEnjeu {
     ENJEU_ACTIONS_SOLDEES,
     ENJEU_EFFICACITE_EVALUEE,
     ENJEU_PLAN_EFFICACE,
-    ENJEU_PLAN_NON_EFFICACE;
+    ENJEU_PLAN_NON_EFFICACE,
+    /** La revue en cours est instruite ; les faits d'aiguillage se lisent alors d'après elle. */
+    ENJEU_REVUE_COMPLETE;
 
     static Set<FaitsDeLEnjeu> etablis(Enjeu enjeu, ConfigurationEnjeux reglages, EtatDuTraitement traitement) {
         Set<FaitsDeLEnjeu> faits = new TreeSet<>();
@@ -35,13 +38,7 @@ enum FaitsDeLEnjeu {
         }
         if (ControleDeLaFiche.manquantsPourValider(enjeu, traitement).isEmpty()) {
             faits.add(ENJEU_EVALUATION_COMPLETE);
-            boolean aTraiter = traitement.aTraiter(enjeu);
-            if (!ControleDeLaFiche.casDArbitrage(enjeu, reglages, traitement).isEmpty()) {
-                faits.add(ENJEU_ARBITRAGE_REQUIS);
-            } else {
-                faits.add(aTraiter ? ENJEU_TRAITEMENT_SANS_ARBITRAGE : ENJEU_SANS_ARBITRAGE);
-            }
-            faits.add(aTraiter ? ENJEU_A_TRAITER : ENJEU_SANS_TRAITEMENT);
+            aiguiller(faits, !ControleDeLaFiche.casDArbitrage(enjeu, reglages, traitement).isEmpty(), traitement.aTraiter(enjeu));
         }
         if (enjeu.getStatut() == StatutEnjeu.EN_TRAITEMENT && traitement.actionsTerminees()) {
             faits.add(ENJEU_ACTIONS_SOLDEES);
@@ -51,6 +48,26 @@ enum FaitsDeLEnjeu {
             faits.add(traitement.evaluation().getResultat() == ResultatEfficacite.EFFICACE ? ENJEU_PLAN_EFFICACE : ENJEU_PLAN_NON_EFFICACE);
         }
         return faits;
+    }
+
+    /** Pendant une revue, c'est ce qu'elle propose qui ouvre les issues du circuit. */
+    static Set<FaitsDeLEnjeu> etablisEnRevue(Enjeu enjeu, Revue revue, ConfigurationEnjeux reglages, EtatDuTraitement traitement) {
+        Set<FaitsDeLEnjeu> faits = new TreeSet<>();
+        if (ControleDeLaRevue.manquants(enjeu, revue, traitement).isEmpty()) {
+            faits.add(ENJEU_REVUE_COMPLETE);
+            aiguiller(faits, !ControleDeLaRevue.casDArbitrage(enjeu, revue, reglages, traitement).isEmpty(),
+                    ControleDeLaRevue.relance(revue));
+        }
+        return faits;
+    }
+
+    private static void aiguiller(Set<FaitsDeLEnjeu> faits, boolean arbitrage, boolean aTraiter) {
+        if (arbitrage) {
+            faits.add(ENJEU_ARBITRAGE_REQUIS);
+        } else {
+            faits.add(aTraiter ? ENJEU_TRAITEMENT_SANS_ARBITRAGE : ENJEU_SANS_ARBITRAGE);
+        }
+        faits.add(aTraiter ? ENJEU_A_TRAITER : ENJEU_SANS_TRAITEMENT);
     }
 
     static String ecrire(Set<FaitsDeLEnjeu> faits) {

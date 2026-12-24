@@ -10,13 +10,17 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Les références du module : {@code ENJ-AAAA-NNN}, {@code ANC-AAAA-NNN} et {@code A-AAAA-NNN}, sur une série annuelle
- * propre à chaque direction (RG-ENJ-001, 002). Un numéro attribué ne revient jamais.
+ * Les références du module — {@code ENJ-AAAA-NNN}, {@code ANC-AAAA-NNN}, {@code A-AAAA-NNN},
+ * {@code REV-ENJ-AAAA-NNN}, {@code CLIM-AAAA-NN}, {@code SRD-AAAA-NN} —, sur une série annuelle propre
+ * à chaque direction (RG-ENJ-001, 002). Un numéro attribué ne revient jamais.
  */
 @Component
 public class Numerotation {
 
-    private record Portee(String prefixe, UUID directionId, int annee) {
+    private static final int DEUX_CHIFFRES = 2;
+    private static final int TROIS_CHIFFRES = 3;
+
+    private record Portee(String prefixe, int chiffres, UUID directionId, int annee) {
     }
 
     private static final StrategieDeSerie<Portee> STRATEGIE = new StrategieDeSerie<>() {
@@ -32,7 +36,7 @@ public class Numerotation {
 
         @Override
         public String formater(Portee p, long rang) {
-            return String.format("%s-%d-%03d", p.prefixe(), p.annee(), rang);
+            return String.format("%s-%d-%0" + p.chiffres() + "d", p.prefixe(), p.annee(), rang);
         }
     };
 
@@ -43,19 +47,32 @@ public class Numerotation {
     }
 
     public String enjeu(UUID directionId) {
-        return attribuer("ENJ", directionId);
+        return attribuer("ENJ", TROIS_CHIFFRES, directionId);
     }
 
     public String action(UUID directionId) {
-        return attribuer("A", directionId);
+        return attribuer("A", TROIS_CHIFFRES, directionId);
     }
 
     public String analyse(UUID directionId) {
-        return attribuer("ANC", directionId);
+        return attribuer("ANC", TROIS_CHIFFRES, directionId);
+    }
+
+    public String revue(UUID directionId) {
+        return attribuer("REV-ENJ", TROIS_CHIFFRES, directionId);
+    }
+
+    public String climat(UUID directionId) {
+        return attribuer("CLIM", DEUX_CHIFFRES, directionId);
+    }
+
+    public String synthese(UUID directionId) {
+        return attribuer("SRD", DEUX_CHIFFRES, directionId);
     }
 
     /** Rien à sauter : ces références ne se saisissent ni ne s'importent, la série seule les donne. */
-    private String attribuer(String prefixe, UUID directionId) {
-        return attribution.attribuer(STRATEGIE, new Portee(prefixe, directionId, LocalDate.now().getYear()), numero -> false);
+    private String attribuer(String prefixe, int chiffres, UUID directionId) {
+        return attribution.attribuer(STRATEGIE, new Portee(prefixe, chiffres, directionId, LocalDate.now().getYear()),
+                numero -> false);
     }
 }

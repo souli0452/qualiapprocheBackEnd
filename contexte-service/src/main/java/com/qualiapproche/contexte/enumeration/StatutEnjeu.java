@@ -8,7 +8,7 @@ import java.util.Set;
 /**
  * Le statut d'un enjeu : l'état de traitement publié par l'étape du circuit (RG-ENJ-040).
  *
- * <p>Le réexamen appartient au cycle prévu ; aucun circuit livré n'y conduit encore. L'archivage n'est pas un statut mais un attribut.</p>
+ * <p>« À réexaminer » couvre toute la revue, de son ouverture à sa validation. L'archivage n'est pas un statut mais un attribut.</p>
  */
 public enum StatutEnjeu implements Libelle {
     BROUILLON("Brouillon"),

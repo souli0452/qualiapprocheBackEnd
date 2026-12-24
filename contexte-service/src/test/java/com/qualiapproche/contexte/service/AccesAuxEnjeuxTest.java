@@ -79,4 +79,20 @@ class AccesAuxEnjeuxTest {
         when(perm.detient("ENJ_MANAGE")).thenReturn(true);
         assertThatThrownBy(() -> acces.exigerModifiable(brouillon)).hasMessageContaining("Pertinent");
     }
+
+    @Test
+    @DisplayName("Le valideur est averti quand il a créé l'enjeu ou en répond, et seulement à la validation (RG-ENJ-045)")
+    void jugeEtPartie() {
+        Enjeu e = enjeu(StatutEnjeu.A_VALIDER);
+        e.setCreatedById("utilisateur");
+        assertThat(acces.jugeEtPartie(e)).isFalse();
+        when(perm.detient("ENJ_VALIDATE")).thenReturn(true);
+        assertThat(acces.jugeEtPartie(e)).isTrue();
+        e.setCreatedById("autre");
+        assertThat(acces.jugeEtPartie(e)).isFalse();
+        e.setResponsableId("utilisateur");
+        assertThat(acces.jugeEtPartie(e)).isTrue();
+        e.setStatut(StatutEnjeu.EN_EVALUATION);
+        assertThat(acces.jugeEtPartie(e)).isFalse();
+    }
 }

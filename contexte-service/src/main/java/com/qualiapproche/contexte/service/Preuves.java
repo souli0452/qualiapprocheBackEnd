@@ -7,6 +7,7 @@ import com.qualiapproche.contexte.utils.Saisie;
 import com.qualiapproche.storage.AbstractFichierService;
 import com.qualiapproche.storage.StorageService;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -20,6 +21,12 @@ public class Preuves extends AbstractFichierService<Preuve> {
     public Preuves(StorageService storageService, PreuveRepository depot) {
         super(storageService);
         this.depot = depot;
+    }
+
+    @Override
+    public Preuve deposer(MultipartFile fichier, UUID ressourceId, String sousDossier) {
+        PieceAdmise.verifier(fichier);
+        return super.deposer(fichier, ressourceId, sousDossier);
     }
 
     @Override

@@ -5,6 +5,7 @@ import com.qualiapproche.common.feign.RelaisDeLUtilisateur;
 import com.qualiapproche.planification.client.ContexteClient;
 import com.qualiapproche.planification.enumeration.ImportanceContexte;
 import com.qualiapproche.planification.enumeration.OrientationEnjeu;
+import com.qualiapproche.planification.enumeration.TypeEnjeu;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,8 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Les enjeux du module Enjeux, que les risques et opportunités citent. Une direction les adopte en
- * basculant sa source ; jusque-là, elle garde la liste importée.
+ * Les enjeux du module Enjeux, que les risques et opportunités citent : leur seule source.
  *
  * <p>Un module injoignable fait échouer la synchronisation : une liste vide passerait pour un
  * registre vidé, et rendrait obsolètes tous les liens de la direction.</p>
@@ -24,18 +24,17 @@ import java.util.UUID;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class ModuleEnjeux implements IFournisseurEnjeux {
+public class ModuleEnjeux {
 
     public static final String SOURCE = "MODULE_ENJEUX";
 
     private final ContexteClient contexte;
 
-    @Override
-    public String source() {
-        return SOURCE;
+    /** Un enjeu tel que le module Risques le retient. */
+    public record EnjeuExterne(String idExterne, String libelle, TypeEnjeu type, OrientationEnjeu orientation,
+                               ImportanceContexte importance, boolean obsolete) {
     }
 
-    @Override
     public List<EnjeuExterne> listerEnjeux(UUID directionId) {
         try {
             return RelaisDeLUtilisateur.auNomDuService(() -> contexte.publies(directionId)).enjeux().stream()

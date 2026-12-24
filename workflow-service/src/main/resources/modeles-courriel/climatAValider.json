@@ -1,0 +1,27 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Déclaration à valider",
+  "titre": "Une déclaration sur le changement climatique attend votre validation",
+  "paragraphes": [
+    "La norme ISO 9001 demande de déterminer si le changement climatique est pertinent pour votre organisme."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Décision proposée",
+      "valeur": "{pertinence}"
+    },
+    {
+      "libelle": "Justification",
+      "valeur": "{justification}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Examiner la déclaration",
+  "motif": "Vous recevez ce message en tant que membre de la direction."
+}

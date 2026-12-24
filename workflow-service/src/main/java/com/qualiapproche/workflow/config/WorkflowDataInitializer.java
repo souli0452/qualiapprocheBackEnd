@@ -236,7 +236,13 @@ public class WorkflowDataInitializer implements CommandLineRunner {
             log.info("Default OPPORTUNITE workflow created successfully.");
         }
 
-        if (workflowRepository.findByResourceType("ENJEU").stream().noneMatch(Workflow::estLeCircuitParDefaut)) {
+        List<Workflow> circuitsDesEnjeux = workflowRepository.findByResourceType("ENJEU");
+        if (circuitsDesEnjeux.stream().noneMatch(w -> CIBLE_REVUE_ENJEU.equals(w.getCibleId()))) {
+            log.info("No ENJEU review workflow found. Creating one...");
+            workflowRepository.save(circuitRevueEnjeu());
+            log.info("ENJEU review workflow created successfully.");
+        }
+        if (circuitsDesEnjeux.stream().noneMatch(Workflow::estLeCircuitParDefaut)) {
             log.info("No default ENJEU workflow found. Creating one...");
             workflowRepository.save(circuitEnjeuParDefaut());
             log.info("Default ENJEU workflow created successfully.");
@@ -1627,6 +1633,10 @@ public class WorkflowDataInitializer implements CommandLineRunner {
     static final String FAIT_ENJEU_EFFICACITE_EVALUEE = "ENJEU_EFFICACITE_EVALUEE";
     static final String FAIT_ENJEU_PLAN_EFFICACE = "ENJEU_PLAN_EFFICACE";
     static final String FAIT_ENJEU_PLAN_NON_EFFICACE = "ENJEU_PLAN_NON_EFFICACE";
+    /** La revue est instruite : nouvelle évaluation, évolution constatée, décision proposée. */
+    static final String FAIT_ENJEU_REVUE_COMPLETE = "ENJEU_REVUE_COMPLETE";
+    /** Catégorie du circuit de revue d'un enjeu, celle que contexte-service demande ({@code CircuitDesEnjeux.CIBLE_REVUE}). */
+    static final String CIBLE_REVUE_ENJEU = "REVUE";
     /** Une preuve de réalisation est jointe à l'action. */
     static final String FAIT_ACTION_PREUVE_DEPOSEE = "ACTION_PREUVE_DEPOSEE";
 
@@ -1669,10 +1679,6 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 HABILITATION_TITULAIRE, "enjeuEfficaciteAEvaluer", "Le responsable de l'enjeu mesure le critère d'efficacité du plan");
         WorkflowStep cloture = etapeEnjeu("ENJEU_CLOTURE", "Clôture du traitement", 7, "A_EVALUER_EFFICACITE",
                 "RESPONSABLE_QUALITE", "enjeuEfficaciteSoumise", "Le responsable qualité clôt le traitement ou le relance");
-        cloture.getFields().add(WorkflowStepField.builder().step(cloture)
-                .fieldName(CHAMP_ENJEU_JUSTIFICATION_CLOTURE).fieldLabel("Pourquoi clore malgré un plan qui n'est pas pleinement efficace")
-                .type(FieldType.TEXT).decision(StepDecision.CLOTURE)
-                .isRequired(true).build());
         // Hors du parcours ordinaire, d'où son rang : on n'y passe que si le responsable désigné refuse.
         WorkflowStep reaffectation = etapeEnjeu("ENJEU_REAFFECTATION", "Réaffectation", 8, "EN_EVALUATION",
                 "RESPONSABLE_QUALITE", "enjeuAReaffecter", "Le responsable qualité désigne un autre responsable de l'enjeu");
@@ -1721,6 +1727,19 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         arbitrage.getTransitions().add(transitionEnjeu(arbitrage, "RENVOYER_A_L_EVALUATION", StepDecision.REJETE,
                 "Renvoyer à l'évaluation", evaluation, null, null, "pi pi-undo", SeveriteAction.WARN));
 
+        relierLeTraitement(traitement, efficacite, cloture);
+
+        List.of(identification, evaluation, validation, arbitrage, traitement, efficacite, cloture, reaffectation)
+                .forEach(workflow::addStep);
+        return workflow;
+    }
+
+    /** Traiter, évaluer l'efficacité, clore ou relancer : la même suite après une validation et après une revue. */
+    private static void relierLeTraitement(WorkflowStep traitement, WorkflowStep efficacite, WorkflowStep cloture) {
+        cloture.getFields().add(WorkflowStepField.builder().step(cloture)
+                .fieldName(CHAMP_ENJEU_JUSTIFICATION_CLOTURE).fieldLabel("Pourquoi clore malgré un plan qui n'est pas pleinement efficace")
+                .type(FieldType.TEXT).decision(StepDecision.CLOTURE)
+                .isRequired(true).build());
         traitement.getTransitions().add(transitionEnjeu(traitement, "TRAITEMENT_REALISE", StepDecision.APPROUVE,
                 "Traitement réalisé", efficacite, FAIT_ENJEU_ACTIONS_SOLDEES,
                 "toutes les actions du plan sont soldées ou annulées", "pi pi-check", SeveriteAction.SUCCESS));
@@ -1735,17 +1754,76 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 "pi pi-lock", SeveriteAction.WARN));
         cloture.getTransitions().add(transitionEnjeu(cloture, "RELANCER_LE_TRAITEMENT", StepDecision.REJETE,
                 "Relancer le traitement", traitement, null, null, "pi pi-replay", SeveriteAction.WARN));
+    }
 
-        List.of(identification, evaluation, validation, arbitrage, traitement, efficacite, cloture, reaffectation)
-                .forEach(workflow::addStep);
+    /**
+     * Circuit de revue d'un enjeu déjà validé, ouvert à chaque réévaluation : échéance, changement
+     * significatif, revue de direction, réactivation.
+     *
+     * <p>Le responsable réexamine l'enjeu et propose sa décision, que le responsable qualité valide ou
+     * retourne ; la direction tranche si un enjeu de priorité haute cesse d'être pertinent, ou le
+     * devient. Une revue qui relance un traitement se poursuit comme le circuit par défaut. Les faits
+     * de l'aiguillage sont ceux de la validation : le module les établit d'après la revue en cours.</p>
+     */
+    static Workflow circuitRevueEnjeu() {
+        Workflow workflow = Workflow.builder()
+                .nom("Workflow Revue Enjeu")
+                .description("Réexamen d'un enjeu déjà validé, et nouveau traitement s'il le faut")
+                .resourceType("ENJEU")
+                .cibleId(CIBLE_REVUE_ENJEU)
+                .build();
+
+        WorkflowStep reexamen = etapeEnjeu("ENJEU_REEXAMEN", "Réexamen", 1, "A_REEXAMINER",
+                HABILITATION_TITULAIRE, "enjeuAReexaminer", "Le responsable réévalue l'enjeu et propose la suite à lui donner");
+        WorkflowStep validation = etapeEnjeu("ENJEU_REVUE_VALIDATION", "Validation de la revue", 2, "A_REEXAMINER",
+                "RESPONSABLE_QUALITE", "enjeuRevueAValider", "Le responsable qualité valide la revue ou la retourne");
+        WorkflowStep arbitrage = etapeEnjeu("ENJEU_ARBITRAGE", "Arbitrage direction", 3, "A_REEXAMINER",
+                "DIRECTION", "enjeuAArbitrer", "La direction confirme la décision de la revue ou la renvoie");
+        WorkflowStep traitement = etapeEnjeu("ENJEU_TRAITEMENT", "Traitement", 4, "EN_TRAITEMENT",
+                HABILITATION_TITULAIRE, "enjeuTraitementEngage",
+                "Les responsables d'action réalisent le plan, que le responsable de l'enjeu coordonne");
+        WorkflowStep efficacite = etapeEnjeu("ENJEU_EFFICACITE", "Évaluation de l'efficacité du plan", 5, "A_EVALUER_EFFICACITE",
+                HABILITATION_TITULAIRE, "enjeuEfficaciteAEvaluer", "Le responsable de l'enjeu mesure le critère d'efficacité du plan");
+        WorkflowStep cloture = etapeEnjeu("ENJEU_CLOTURE", "Clôture du traitement", 6, "A_EVALUER_EFFICACITE",
+                "RESPONSABLE_QUALITE", "enjeuEfficaciteSoumise", "Le responsable qualité clôt le traitement ou le relance");
+
+        reexamen.getTransitions().add(transitionEnjeu(reexamen, "SOUMETTRE_LA_REVUE", StepDecision.APPROUVE,
+                "Soumettre la revue", validation, FAIT_ENJEU_REVUE_COMPLETE,
+                "l'enjeu est réévalué depuis l'ouverture de la revue, son évolution constatée et la décision proposée",
+                "pi pi-send", SeveriteAction.PRIMARY));
+
+        validation.getTransitions().add(transitionEnjeu(validation, "VALIDER_LA_REVUE", StepDecision.APPROUVE,
+                "Valider la revue", null, FAIT_ENJEU_SANS_ARBITRAGE,
+                "la revue ne relance pas de traitement et ne relève pas de la direction", "pi pi-check", SeveriteAction.SUCCESS));
+        validation.getTransitions().add(transitionEnjeu(validation, "ENGAGER_LE_TRAITEMENT", StepDecision.APPROUVE,
+                "Valider la revue et ses actions", traitement, FAIT_ENJEU_TRAITEMENT_SANS_ARBITRAGE,
+                "la revue décide de nouvelles actions et ne relève pas de la direction", "pi pi-play", SeveriteAction.SUCCESS));
+        validation.getTransitions().add(transitionEnjeu(validation, "TRANSMETTRE_A_LA_DIRECTION", StepDecision.APPROUVE,
+                "Transmettre à la direction", arbitrage, FAIT_ENJEU_ARBITRAGE_REQUIS,
+                "la pertinence d'un enjeu de priorité haute change, ou le budget des nouvelles actions dépasse le seuil",
+                "pi pi-arrow-up", SeveriteAction.WARN));
+        validation.getTransitions().add(transitionEnjeu(validation, "RETOURNER_LA_REVUE", StepDecision.REJETE,
+                "Retourner la revue", reexamen, null, null, "pi pi-undo", SeveriteAction.WARN));
+
+        arbitrage.getTransitions().add(transitionEnjeu(arbitrage, "CONFIRMER_LA_REVUE", StepDecision.APPROUVE,
+                "Confirmer la décision", null, FAIT_ENJEU_SANS_TRAITEMENT, "la revue ne relance pas de traitement",
+                "pi pi-check-circle", SeveriteAction.SUCCESS));
+        arbitrage.getTransitions().add(transitionEnjeu(arbitrage, "ENGAGER_LE_TRAITEMENT", StepDecision.APPROUVE,
+                "Confirmer la revue et ses actions", traitement, FAIT_ENJEU_A_TRAITER, "la revue décide de nouvelles actions",
+                "pi pi-play", SeveriteAction.SUCCESS));
+        arbitrage.getTransitions().add(transitionEnjeu(arbitrage, "RETOURNER_LA_REVUE", StepDecision.REJETE,
+                "Retourner la revue", reexamen, null, null, "pi pi-undo", SeveriteAction.WARN));
+
+        relierLeTraitement(traitement, efficacite, cloture);
+        List.of(reexamen, validation, arbitrage, traitement, efficacite, cloture).forEach(workflow::addStep);
         return workflow;
     }
 
     private static WorkflowStep etapeEnjeu(String code, String nom, int ordre, String etat, String responsable,
                                            String gabarit, String description) {
         Integer delai = switch (code) {
-            case "ENJEU_EVALUATION" -> 10;
-            case "ENJEU_VALIDATION", "ENJEU_ARBITRAGE", "ENJEU_CLOTURE" -> 5;
+            case "ENJEU_EVALUATION", "ENJEU_REEXAMEN" -> 10;
+            case "ENJEU_VALIDATION", "ENJEU_REVUE_VALIDATION", "ENJEU_ARBITRAGE", "ENJEU_CLOTURE" -> 5;
             case "ENJEU_EFFICACITE" -> 15;
             default -> null;
         };
@@ -1761,7 +1839,8 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .delaiOuvre(delai != null)
                 // Le retard de la validation est déjà celui du responsable qualité : il remonte à la direction.
                 .roleEscalade(delai == null ? null
-                        : List.of("ENJEU_VALIDATION", "ENJEU_CLOTURE").contains(code) ? "DIRECTION" : "RESPONSABLE_QUALITE")
+                        : List.of("ENJEU_VALIDATION", "ENJEU_REVUE_VALIDATION", "ENJEU_CLOTURE").contains(code)
+                                ? "DIRECTION" : "RESPONSABLE_QUALITE")
                 .destinataireCourriel("ENJEU_EVALUATION".equals(code) ? "@RESPONSABLE" : null)
                 .build();
     }
@@ -1786,11 +1865,13 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                     case "REJETER_L_ENJEU" -> "enjeuRejete";
                     case "CLOTURER_LE_TRAITEMENT", "CLOTURER_AVEC_JUSTIFICATION" -> "enjeuTraitementClos";
                     case "RELANCER_LE_TRAITEMENT" -> "enjeuTraitementRelance";
+                    case "VALIDER_LA_REVUE", "CONFIRMER_LA_REVUE" -> "enjeuRevueValidee";
+                    case "RETOURNER_LA_REVUE" -> "enjeuRevueRetournee";
                     default -> null;
                 })
                 .destinataireCourriel(switch (code) {
                     case "VALIDER_L_ENJEU", "CONFIRMER_L_ENJEU", "ENGAGER_LE_TRAITEMENT", "CLOTURER_LE_TRAITEMENT",
-                            "CLOTURER_AVEC_JUSTIFICATION" -> "@RESPONSABLE";
+                            "CLOTURER_AVEC_JUSTIFICATION", "VALIDER_LA_REVUE", "CONFIRMER_LA_REVUE" -> "@RESPONSABLE";
                     case "REJETER_L_ENJEU" -> "@DECLARANT";
                     // La fiche nomme encore celui qui a refusé ; le titulaire, lui, vient d'être désigné.
                     case "REAFFECTER_L_ENJEU" -> HABILITATION_TITULAIRE;
@@ -1799,7 +1880,7 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .copieCourriel(switch (code) {
                     case "SOUMETTRE", "TRANSMETTRE_A_LA_DIRECTION" -> "RESPONSABLE_QUALITE";
                     case "ENGAGER_LE_TRAITEMENT" -> "RESPONSABLE_QUALITE,@DECLARANT";
-                    case "CLOTURER_LE_TRAITEMENT", "CLOTURER_AVEC_JUSTIFICATION" -> "@SURVEILLANT";
+                    case "CLOTURER_LE_TRAITEMENT", "CLOTURER_AVEC_JUSTIFICATION", "VALIDER_LA_REVUE", "CONFIRMER_LA_REVUE" -> "@SURVEILLANT";
                     case "RELANCER_LE_TRAITEMENT" -> "RESPONSABLE_QUALITE";
                     case "REFUSER_LA_RESPONSABILITE" -> "@DECLARANT";
                     case "VALIDER_L_ENJEU", "CONFIRMER_L_ENJEU" -> "@DECLARANT,@SURVEILLANT";
@@ -1817,7 +1898,8 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         return switch (etape) {
             case "ENJEU_IDENTIFICATION" -> "ENJ_SUBMIT";
             case "ENJEU_EVALUATION", "ENJEU_TRAITEMENT", "ENJEU_EFFICACITE" -> "ENJ_ASSESS";
-            case "ENJEU_VALIDATION", "ENJEU_CLOTURE" -> "ENJ_VALIDATE";
+            case "ENJEU_REEXAMEN" -> "ENJ_MONITOR";
+            case "ENJEU_VALIDATION", "ENJEU_REVUE_VALIDATION", "ENJEU_CLOTURE" -> "ENJ_VALIDATE";
             case "ENJEU_ARBITRAGE" -> "ENJ_ARBITRATE";
             default -> "ENJ_MANAGE";
         };

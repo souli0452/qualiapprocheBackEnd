@@ -32,13 +32,13 @@ class ModuleEnjeuxTest {
                 enjeu("DEFAVORABLE", "MOYENNE", true, false),
                 enjeu("MIXTE", null, false, true))));
 
-        List<IFournisseurEnjeux.EnjeuExterne> lus = module.listerEnjeux(DIRECTION);
+        List<ModuleEnjeux.EnjeuExterne> lus = module.listerEnjeux(DIRECTION);
 
-        assertThat(lus).extracting(IFournisseurEnjeux.EnjeuExterne::orientation)
+        assertThat(lus).extracting(ModuleEnjeux.EnjeuExterne::orientation)
                 .containsExactly(OrientationEnjeu.OPPORTUNITE, OrientationEnjeu.MENACE, OrientationEnjeu.MIXTE);
-        assertThat(lus).extracting(IFournisseurEnjeux.EnjeuExterne::importance)
+        assertThat(lus).extracting(ModuleEnjeux.EnjeuExterne::importance)
                 .containsExactly(ImportanceContexte.FORTE, ImportanceContexte.MOYENNE, ImportanceContexte.FAIBLE);
-        assertThat(lus).extracting(IFournisseurEnjeux.EnjeuExterne::obsolete).containsExactly(false, false, true);
+        assertThat(lus).extracting(ModuleEnjeux.EnjeuExterne::obsolete).containsExactly(false, false, true);
     }
 
     @Test

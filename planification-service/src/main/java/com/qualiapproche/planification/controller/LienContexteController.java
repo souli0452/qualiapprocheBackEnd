@@ -10,6 +10,7 @@ import com.qualiapproche.planification.enumeration.TypeContexte;
 import com.qualiapproche.planification.enumeration.TypeElementRO;
 import com.qualiapproche.planification.service.LienContexteService;
 import com.qualiapproche.planification.utils.PermissionsRisques;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +39,7 @@ public class LienContexteController {
 
     private final LienContexteService service;
 
+    @Operation(summary = "Les enjeux et parties intéressées liés à un risque ou à une opportunité")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping
     public ResponseEntity<List<LienContexteDto>> liens(@RequestParam TypeElementRO elementType,
@@ -45,24 +47,30 @@ public class LienContexteController {
         return ResponseEntity.ok(service.liens(elementType, elementId));
     }
 
+    @Operation(summary = "Lier un risque ou une opportunité à son contexte",
+            description = "La justification est obligatoire ; 409 si le lien existe déjà.")
     @PreAuthorize("@perm.canCreate(this)")
     @PostMapping
     public ResponseEntity<LienContexteDto> lier(@RequestBody LienSaisie saisie) {
         return ResponseEntity.ok(service.lier(saisie));
     }
 
+    @Operation(summary = "Retirer un lien", description = "Il devient obsolète et se conserve ; la justification est obligatoire.")
     @PreAuthorize("@perm.canUpdate(this)")
     @PostMapping("/{id}/retrait")
     public ResponseEntity<LienContexteDto> retirer(@PathVariable UUID id, @RequestBody RetraitLienSaisie saisie) {
         return ResponseEntity.ok(service.retirer(id, saisie));
     }
 
+    @Operation(summary = "Les enjeux couverts, ou non, par un risque ou une opportunité")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/couverture/enjeux")
     public ResponseEntity<CouvertureEnjeuxDto> couvertureEnjeux() {
         return ResponseEntity.ok(service.couvertureEnjeux());
     }
 
+    @Operation(summary = "Préremplir une fiche depuis un enjeu ou une partie intéressée",
+            description = "Rien n'est créé. Pour un enjeu, son orientation propose un risque ou une opportunité.")
     @PreAuthorize("@perm.canCreate(this)")
     @GetMapping("/preremplissage/{typeContexte}/{idExterne}")
     public ResponseEntity<PreremplissageContexteDto> preremplir(

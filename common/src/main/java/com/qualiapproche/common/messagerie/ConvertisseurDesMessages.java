@@ -34,7 +34,8 @@ public class ConvertisseurDesMessages extends MappingJackson2MessageConverter {
             Map.entry(AdressesMessagerie.TYPE_DEPOT_DE_NOTIFICATION, com.qualiapproche.common.dto.DepotNotificationDto.class),
             Map.entry(AdressesMessagerie.TYPE_REMONTEE_DECLAREE, RemonteeDeclaree.class),
             Map.entry(AdressesMessagerie.TYPE_REMONTEE_TRAITEE, RemonteeTraitee.class),
-            Map.entry(AdressesMessagerie.TYPE_ENJEU_MODIFIE, EnjeuModifie.class));
+            Map.entry(AdressesMessagerie.TYPE_ENJEU_MODIFIE, EnjeuModifie.class),
+            Map.entry(AdressesMessagerie.TYPE_RISQUE_LIE_MODIFIE, RisqueLieModifie.class));
 
     private final ObjectMapper json;
 

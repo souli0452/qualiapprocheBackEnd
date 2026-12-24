@@ -1,0 +1,31 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Revue à compléter",
+  "titre": "La revue de cet enjeu vous est retournée",
+  "paragraphes": [
+    "Merci de la compléter et de la soumettre à nouveau."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{observation}"
+    },
+    {
+      "libelle": "Échéance",
+      "valeur": "{dateEcheance}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre la revue",
+  "motif": "Vous recevez ce message en tant que responsable de l'enjeu."
+}

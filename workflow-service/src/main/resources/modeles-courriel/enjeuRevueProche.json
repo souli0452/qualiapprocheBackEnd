@@ -1,0 +1,32 @@
+{
+  "ton": "INFO",
+  "module": "Enjeux",
+  "kicker": "Rappel",
+  "titre": "La revue d'un enjeu approche",
+  "paragraphes": [
+    "{observation}",
+    "Préparez les éléments de surveillance dont vous aurez besoin."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Priorité",
+      "valeur": "{priorite}"
+    },
+    {
+      "libelle": "Prochaine revue",
+      "valeur": "{dateProchaineRevue}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter l'enjeu",
+  "motif": "Vous recevez ce message parce que vous suivez cet enjeu."
+}

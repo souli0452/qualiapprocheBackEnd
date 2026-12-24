@@ -29,6 +29,12 @@ record EtatDuTraitement(PlanTraitement plan, List<ActionEnjeu> actions, Evaluati
         return actions.stream().filter(a -> a.getStatut() != StatutAction.ANNULEE).toList();
     }
 
+    /** Le même plan, réduit aux actions qui ne sont pas engagées : ce qu'une revue s'apprête à lancer. */
+    EtatDuTraitement enPreparation() {
+        return new EtatDuTraitement(plan, actions.stream().filter(a -> a.getStatut() == StatutAction.BROUILLON).toList(),
+                evaluation, prouvee);
+    }
+
     /** Un enjeu pertinent dont la stratégie appelle des actions. */
     boolean aTraiter(Enjeu enjeu) {
         return enjeu.getNiveauPertinence() == NiveauPertinence.PERTINENT && plan != null

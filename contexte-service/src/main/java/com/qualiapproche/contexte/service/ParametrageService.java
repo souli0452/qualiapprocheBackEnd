@@ -93,6 +93,7 @@ public class ParametrageService {
             }
             c.setSeuilBudgetArbitrage(saisie.seuilBudgetArbitrage());
         }
+        c.setRecapitulatifQuotidien(ou(saisie.recapitulatifQuotidien(), c.isRecapitulatifQuotidien()));
         ConfigurationEnjeux reglee = configurations.save(c);
         journal.modifications(objet("ConfigurationEnjeux", reglee.getId(), null, reglee.getDirectionId()), avant, releve(reglee));
         return versDto(reglee);
@@ -299,7 +300,7 @@ public class ParametrageService {
                 .map(RepereDto::de).toList();
         return new ParametrageDto(c.getMethodeDefaut(), c.getFrequenceHaute(), c.getFrequenceMoyenne(), c.getFrequenceBasse(),
                 c.getFrequenceNonPertinent(), c.isArbitrageHaute(), c.isArbitrageConfidentiel(), c.isArbitrageClimat(),
-                c.getSeuilBudgetArbitrage(), MethodeDto.de(methodeActive(directionId)),
+                c.getSeuilBudgetArbitrage(), c.isRecapitulatifQuotidien(), MethodeDto.de(methodeActive(directionId)),
                 categories.findAllByDirectionIdOrderByOrdreAscLibelleAsc(directionId).stream().map(CategorieDto::de).toList(),
                 tous.stream().filter(r -> r.nature() == NatureRepere.ORIENTATION).toList(),
                 tous.stream().filter(r -> r.nature() == NatureRepere.RESULTAT_ATTENDU).toList());
@@ -315,6 +316,7 @@ public class ParametrageService {
         releve.put("arbitrageHaute", c.isArbitrageHaute());
         releve.put("arbitrageConfidentiel", c.isArbitrageConfidentiel());
         releve.put("arbitrageClimat", c.isArbitrageClimat());
+        releve.put("recapitulatifQuotidien", c.isRecapitulatifQuotidien());
         releve.put("seuilBudgetArbitrage", c.getSeuilBudgetArbitrage().stripTrailingZeros().toPlainString());
         return releve;
     }

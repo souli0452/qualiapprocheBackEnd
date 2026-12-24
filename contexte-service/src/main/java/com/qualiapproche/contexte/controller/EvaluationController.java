@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -47,6 +48,7 @@ public class EvaluationController {
     @Operation(summary = "Évaluer un enjeu", description = "S'ajoute aux évaluations précédentes, qui ne changent pas.")
     @PreAuthorize("@perm.canCreate(this)")
     @PostMapping("/{id}/evaluations")
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<EnjeuDto> evaluer(@PathVariable("id") UUID id, @RequestBody EvaluationSaisie saisie) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.evaluer(id, saisie));
     }

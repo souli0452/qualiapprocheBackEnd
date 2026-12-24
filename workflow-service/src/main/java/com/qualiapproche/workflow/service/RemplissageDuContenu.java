@@ -39,7 +39,10 @@ public final class RemplissageDuContenu {
             "typeEnjeu", "pertinence", "justification", "motifArbitrage", "strategie", "objectif",
             "resultatEfficacite", "nombreActions",
             // Propres aux actions de traitement : l'échéance de l'action, distincte de celle de l'étape.
-            "origine", "echeanceAction", "critereEfficacite", "constatEfficacite", "justificationCloture");
+            "origine", "echeanceAction", "critereEfficacite", "constatEfficacite", "justificationCloture",
+            // Les rubriques du récapitulatif des enjeux : celle qui est vide ne s'affiche pas.
+            "aEvaluer", "aReexaminer", "plansAEvaluer", "revuesProches", "actionsEnRetard", "actionsProches",
+            "actionsAReattribuer", "aValider");
 
     private static final Pattern VARIABLE = Pattern.compile("\\{([A-Za-z][A-Za-z0-9_]*)\\}");
     private static final Pattern FACULTATIF = Pattern.compile("\\[([^\\[\\]]*\\{[A-Za-z][A-Za-z0-9_]*\\}[^\\[\\]]*)\\]");

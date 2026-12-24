@@ -70,8 +70,9 @@ class RisqueServiceTest {
     private final CategorieService categories = mock(CategorieService.class);
     private final PersonnesDeLaDirection personnes = mock(PersonnesDeLaDirection.class);
     private final EngagementDesActions engagement = mock(EngagementDesActions.class);
+    private final AnnonceAuxEnjeux annonces = mock(AnnonceAuxEnjeux.class);
     private final RisqueService service = new RisqueService(depot, cotations, reglages, processus, habilitations,
-            numerotation, journal, historique, perm, circuit, moyens, categories, personnes, engagement);
+            numerotation, journal, historique, perm, circuit, moyens, categories, personnes, engagement, annonces);
     private static final UUID ACHATS = UUID.randomUUID();
 
     @BeforeEach

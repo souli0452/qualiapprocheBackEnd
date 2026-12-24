@@ -6,6 +6,7 @@ import com.qualiapproche.planification.dto.IndicateurSuiviSaisie;
 import com.qualiapproche.planification.dto.MesureDto;
 import com.qualiapproche.planification.service.SurveillanceKriService;
 import com.qualiapproche.planification.utils.PermissionsRisques;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -34,30 +35,35 @@ public class IndicateurSuiviController {
 
     private final SurveillanceKriService service;
 
+    @Operation(summary = "Ajouter un indicateur de suivi à un risque")
     @PreAuthorize("@perm.canCreate(this)")
     @PostMapping("/risques/{risqueId}")
     public ResponseEntity<IndicateurSuiviDto> creer(@PathVariable UUID risqueId, @RequestBody IndicateurSuiviSaisie saisie) {
         return ResponseEntity.ok(service.creer(risqueId, saisie));
     }
 
+    @Operation(summary = "Les indicateurs de suivi d'un risque", description = "Avec leur dernière mesure.")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/risques/{risqueId}")
     public ResponseEntity<List<IndicateurSuiviDto>> indicateurs(@PathVariable UUID risqueId) {
         return ResponseEntity.ok(service.indicateurs(risqueId));
     }
 
+    @Operation(summary = "Modifier un indicateur de suivi")
     @PreAuthorize("@perm.canUpdate(this)")
     @PutMapping("/{id}")
     public ResponseEntity<IndicateurSuiviDto> modifier(@PathVariable UUID id, @RequestBody IndicateurSuiviSaisie saisie) {
         return ResponseEntity.ok(service.modifier(id, saisie));
     }
 
+    @Operation(summary = "Désactiver un indicateur", description = "Ses mesures se conservent ; il n'en reçoit plus.")
     @PreAuthorize("@perm.canUpdate(this)")
     @PostMapping("/{id}/desactivation")
     public ResponseEntity<IndicateurSuiviDto> desactiver(@PathVariable UUID id) {
         return ResponseEntity.ok(service.desactiver(id));
     }
 
+    @Operation(summary = "Les mesures d'un indicateur", description = "De la plus récente à la plus ancienne.")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/{id}/mesures")
     public ResponseEntity<List<MesureDto>> historique(@PathVariable UUID id) {

@@ -83,6 +83,12 @@ qualisira:
   enjeux:
     # Rappels et relances des actions : chaque matin.
     actions-cron: ${ENJEUX_ACTIONS_CRON:0 45 6 * * *}
+    # Revues échues ou proches et réexamen de la déclaration sur le climat, avant elle.
+    revues-cron: ${ENJEUX_REVUES_CRON:0 15 6 * * *}
+    # Où mène, depuis la cloche, le rappel d'un brouillon oublié.
+    lien-enjeu: ${FRONTEND_URL:http://localhost:4200}/enjeux?enjeuId={id}
+    # Récapitulatif du matin, pour les directions qui l'ont activé : après les deux autres.
+    recapitulatif-cron: ${ENJEUX_RECAPITULATIF_CRON:0 15 7 * * *}
 
 # Surface d'exposition : la sonde de santé seule ; OpenAPI rallumable en développement.
 management:

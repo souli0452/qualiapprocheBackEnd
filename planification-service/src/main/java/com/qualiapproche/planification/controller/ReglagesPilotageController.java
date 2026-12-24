@@ -5,6 +5,7 @@ import com.qualiapproche.planification.dto.ReglagesPilotageDto;
 import com.qualiapproche.planification.service.ReglagesPilotageService;
 import com.qualiapproche.planification.utils.PermissionsPilotage;
 import com.qualiapproche.planification.utils.UrlsPilotage;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -28,12 +29,14 @@ public class ReglagesPilotageController {
 
     private final ReglagesPilotageService service;
 
+    @Operation(summary = "Les réglages du pilotage")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping
     public ResponseEntity<ReglagesPilotageDto> lire() {
         return ResponseEntity.ok(service.lire());
     }
 
+    @Operation(summary = "Modifier les réglages du pilotage")
     @PreAuthorize("@perm.canUpdate(this)")
     @PutMapping
     public ResponseEntity<ReglagesPilotageDto> modifier(@RequestBody ReglagesPilotageDto saisie) {

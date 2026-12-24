@@ -1,0 +1,28 @@
+{
+  "ton": "WARNING",
+  "module": "Enjeux",
+  "kicker": "Cohérence à vérifier",
+  "titre": "Un enjeu jugé non pertinent vient d'être lié à un risque ou à une opportunité",
+  "paragraphes": [
+    "{observation}",
+    "Vérifiez que la décision de non-pertinence tient toujours, ou ouvrez une revue de l'enjeu."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence de l'enjeu",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Intitulé",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Pertinence",
+      "valeur": "{pertinence}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter l'enjeu",
+  "motif": "Vous recevez ce message en tant que responsable qualité."
+}
