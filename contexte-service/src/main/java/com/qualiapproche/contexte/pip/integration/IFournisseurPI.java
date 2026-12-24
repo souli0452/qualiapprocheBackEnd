@@ -1,6 +1,6 @@
 package com.qualiapproche.contexte.pip.integration;
 
-import com.qualiapproche.contexte.pip.registre.PartieInteresseeResumeDto;
+import com.qualiapproche.contexte.pip.dto.PartieInteresseeResumeDto;
 
 import java.util.List;
 import java.util.UUID;

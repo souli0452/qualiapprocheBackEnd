@@ -1,0 +1,66 @@
+package com.qualiapproche.contexte.pip.controller;
+
+import com.qualiapproche.common.annotation.RequirePermissions;
+import com.qualiapproche.common.config.PermissionChecker;
+import com.qualiapproche.contexte.pip.dto.ExigenceCreationSaisie;
+import com.qualiapproche.contexte.pip.dto.ExigenceModificationSaisie;
+import com.qualiapproche.contexte.pip.dto.ExigencePIDto;
+import com.qualiapproche.contexte.pip.dto.ExigencePIResumeDto;
+import com.qualiapproche.contexte.pip.dto.ExigenceStatutSaisie;
+import com.qualiapproche.contexte.pip.service.ExigencePIService;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping(UrlsPIP.EXIGENCES)
+@RequirePermissions(
+        create = {PermissionsPIP.PI_SUBMIT},
+        update = {PermissionsPIP.PI_MANAGE},
+        read   = {PermissionsPIP.PI_READ})
+public class ExigencePIController {
+
+    private final ExigencePIService service;
+    private final PermissionChecker perm;
+
+    public ExigencePIController(ExigencePIService service, PermissionChecker perm) {
+        this.service = service;
+        this.perm = perm;
+    }
+
+    @GetMapping
+    @PreAuthorize("@perm.canRead(this)")
+    public Page<ExigencePIResumeDto> lister(Pageable pageable) {
+        return service.lister(pageable);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("@perm.canRead(this)")
+    public ExigencePIDto lire(@PathVariable UUID id) {
+        return service.lire(id);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.canCreate(this)")
+    public ExigencePIDto creer(@Valid @RequestBody ExigenceCreationSaisie saisie) {
+        return service.creer(saisie);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("@perm.canUpdate(this)")
+    public ExigencePIDto modifier(@PathVariable UUID id, @Valid @RequestBody ExigenceModificationSaisie saisie) {
+        return service.modifier(id, saisie);
+    }
+
+    @PatchMapping("/{id}/statut")
+    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_VALIDATE + "')")
+    public ExigencePIDto changerStatut(@PathVariable UUID id, @Valid @RequestBody ExigenceStatutSaisie saisie) {
+        return service.changerStatut(id, saisie);
+    }
+}

@@ -1,8 +1,8 @@
 package com.qualiapproche.contexte.pip.integration;
 
-import com.qualiapproche.contexte.pip.registre.PartieInteresseeRepository;
-import com.qualiapproche.contexte.pip.registre.PartieInteresseeResumeDto;
-import com.qualiapproche.contexte.pip.registre.StatutPI;
+import com.qualiapproche.contexte.pip.dto.PartieInteresseeResumeDto;
+import com.qualiapproche.contexte.pip.enumeration.StatutPI;
+import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
