@@ -1,0 +1,46 @@
+package com.qualiapproche.contexte.pip.registre;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Year;
+
+@Component
+public class NumerotationPI {
+
+    private final SerieNumeroRepository serieRepo;
+
+    public NumerotationPI(SerieNumeroRepository serieRepo) {
+        this.serieRepo = serieRepo;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String prochainPI() {
+        return formater("PI", "PI-");
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String prochainExigence() {
+        return formater("EXI", "EXI-");
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String prochainRevue() {
+        return formater("REV", "REV-PI-");
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String prochainConflit() {
+        return formater("CONF", "CONF-");
+    }
+
+    private String formater(String base, String prefixe) {
+        int annee = Year.now().getValue();
+        String cle = base + "-" + annee;
+        SerieNumero serie = serieRepo.trouverAvecVerrou(cle)
+                .orElseGet(() -> serieRepo.save(new SerieNumero(cle)));
+        long num = serie.incrementerEtObtenir();
+        return prefixe + annee + "-" + String.format("%03d", num);
+    }
+}

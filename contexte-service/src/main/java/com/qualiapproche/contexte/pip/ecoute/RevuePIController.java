@@ -1,0 +1,56 @@
+package com.qualiapproche.contexte.pip.ecoute;
+
+import com.qualiapproche.common.annotation.RequirePermissions;
+import com.qualiapproche.common.config.PermissionChecker;
+import com.qualiapproche.contexte.pip.registre.PermissionsPIP;
+import com.qualiapproche.contexte.pip.registre.UrlsPIP;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping(UrlsPIP.REVUES)
+@RequirePermissions(
+        create = {PermissionsPIP.PI_MONITOR},
+        update = {PermissionsPIP.PI_MONITOR},
+        read   = {PermissionsPIP.PI_READ})
+public class RevuePIController {
+
+    private final RevuePIService service;
+    private final PermissionChecker perm;
+
+    public RevuePIController(RevuePIService service, PermissionChecker perm) {
+        this.service = service;
+        this.perm = perm;
+    }
+
+    @GetMapping
+    @PreAuthorize("@perm.canRead(this)")
+    public Page<RevuePIResumeDto> lister(Pageable pageable) {
+        return service.lister(pageable);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("@perm.canRead(this)")
+    public RevuePIDto lire(@PathVariable UUID id) {
+        return service.lire(id);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.canCreate(this)")
+    public RevuePIDto creer(@Valid @RequestBody RevueSaisie saisie) {
+        return service.creer(saisie);
+    }
+
+    @PostMapping("/{id}/cloturer")
+    @PreAuthorize("@perm.canUpdate(this)")
+    public RevuePIDto cloturer(@PathVariable UUID id, @Valid @RequestBody ConclusionRevueSaisie saisie) {
+        return service.cloturer(id, saisie);
+    }
+}

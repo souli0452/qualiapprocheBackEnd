@@ -1,0 +1,94 @@
+package com.qualiapproche.contexte.pip.registre;
+
+import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.parametrage.DirectionCourante;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+@Service
+public class ExigencePIService {
+
+    private final ExigencePIRepository exiRepo;
+    private final PartieInteresseeRepository piRepo;
+    private final NumerotationPI numerotation;
+
+    public ExigencePIService(ExigencePIRepository exiRepo,
+                             PartieInteresseeRepository piRepo,
+                             NumerotationPI numerotation) {
+        this.exiRepo = exiRepo;
+        this.piRepo = piRepo;
+        this.numerotation = numerotation;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ExigencePIResumeDto> lister(Pageable pageable) {
+        UUID dir = DirectionCourante.exiger();
+        return exiRepo.findByDirectionId(dir, pageable).map(ExigencePIResumeDto::de);
+    }
+
+    @Transactional(readOnly = true)
+    public ExigencePIDto lire(UUID id) {
+        UUID dir = DirectionCourante.exiger();
+        return ExigencePIDto.de(trouver(id, dir));
+    }
+
+    @Transactional
+    public ExigencePIDto creer(ExigenceCreationSaisie saisie) {
+        UUID dir = DirectionCourante.exiger();
+        PartieInteressee pi = piRepo.findById(saisie.partieInteresseeId())
+                .filter(p -> dir.equals(p.getDirectionId()))
+                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
+        String ref = numerotation.prochainExigence();
+        ExigencePI exi = ExigencePI.builder()
+                .reference(ref)
+                .partieInteresseeId(pi.getId())
+                .partieInteresseeDenomination(pi.getDenomination())
+                .libelle(saisie.libelle())
+                .description(saisie.description())
+                .nature(saisie.nature())
+                .statut(StatutExigence.PROPOSEE)
+                .dateEcheance(saisie.dateEcheance())
+                .priorite(saisie.priorite())
+                .arbitrageDirectionRequis(saisie.nature().imperativeArbitrage())
+                .observations(saisie.observations())
+                .build();
+        return ExigencePIDto.de(exiRepo.save(exi));
+    }
+
+    @Transactional
+    public ExigencePIDto modifier(UUID id, ExigenceModificationSaisie saisie) {
+        UUID dir = DirectionCourante.exiger();
+        ExigencePI exi = trouver(id, dir);
+        if (!exi.peutEtreModifiee()) {
+            throw new BusinessException("L'exigence ne peut plus être modifiée dans son statut actuel", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+        exi.setLibelle(saisie.libelle());
+        exi.setDescription(saisie.description());
+        exi.setDateEcheance(saisie.dateEcheance());
+        exi.setPriorite(saisie.priorite());
+        exi.setObservations(saisie.observations());
+        return ExigencePIDto.de(exiRepo.save(exi));
+    }
+
+    @Transactional
+    public ExigencePIDto changerStatut(UUID id, ExigenceStatutSaisie saisie) {
+        UUID dir = DirectionCourante.exiger();
+        ExigencePI exi = trouver(id, dir);
+        if (saisie.statut() == StatutExigence.OBSOLETE) {
+            exi.setMotifObsolescence(saisie.motif());
+        }
+        exi.setStatut(saisie.statut());
+        return ExigencePIDto.de(exiRepo.save(exi));
+    }
+
+    private ExigencePI trouver(UUID id, UUID directionId) {
+        return exiRepo.findById(id)
+                .filter(e -> directionId.equals(e.getDirectionId()))
+                .orElseThrow(() -> new BusinessException("Exigence introuvable", HttpStatus.NOT_FOUND));
+    }
+}
