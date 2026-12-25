@@ -37,6 +37,21 @@ public class NumerotationPI {
         return formater("CONF", "CONF-");
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String prochainReleve() {
+        return formater("REL", "REL-PI-");
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String prochainCampagne() {
+        return formater("CAMP", "CAMP-PI-");
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String prochainAction() {
+        return formater("ACT", "ACT-PI-");
+    }
+
     private String formater(String base, String prefixe) {
         int annee = Year.now().getValue();
         String cle = base + "-" + annee;

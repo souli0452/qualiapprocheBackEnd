@@ -263,6 +263,24 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         } else {
             log.info("Default RESULTAT_MESURE workflow already exists.");
         }
+
+        if (workflowRepository.findByResourceType("PI_QUALIFICATION").isEmpty()) {
+            log.info("No default PI_QUALIFICATION workflow found. Creating one...");
+            workflowRepository.save(circuitQualificationPI());
+            log.info("Default PI_QUALIFICATION workflow created successfully.");
+        }
+
+        if (workflowRepository.findByResourceType("PI_REVUE").isEmpty()) {
+            log.info("No default PI_REVUE workflow found. Creating one...");
+            workflowRepository.save(circuitRevuePeriodique());
+            log.info("Default PI_REVUE workflow created successfully.");
+        }
+
+        if (workflowRepository.findByResourceType("PI_CONFLIT").isEmpty()) {
+            log.info("No default PI_CONFLIT workflow found. Creating one...");
+            workflowRepository.save(circuitArbitrageConflit());
+            log.info("Default PI_CONFLIT workflow created successfully.");
+        }
     }
 
     /**
@@ -1621,6 +1639,7 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         };
     }
 
+<<<<<<< HEAD
     // Faits déclarés par contexte-service (FaitsDeLEnjeu).
     static final String FAIT_ENJEU_FICHE_COMPLETE = "ENJEU_FICHE_COMPLETE";
     static final String FAIT_ENJEU_EVALUATION_COMPLETE = "ENJEU_EVALUATION_COMPLETE";
@@ -2010,5 +2029,165 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .icon(icone)
                 .severity(couleur)
                 .build();
+    }
+
+    static Workflow circuitQualificationPI() {
+        Workflow workflow = Workflow.builder()
+                .nom("Circuit qualification PI")
+                .description("Circuit de qualification d'une partie intéressée (pertinence + exigences)")
+                .resourceType("PI_QUALIFICATION")
+                .build();
+
+        WorkflowStep analyse = WorkflowStep.builder()
+                .code("PI_ANALYSE")
+                .nomEtape("Analyse de pertinence")
+                .stepOrder(1)
+                .etatTraitement("PI_ANALYSE")
+                .description("Évaluation de la pertinence et identification des exigences")
+                .responsableRole("PILOTE")
+                .build();
+
+        WorkflowStep validation = WorkflowStep.builder()
+                .code("PI_VALIDATION")
+                .nomEtape("Validation")
+                .stepOrder(2)
+                .etatTraitement("PI_VALIDATION")
+                .description("Validation de la qualification par le responsable qualité")
+                .responsableRole("RESPONSABLE_QUALITE")
+                .build();
+
+        analyse.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(analyse).toStep(validation)
+                .decision(StepDecision.APPROUVE).label("Soumettre pour validation")
+                .icon("pi pi-send").severity(SeveriteAction.INFO).build());
+
+        validation.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(validation).toStep(analyse)
+                .decision(StepDecision.REJETE).label("Retourner pour révision")
+                .icon("pi pi-replay").severity(SeveriteAction.WARN).build());
+
+        validation.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(validation).toStep(null)
+                .decision(StepDecision.APPROUVE).label("Valider la qualification")
+                .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
+
+        workflow.getSteps().addAll(List.of(analyse, validation));
+        return workflow;
+    }
+
+    static Workflow circuitRevuePeriodique() {
+        Workflow workflow = Workflow.builder()
+                .nom("Circuit révue périodique PI")
+                .description("Circuit de révision périodique des parties intéressées")
+                .resourceType("PI_REVUE")
+                .build();
+
+        WorkflowStep preparation = WorkflowStep.builder()
+                .code("PI_REVUE_PREP")
+                .nomEtape("Préparation de la révue")
+                .stepOrder(1)
+                .etatTraitement("PI_REVUE_PREP")
+                .description("Collecte des données et préparation de la fiche de révue")
+                .responsableRole("PILOTE")
+                .build();
+
+        WorkflowStep revue = WorkflowStep.builder()
+                .code("PI_REVUE_TENUE")
+                .nomEtape("Tenue de la révue")
+                .stepOrder(2)
+                .etatTraitement("PI_REVUE_TENUE")
+                .description("Révue des interactions, des exigences et des prises en compte")
+                .responsableRole("RESPONSABLE_QUALITE")
+                .build();
+
+        WorkflowStep cloture = WorkflowStep.builder()
+                .code("PI_REVUE_CLOTURE")
+                .nomEtape("Clôture et décisions")
+                .stepOrder(3)
+                .etatTraitement("PI_REVUE_CLOTURE")
+                .description("Enregistrement des décisions et planification du prochain cycle")
+                .responsableRole("RESPONSABLE_QUALITE")
+                .build();
+
+        preparation.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(preparation).toStep(revue)
+                .decision(StepDecision.APPROUVE).label("Lancer la révue")
+                .icon("pi pi-send").severity(SeveriteAction.INFO).build());
+
+        revue.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(revue).toStep(cloture)
+                .decision(StepDecision.APPROUVE).label("Clôturer la révue")
+                .icon("pi pi-check").severity(SeveriteAction.SUCCESS).build());
+
+        revue.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(revue).toStep(preparation)
+                .decision(StepDecision.REJETE).label("Retourner en préparation")
+                .icon("pi pi-replay").severity(SeveriteAction.WARN).build());
+
+        cloture.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(cloture).toStep(null)
+                .decision(StepDecision.APPROUVE).label("Enregistrer et clore")
+                .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
+
+        workflow.getSteps().addAll(List.of(preparation, revue, cloture));
+        return workflow;
+    }
+
+    static Workflow circuitArbitrageConflit() {
+        Workflow workflow = Workflow.builder()
+                .nom("Circuit arbitrage / conflit PI")
+                .description("Circuit de traitement des conflits et désaccords avec les parties intéressées")
+                .resourceType("PI_CONFLIT")
+                .build();
+
+        WorkflowStep instruction = WorkflowStep.builder()
+                .code("PI_CONFLIT_INSTRUCT")
+                .nomEtape("Instruction")
+                .stepOrder(1)
+                .etatTraitement("PI_CONFLIT_INSTRUCT")
+                .description("Instruction du dossier de conflit et analyse des positions")
+                .responsableRole("PILOTE")
+                .build();
+
+        WorkflowStep arbitrage = WorkflowStep.builder()
+                .code("PI_CONFLIT_ARBITRAGE")
+                .nomEtape("Arbitrage")
+                .stepOrder(2)
+                .etatTraitement("PI_CONFLIT_ARBITRAGE")
+                .description("Décision d'arbitrage par le responsable qualité")
+                .responsableRole("RESPONSABLE_QUALITE")
+                .build();
+
+        WorkflowStep notification = WorkflowStep.builder()
+                .code("PI_CONFLIT_NOTIF")
+                .nomEtape("Notification")
+                .stepOrder(3)
+                .etatTraitement("PI_CONFLIT_NOTIF")
+                .description("Notification de la décision à la partie intéressée et clôture")
+                .responsableRole("PILOTE")
+                .build();
+
+        instruction.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(instruction).toStep(arbitrage)
+                .decision(StepDecision.APPROUVE).label("Soumettre à l'arbitrage")
+                .icon("pi pi-send").severity(SeveriteAction.INFO).build());
+
+        arbitrage.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(arbitrage).toStep(notification)
+                .decision(StepDecision.APPROUVE).label("Rendre la décision")
+                .icon("pi pi-gavel").severity(SeveriteAction.SUCCESS).build());
+
+        arbitrage.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(arbitrage).toStep(instruction)
+                .decision(StepDecision.REJETE).label("Retourner pour complément")
+                .icon("pi pi-replay").severity(SeveriteAction.WARN).build());
+
+        notification.getTransitions().add(WorkflowTransition.builder()
+                .fromStep(notification).toStep(null)
+                .decision(StepDecision.APPROUVE).label("Clore le dossier")
+                .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
+
+        workflow.getSteps().addAll(List.of(instruction, arbitrage, notification));
+        return workflow;
     }
 }

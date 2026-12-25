@@ -11,6 +11,13 @@ public final class UrlsPIP {
     public static final String CONFIG          = BASE + "/config";
     public static final String CRITERES        = BASE + "/criteres";
     public static final String REFERENTIEL     = BASE + "/referentiel";
+    public static final String RELEVES         = BASE + "/releves";
+    public static final String PRISES_EN_COMPTE = BASE + "/prises-en-compte";
+    public static final String ACTIONS         = BASE + "/actions";
+    public static final String CAMPAGNES       = BASE + "/campagnes";
+    public static final String LIENS_ENJEUX    = BASE + "/liens/enjeux";
+    public static final String LIENS_RO        = BASE + "/liens/risques";
+    public static final String SYNTHESES       = BASE + "/syntheses";
 
     private UrlsPIP() {}
 }
