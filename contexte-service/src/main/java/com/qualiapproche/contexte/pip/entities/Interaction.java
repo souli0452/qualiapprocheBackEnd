@@ -2,7 +2,6 @@ package com.qualiapproche.contexte.pip.entities;
 
 import com.qualiapproche.common.base.AuditEntity;
 import com.qualiapproche.contexte.pip.enumeration.TypeInteraction;
-import com.qualiapproche.contexte.pip.enumeration.TypeRelance;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -40,7 +39,7 @@ public class Interaction extends AuditEntity {
     private UUID campagneId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "type_interaction", length = 20, nullable = false)
+    @Column(name = "type_interaction", length = 30, nullable = false)
     private TypeInteraction typeInteraction;
 
     @Column(name = "date_interaction", nullable = false)
@@ -54,10 +53,6 @@ public class Interaction extends AuditEntity {
 
     @Column(name = "est_relance", nullable = false)
     private boolean estRelance;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "type_relance", length = 20)
-    private TypeRelance typeRelance;
 
     @Column(name = "observations", columnDefinition = "TEXT")
     private String observations;

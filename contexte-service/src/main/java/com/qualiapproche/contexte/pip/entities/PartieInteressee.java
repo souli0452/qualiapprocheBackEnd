@@ -1,9 +1,15 @@
 package com.qualiapproche.contexte.pip.entities;
 
 import com.qualiapproche.common.base.AuditEntity;
-import com.qualiapproche.contexte.pip.enumeration.QuadrantMendelow;
+import com.qualiapproche.contexte.pip.enumeration.Attitude;
+import com.qualiapproche.contexte.pip.enumeration.FrequenceEchange;
+import com.qualiapproche.contexte.pip.enumeration.MethodePertinence;
+import com.qualiapproche.contexte.pip.enumeration.NaturePI;
+import com.qualiapproche.contexte.pip.enumeration.Pertinence;
+import com.qualiapproche.contexte.pip.enumeration.Priorite;
+import com.qualiapproche.contexte.pip.enumeration.ResultatPropose;
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
-import com.qualiapproche.contexte.pip.enumeration.TypePartie;
+import com.qualiapproche.contexte.pip.enumeration.StrategieRelation;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,13 +22,16 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.UUID;
 
 @Entity
 @Table(name = "pip_partie_interessee",
         indexes = {
-                @Index(name = "idx_pi_direction", columnList = "direction_id"),
-                @Index(name = "idx_pi_statut",    columnList = "statut"),
+                @Index(name = "idx_pi_direction",  columnList = "direction_id"),
+                @Index(name = "idx_pi_statut",     columnList = "statut"),
                 @Index(name = "idx_pi_reference",  columnList = "reference", unique = true)
         })
 @Getter
@@ -41,8 +50,17 @@ public class PartieInteressee extends AuditEntity {
     private String acronyme;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "type_partie", length = 20, nullable = false)
-    private TypePartie typePartie;
+    @Column(name = "nature", length = 30, nullable = false)
+    private NaturePI nature;
+
+    @Column(name = "categorie_id")
+    private UUID categorieId;
+
+    @Column(name = "description", columnDefinition = "TEXT")
+    private String description;
+
+    @Column(name = "segments", columnDefinition = "TEXT")
+    private String segments;
 
     @Column(name = "secteur_activite", length = 100)
     private String secteurActivite;
@@ -53,32 +71,72 @@ public class PartieInteressee extends AuditEntity {
     @Column(name = "site_web", length = 255)
     private String siteWeb;
 
-    /** Coordonnées masquées si confidentiel = true et appelant sans PI_CONFIDENTIAL */
     @Column(name = "coordonnees", length = 500)
     private String coordonnees;
 
-    /** Interlocuteur principal — masqué si confidentiel */
     @Column(name = "interlocuteur", length = 200)
     private String interlocuteur;
 
-    @Column(name = "confidentiel", nullable = false)
-    private boolean confidentiel;
+    @Column(name = "fournisseur_ref_id")
+    private UUID fournisseurRefId;
 
-    @Column(name = "note_influence")
-    private Integer noteInfluence;
+    @Column(name = "fournisseur_lib", length = 200)
+    private String fournisseurLib;
 
-    @Column(name = "note_interet")
-    private Integer noteInteret;
+    @Column(name = "responsable_id")
+    private UUID responsableId;
+
+    @Column(name = "responsable_surveillance_id")
+    private UUID responsableSurveillanceId;
+
+    @Column(name = "pouvoir")
+    private Integer pouvoir;
+
+    @Column(name = "interet")
+    private Integer interet;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "quadrant_mendelow", length = 30)
-    private QuadrantMendelow quadrantMendelow;
+    @Column(name = "attitude", length = 20)
+    private Attitude attitude;
 
-    @Column(name = "score_pertinence")
-    private Integer scorePertinence;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "strategie_relation", length = 30)
+    private StrategieRelation strategieRelation;
 
-    @Column(name = "pertinente_de_droit", nullable = false)
-    private boolean pertinenteDeDroit;
+    @Column(name = "motif_strategie", columnDefinition = "TEXT")
+    private String motifStrategie;
+
+    @Column(name = "canaux", columnDefinition = "TEXT")
+    private String canaux;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "frequence_echange", length = 20)
+    private FrequenceEchange frequenceEchange;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "methode_evaluation", length = 30)
+    private MethodePertinence methodeEvaluation;
+
+    @Column(name = "score", precision = 5, scale = 2)
+    private BigDecimal score;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "resultat_propose", length = 20)
+    private ResultatPropose resultatPropose;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pertinence", length = 20)
+    private Pertinence pertinence;
+
+    @Column(name = "justification", columnDefinition = "TEXT")
+    private String justification;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "priorite", length = 10)
+    private Priorite priorite;
+
+    @Column(name = "confidentiel", nullable = false)
+    private boolean confidentiel;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", length = 20, nullable = false)
@@ -86,6 +144,15 @@ public class PartieInteressee extends AuditEntity {
 
     @Column(name = "date_prochaine_revue")
     private LocalDate dateProchainerRevue;
+
+    @Column(name = "derniere_revue")
+    private LocalDate derniereRevue;
+
+    @Column(name = "archive", nullable = false)
+    private boolean archive;
+
+    @Column(name = "motif_archivage", length = 500)
+    private String motifArchivage;
 
     @Column(name = "motif_rejet", length = 500)
     private String motifRejet;
@@ -97,20 +164,24 @@ public class PartieInteressee extends AuditEntity {
     @Column(name = "version", nullable = false)
     private long version;
 
-    public void mettreAJourQuadrant() {
-        if (noteInfluence != null && noteInteret != null) {
-            this.quadrantMendelow = QuadrantMendelow.calculer(noteInfluence, noteInteret);
-        }
-    }
-
     public boolean peutEtreModifiee() {
-        return statut != null && statut.modifiable();
+        return statut != null && statut.modifiable() && !archive;
     }
 
-    public void qualifier(int scorePertinence, boolean pertinenteDeDroit, QuadrantMendelow quadrant) {
-        this.scorePertinence = scorePertinence;
-        this.pertinenteDeDroit = pertinenteDeDroit;
-        this.quadrantMendelow = quadrant;
-        this.statut = pertinenteDeDroit || scorePertinence >= 50 ? StatutPI.QUALIFIEE : StatutPI.A_QUALIFIER;
+    /**
+     * Applique le résultat d'une évaluation de pertinence.
+     * Seuils spec RG-PI-020 : PERTINENTE ≥ 60, A_REEXAMINER [40,60[, NON_PERTINENTE < 40.
+     */
+    public void qualifier(BigDecimal scoreCalcule, boolean pertinenteDeDroit) {
+        this.score = scoreCalcule;
+        int scoreEntier = scoreCalcule.setScale(0, RoundingMode.HALF_UP).intValue();
+        if (pertinenteDeDroit || scoreEntier >= 60) {
+            this.pertinence = Pertinence.PERTINENTE;
+        } else if (scoreEntier >= 40) {
+            this.pertinence = Pertinence.A_REEXAMINER;
+        } else {
+            this.pertinence = Pertinence.NON_PERTINENTE;
+        }
+        this.statut = StatutPI.A_VALIDER;
     }
 }

@@ -60,11 +60,15 @@ public class ExigencePIService {
                 .partieInteresseeDenomination(pi.getDenomination())
                 .libelle(saisie.libelle())
                 .description(saisie.description())
-                .nature(saisie.nature())
-                .statut(StatutExigence.PROPOSEE)
+                .type(saisie.type())
+                .domaine(saisie.domaine())
+                .referenceTexte(saisie.referenceTexte())
+                .statut(StatutExigence.A_ANALYSER)
                 .dateEcheance(saisie.dateEcheance())
                 .priorite(saisie.priorite())
-                .arbitrageDirectionRequis(saisie.nature().imperativeArbitrage())
+                .arbitrageDirectionRequis(saisie.type().imperativeArbitrage())
+                .pertinente(true)
+                .lieClimat(false)
                 .observations(saisie.observations())
                 .build();
         return ExigencePIDto.de(exiRepo.save(exi));
@@ -80,7 +84,6 @@ public class ExigencePIService {
         exi.setLibelle(saisie.libelle());
         exi.setDescription(saisie.description());
         exi.setDateEcheance(saisie.dateEcheance());
-        exi.setPriorite(saisie.priorite());
         exi.setObservations(saisie.observations());
         return ExigencePIDto.de(exiRepo.save(exi));
     }

@@ -1,6 +1,8 @@
 package com.qualiapproche.contexte.pip.dto;
 
-import com.qualiapproche.contexte.pip.enumeration.NatureExigence;
+import com.qualiapproche.contexte.pip.enumeration.DomaineExigence;
+import com.qualiapproche.contexte.pip.enumeration.PrioriteExigence;
+import com.qualiapproche.contexte.pip.enumeration.TypeExigence;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -12,7 +14,9 @@ public record ExigenceCreationSaisie(
         @NotNull UUID partieInteresseeId,
         @NotBlank @Size(max = 300) String libelle,
         String description,
-        @NotNull NatureExigence nature,
+        @NotNull TypeExigence type,
+        DomaineExigence domaine,
+        @Size(max = 300) String referenceTexte,
         LocalDate dateEcheance,
-        Integer priorite,
-        String observations) {}
+        PrioriteExigence priorite,
+        String observations) { }

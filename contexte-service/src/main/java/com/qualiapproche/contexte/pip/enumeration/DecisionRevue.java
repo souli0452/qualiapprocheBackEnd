@@ -1,12 +1,14 @@
 package com.qualiapproche.contexte.pip.enumeration;
 
-public enum TypePartie implements Libelle {
-    INTERNE("Interne"),
-    EXTERNE("Externe");
+public enum DecisionRevue implements Libelle {
+    MAINTENIR("Maintenir"),
+    REVISER("Réviser"),
+    SUSPENDRE("Suspendre"),
+    ARCHIVER("Archiver");
 
     private final String libelle;
 
-    TypePartie(String libelle) {
+    DecisionRevue(String libelle) {
         this.libelle = libelle;
     }
 

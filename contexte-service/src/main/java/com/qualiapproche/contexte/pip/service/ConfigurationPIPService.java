@@ -46,17 +46,24 @@ public class ConfigurationPIPService {
         UUID dir = DirectionCourante.exiger();
         ConfigurationPIP config = configRepo.findByDirectionId(dir)
                 .orElseGet(() -> ConfigurationPIP.builder()
-                        .seuilPertinence(50)
-                        .periodiciteRevueMois(12)
+                        .seuilPertinente(60)
+                        .seuilAReexaminer(40)
+                        .freqHauteMois(6)
+                        .freqStandardMois(12)
+                        .freqNonPertinenteMois(24)
                         .delaiRelanceJours(30)
                         .activationsConflit(false)
                         .build());
-        config.setSeuilPertinence(saisie.seuilPertinence());
-        config.setPeriodiciteRevueMois(saisie.periodiciteRevueMois());
+        config.setSeuilPertinente(saisie.seuilPertinente());
+        config.setSeuilAReexaminer(saisie.seuilAReexaminer());
+        config.setFreqHauteMois(saisie.freqHauteMois());
+        config.setFreqStandardMois(saisie.freqStandardMois());
+        config.setFreqNonPertinenteMois(saisie.freqNonPertinenteMois());
         config.setDelaiRelanceJours(saisie.delaiRelanceJours());
         config.setResponsablePipId(saisie.responsablePipId());
         config.setResponsablePipNom(saisie.responsablePipNom());
         config.setActivationsConflit(saisie.activationsConflit());
+        config.setSeuilBudget(saisie.seuilBudget());
         config.setObservations(saisie.observations());
         return ConfigurationPIPDto.de(configRepo.save(config));
     }
@@ -66,8 +73,11 @@ public class ConfigurationPIPService {
         UUID dir = DirectionCourante.exiger();
         if (configRepo.findByDirectionId(dir).isEmpty()) {
             ConfigurationPIP config = ConfigurationPIP.builder()
-                    .seuilPertinence(50)
-                    .periodiciteRevueMois(12)
+                    .seuilPertinente(60)
+                    .seuilAReexaminer(40)
+                    .freqHauteMois(6)
+                    .freqStandardMois(12)
+                    .freqNonPertinenteMois(24)
                     .delaiRelanceJours(30)
                     .activationsConflit(false)
                     .build();
@@ -91,8 +101,9 @@ public class ConfigurationPIPService {
                 .orElseGet(CriterePertinence::new);
         c.setCode(saisie.code());
         c.setLibelle(saisie.libelle());
-        c.setDescription(saisie.description());
+        c.setAide(saisie.aide());
         c.setPoids(saisie.poids());
+        c.setDeterminant(saisie.determinant());
         c.setActif(saisie.actif());
         c.setOrdre(saisie.ordre());
         return CriterePertinenceDto.de(critereRepo.save(c));

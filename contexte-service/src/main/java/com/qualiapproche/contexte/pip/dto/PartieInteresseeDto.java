@@ -1,10 +1,13 @@
 package com.qualiapproche.contexte.pip.dto;
 
 import com.qualiapproche.contexte.pip.entities.PartieInteressee;
-import com.qualiapproche.contexte.pip.enumeration.QuadrantMendelow;
+import com.qualiapproche.contexte.pip.enumeration.NaturePI;
+import com.qualiapproche.contexte.pip.enumeration.Pertinence;
+import com.qualiapproche.contexte.pip.enumeration.Priorite;
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
-import com.qualiapproche.contexte.pip.enumeration.TypePartie;
+import com.qualiapproche.contexte.pip.enumeration.StrategieRelation;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -14,40 +17,42 @@ public record PartieInteresseeDto(
         String reference,
         String denomination,
         String acronyme,
-        TypePartie typePartie,
+        NaturePI nature,
         String secteurActivite,
         String pays,
         String siteWeb,
         String coordonnees,
         String interlocuteur,
         boolean confidentiel,
-        Integer noteInfluence,
-        Integer noteInteret,
-        QuadrantMendelow quadrantMendelow,
-        Integer scorePertinence,
-        boolean pertinenteDeDroit,
+        Integer pouvoir,
+        Integer interet,
+        BigDecimal score,
+        Pertinence pertinence,
+        StrategieRelation strategieRelation,
+        Priorite priorite,
         StatutPI statut,
         LocalDate dateProchainerRevue,
+        boolean archive,
         String observations,
         LocalDateTime createdAt) {
 
     public static PartieInteresseeDto de(PartieInteressee pi) {
         return new PartieInteresseeDto(
                 pi.getId(), pi.getReference(), pi.getDenomination(), pi.getAcronyme(),
-                pi.getTypePartie(), pi.getSecteurActivite(), pi.getPays(), pi.getSiteWeb(),
+                pi.getNature(), pi.getSecteurActivite(), pi.getPays(), pi.getSiteWeb(),
                 pi.getCoordonnees(), pi.getInterlocuteur(), pi.isConfidentiel(),
-                pi.getNoteInfluence(), pi.getNoteInteret(), pi.getQuadrantMendelow(),
-                pi.getScorePertinence(), pi.isPertinenteDeDroit(), pi.getStatut(),
-                pi.getDateProchainerRevue(), pi.getObservations(), pi.getCreatedAt());
+                pi.getPouvoir(), pi.getInteret(), pi.getScore(), pi.getPertinence(),
+                pi.getStrategieRelation(), pi.getPriorite(), pi.getStatut(),
+                pi.getDateProchainerRevue(), pi.isArchive(), pi.getObservations(), pi.getCreatedAt());
     }
 
     public static PartieInteresseeDto deMasque(PartieInteressee pi) {
         return new PartieInteresseeDto(
                 pi.getId(), pi.getReference(), pi.getDenomination(), pi.getAcronyme(),
-                pi.getTypePartie(), pi.getSecteurActivite(), pi.getPays(), pi.getSiteWeb(),
+                pi.getNature(), pi.getSecteurActivite(), pi.getPays(), pi.getSiteWeb(),
                 null, null, pi.isConfidentiel(),
-                pi.getNoteInfluence(), pi.getNoteInteret(), pi.getQuadrantMendelow(),
-                pi.getScorePertinence(), pi.isPertinenteDeDroit(), pi.getStatut(),
-                pi.getDateProchainerRevue(), pi.getObservations(), pi.getCreatedAt());
+                pi.getPouvoir(), pi.getInteret(), pi.getScore(), pi.getPertinence(),
+                pi.getStrategieRelation(), pi.getPriorite(), pi.getStatut(),
+                pi.getDateProchainerRevue(), pi.isArchive(), pi.getObservations(), pi.getCreatedAt());
     }
 }

@@ -24,15 +24,25 @@ import java.util.UUID;
 @NoArgsConstructor
 public class ConfigurationPIP extends AuditEntity {
 
-    /** Une configuration par direction — direction_id est déjà dans AuditEntity */
+    /** Seuil score (%) pour PERTINENTE (défaut 60) */
+    @Column(name = "seuil_pertinente", nullable = false)
+    private int seuilPertinente;
 
-    /** Seuil de score pour considérer une PI comme pertinente (défaut 50) */
-    @Column(name = "seuil_pertinence", nullable = false)
-    private int seuilPertinence;
+    /** Seuil score (%) pour A_REEXAMINER (défaut 40) */
+    @Column(name = "seuil_a_reexaminer", nullable = false)
+    private int seuilAReexaminer;
 
-    /** Délai en mois entre deux revues obligatoires (défaut 12) */
-    @Column(name = "periodicite_revue_mois", nullable = false)
-    private int periodiciteRevueMois;
+    /** Fréquence de revue en mois pour PI PERTINENTE à haute surveillance (défaut 6) */
+    @Column(name = "freq_haute_mois", nullable = false)
+    private int freqHauteMois;
+
+    /** Fréquence de revue en mois pour PI PERTINENTE standard (défaut 12) */
+    @Column(name = "freq_standard_mois", nullable = false)
+    private int freqStandardMois;
+
+    /** Fréquence de revue en mois pour PI NON_PERTINENTE (défaut 24) */
+    @Column(name = "freq_non_pertinente_mois", nullable = false)
+    private int freqNonPertinenteMois;
 
     /** Délai en jours avant échéance pour déclencher une relance (défaut 30) */
     @Column(name = "delai_relance_jours", nullable = false)
@@ -45,8 +55,13 @@ public class ConfigurationPIP extends AuditEntity {
     @Column(name = "responsable_pip_nom", length = 200)
     private String responsablePipNom;
 
+    /** Activation du circuit de gestion des conflits */
     @Column(name = "activations_conflit", nullable = false)
     private boolean activationsConflit;
+
+    /** Seuil budgétaire en centimes déclenchant un arbitrage direction (défaut 5 000 000) */
+    @Column(name = "seuil_budget")
+    private Long seuilBudget;
 
     @Column(name = "observations", columnDefinition = "TEXT")
     private String observations;

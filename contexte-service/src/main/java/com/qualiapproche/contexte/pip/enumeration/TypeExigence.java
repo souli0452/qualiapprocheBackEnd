@@ -1,15 +1,17 @@
 package com.qualiapproche.contexte.pip.enumeration;
 
-public enum NatureExigence implements Libelle {
+public enum TypeExigence implements Libelle {
     LEGALE("Légale"),
     REGLEMENTAIRE("Réglementaire"),
     CONTRACTUELLE("Contractuelle"),
     NORMATIVE("Normative"),
+    STRATEGIQUE("Stratégique"),
+    OPERATIONNELLE("Opérationnelle"),
     VOLONTAIRE("Volontaire");
 
     private final String libelle;
 
-    NatureExigence(String libelle) {
+    TypeExigence(String libelle) {
         this.libelle = libelle;
     }
 
@@ -18,8 +20,7 @@ public enum NatureExigence implements Libelle {
         return libelle;
     }
 
-    /** Exigence impérative dont le non-traitement déclenche un arbitrage direction. */
     public boolean imperativeArbitrage() {
-        return this == LEGALE || this == CONTRACTUELLE;
+        return this == LEGALE || this == REGLEMENTAIRE || this == CONTRACTUELLE;
     }
 }

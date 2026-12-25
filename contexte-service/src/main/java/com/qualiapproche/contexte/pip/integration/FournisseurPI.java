@@ -22,7 +22,7 @@ public class FournisseurPI implements IFournisseurPI {
     @Override
     @Transactional(readOnly = true)
     public List<PartieInteresseeResumeDto> listerPartiesActives(UUID directionId) {
-        return piRepo.findByDirectionIdAndStatut(directionId, StatutPI.ACTIVE)
+        return piRepo.findByDirectionIdAndStatut(directionId, StatutPI.PERTINENTE)
                 .stream()
                 .map(PartieInteresseeResumeDto::de)
                 .collect(Collectors.toList());

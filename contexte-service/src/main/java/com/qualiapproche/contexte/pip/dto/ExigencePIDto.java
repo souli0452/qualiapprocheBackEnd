@@ -1,8 +1,10 @@
 package com.qualiapproche.contexte.pip.dto;
 
 import com.qualiapproche.contexte.pip.entities.ExigencePI;
-import com.qualiapproche.contexte.pip.enumeration.NatureExigence;
+import com.qualiapproche.contexte.pip.enumeration.DomaineExigence;
+import com.qualiapproche.contexte.pip.enumeration.PrioriteExigence;
 import com.qualiapproche.contexte.pip.enumeration.StatutExigence;
+import com.qualiapproche.contexte.pip.enumeration.TypeExigence;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,10 +17,11 @@ public record ExigencePIDto(
         String partieInteresseeDenomination,
         String libelle,
         String description,
-        NatureExigence nature,
+        TypeExigence type,
+        DomaineExigence domaine,
         StatutExigence statut,
         LocalDate dateEcheance,
-        Integer priorite,
+        PrioriteExigence priorite,
         boolean arbitrageDirectionRequis,
         String motifObsolescence,
         String observations,
@@ -27,8 +30,8 @@ public record ExigencePIDto(
     public static ExigencePIDto de(ExigencePI e) {
         return new ExigencePIDto(
                 e.getId(), e.getReference(), e.getPartieInteresseeId(), e.getPartieInteresseeDenomination(),
-                e.getLibelle(), e.getDescription(), e.getNature(), e.getStatut(), e.getDateEcheance(),
-                e.getPriorite(), e.isArbitrageDirectionRequis(), e.getMotifObsolescence(),
-                e.getObservations(), e.getCreatedAt());
+                e.getLibelle(), e.getDescription(), e.getType(), e.getDomaine(), e.getStatut(),
+                e.getDateEcheance(), e.getPriorite(), e.isArbitrageDirectionRequis(),
+                e.getMotifObsolescence(), e.getObservations(), e.getCreatedAt());
     }
 }

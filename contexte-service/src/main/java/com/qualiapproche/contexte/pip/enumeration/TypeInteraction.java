@@ -6,6 +6,8 @@ public enum TypeInteraction implements Libelle {
     APPEL("Appel"),
     VISITE("Visite"),
     ENQUETE("Enquête"),
+    COURRIER("Courrier"),
+    COMMUNICATION_POLITIQUE("Communication politique"),
     AUTRE("Autre");
 
     private final String libelle;

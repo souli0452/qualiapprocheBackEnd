@@ -1,12 +1,14 @@
 package com.qualiapproche.contexte.pip.enumeration;
 
-public enum TypeRelance implements Libelle {
-    RAPPEL_NORMAL("Rappel normal"),
-    ALERTE_DIRECTION("Alerte direction");
+public enum PrioriteExigence implements Libelle {
+    CRITIQUE("Critique"),
+    HAUTE("Haute"),
+    NORMALE("Normale"),
+    BASSE("Basse");
 
     private final String libelle;
 
-    TypeRelance(String libelle) {
+    PrioriteExigence(String libelle) {
         this.libelle = libelle;
     }
 

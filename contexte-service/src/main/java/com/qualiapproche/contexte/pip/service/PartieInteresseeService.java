@@ -5,7 +5,6 @@ import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.contexte.pip.dto.EvalPertinenceSaisie;
 import com.qualiapproche.contexte.pip.dto.EvaluationPertinenceDto;
 import com.qualiapproche.contexte.pip.dto.NoteCritereDto;
-import com.qualiapproche.contexte.pip.dto.NoteSaisie;
 import com.qualiapproche.contexte.pip.dto.PICreationSaisie;
 import com.qualiapproche.contexte.pip.dto.PIModificationSaisie;
 import com.qualiapproche.contexte.pip.dto.PartieInteresseeDto;
@@ -14,7 +13,7 @@ import com.qualiapproche.contexte.pip.entities.CriterePertinence;
 import com.qualiapproche.contexte.pip.entities.EvaluationPertinence;
 import com.qualiapproche.contexte.pip.entities.NoteCritere;
 import com.qualiapproche.contexte.pip.entities.PartieInteressee;
-import com.qualiapproche.contexte.pip.enumeration.QuadrantMendelow;
+import com.qualiapproche.contexte.pip.enumeration.Pertinence;
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
 import com.qualiapproche.contexte.pip.repository.CriterePertinenceRepository;
 import com.qualiapproche.contexte.pip.repository.EvaluationPertinenceRepository;
@@ -81,7 +80,7 @@ public class PartieInteresseeService {
                 .reference(ref)
                 .denomination(saisie.denomination())
                 .acronyme(saisie.acronyme())
-                .typePartie(saisie.typePartie())
+                .nature(saisie.nature())
                 .secteurActivite(saisie.secteurActivite())
                 .pays(saisie.pays())
                 .siteWeb(saisie.siteWeb())
@@ -89,7 +88,7 @@ public class PartieInteresseeService {
                 .interlocuteur(saisie.interlocuteur())
                 .confidentiel(saisie.confidentiel())
                 .statut(StatutPI.BROUILLON)
-                .pertinenteDeDroit(false)
+                .archive(false)
                 .observations(saisie.observations())
                 .build();
         return PartieInteresseeDto.de(piRepo.save(pi));
@@ -134,13 +133,12 @@ public class PartieInteresseeService {
             throw new BusinessException("Aucun critère de pertinence actif configuré", HttpStatus.UNPROCESSABLE_ENTITY);
         }
         CalculPertinence.ResultatCalcul resultat = calcul.calculer(criteres, saisie.notes());
-        QuadrantMendelow quadrant = QuadrantMendelow.calculer(saisie.noteInfluence(), saisie.noteInteret());
 
         EvaluationPertinence eval = EvaluationPertinence.builder()
                 .partieInteresseeId(pi.getId())
                 .partieInteresseeDenomination(pi.getDenomination())
                 .dateEvaluation(saisie.dateEvaluation())
-                .score(resultat.score())
+                .score(resultat.score().intValue())
                 .pertinenteDeDroit(resultat.pertinenteDeDroit())
                 .noteInfluence(saisie.noteInfluence())
                 .noteInteret(saisie.noteInteret())
@@ -166,7 +164,9 @@ public class PartieInteresseeService {
         }).collect(Collectors.toList());
         noteRepo.saveAll(notesEntites);
 
-        pi.qualifier(resultat.score(), resultat.pertinenteDeDroit(), quadrant);
+        pi.setPouvoir(saisie.noteInfluence());
+        pi.setInteret(saisie.noteInteret());
+        pi.qualifier(resultat.score(), resultat.pertinenteDeDroit());
         piRepo.save(pi);
 
         List<NoteCritereDto> noteDtos = notesEntites.stream().map(NoteCritereDto::de).collect(Collectors.toList());
@@ -177,10 +177,19 @@ public class PartieInteresseeService {
     public PartieInteresseeDto valider(UUID id) {
         UUID dir = DirectionCourante.exiger();
         PartieInteressee pi = trouver(id, dir);
-        if (pi.getStatut() != StatutPI.A_QUALIFIER && pi.getStatut() != StatutPI.QUALIFIEE) {
-            throw new BusinessException("La partie intéressée doit être qualifiée pour être validée", HttpStatus.UNPROCESSABLE_ENTITY);
+        if (pi.getStatut() != StatutPI.A_VALIDER) {
+            throw new BusinessException("La partie intéressée doit être en attente de validation", HttpStatus.UNPROCESSABLE_ENTITY);
         }
-        pi.setStatut(StatutPI.ACTIVE);
+        StatutPI nouveauStatut;
+        Pertinence p = pi.getPertinence();
+        if (p == Pertinence.PERTINENTE) {
+            nouveauStatut = StatutPI.PERTINENTE;
+        } else if (p == Pertinence.A_REEXAMINER) {
+            nouveauStatut = StatutPI.A_REEXAMINER;
+        } else {
+            nouveauStatut = StatutPI.NON_PERTINENTE;
+        }
+        pi.setStatut(nouveauStatut);
         return PartieInteresseeDto.de(piRepo.save(pi));
     }
 
@@ -197,7 +206,7 @@ public class PartieInteresseeService {
     public PartieInteresseeDto archiver(UUID id) {
         UUID dir = DirectionCourante.exiger();
         PartieInteressee pi = trouver(id, dir);
-        pi.setStatut(StatutPI.ARCHIVEE);
+        pi.setArchive(true);
         return PartieInteresseeDto.de(piRepo.save(pi));
     }
 
