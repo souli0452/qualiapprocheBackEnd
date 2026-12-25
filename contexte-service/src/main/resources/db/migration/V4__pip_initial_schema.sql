@@ -1,18 +1,17 @@
 -- =============================================================================
 -- V4 : Schéma initial du module PIP (Parties Intéressées Pertinentes)
 -- ISO 9001:2026 §4.2 — contexte-service
+-- Idempotent : CREATE TABLE / INDEX IF NOT EXISTS
 -- =============================================================================
 
--- Numérotation des séries (sans directionId — clé métier unique)
-CREATE TABLE pip_serie_numero (
+CREATE TABLE IF NOT EXISTS pip_serie_numero (
     cle     VARCHAR(40) NOT NULL,
     valeur  BIGINT      NOT NULL DEFAULT 0,
     version BIGINT      NOT NULL DEFAULT 0,
     CONSTRAINT pk_pip_serie_numero PRIMARY KEY (cle)
 );
 
--- Configuration PIP par direction
-CREATE TABLE pip_configuration (
+CREATE TABLE IF NOT EXISTS pip_configuration (
     id                        UUID        NOT NULL,
     direction_id              UUID        NOT NULL,
     seuil_pertinente          INTEGER     NOT NULL DEFAULT 60,
@@ -33,10 +32,9 @@ CREATE TABLE pip_configuration (
     updated_by                UUID,
     CONSTRAINT pk_pip_configuration PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX idx_pipconf_direction ON pip_configuration (direction_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pipconf_direction ON pip_configuration (direction_id);
 
--- Critères de pertinence par direction
-CREATE TABLE pip_critere_pertinence (
+CREATE TABLE IF NOT EXISTS pip_critere_pertinence (
     id           UUID         NOT NULL,
     direction_id UUID         NOT NULL,
     code         VARCHAR(10)  NOT NULL,
@@ -54,10 +52,9 @@ CREATE TABLE pip_critere_pertinence (
     CONSTRAINT pk_pip_critere_pertinence PRIMARY KEY (id),
     CONSTRAINT uq_cp_code_direction UNIQUE (code, direction_id)
 );
-CREATE INDEX idx_cp_direction ON pip_critere_pertinence (direction_id);
+CREATE INDEX IF NOT EXISTS idx_cp_direction ON pip_critere_pertinence (direction_id);
 
--- Parties intéressées
-CREATE TABLE pip_partie_interessee (
+CREATE TABLE IF NOT EXISTS pip_partie_interessee (
     id                            UUID         NOT NULL,
     direction_id                  UUID         NOT NULL,
     reference                     VARCHAR(20)  NOT NULL,
@@ -105,11 +102,10 @@ CREATE TABLE pip_partie_interessee (
     CONSTRAINT pk_pip_partie_interessee PRIMARY KEY (id),
     CONSTRAINT uq_pi_reference UNIQUE (reference)
 );
-CREATE INDEX idx_pi_direction ON pip_partie_interessee (direction_id);
-CREATE INDEX idx_pi_statut    ON pip_partie_interessee (statut);
+CREATE INDEX IF NOT EXISTS idx_pi_direction ON pip_partie_interessee (direction_id);
+CREATE INDEX IF NOT EXISTS idx_pi_statut    ON pip_partie_interessee (statut);
 
--- Évaluations de pertinence (immuables)
-CREATE TABLE pip_evaluation_pertinence (
+CREATE TABLE IF NOT EXISTS pip_evaluation_pertinence (
     id                            UUID    NOT NULL,
     direction_id                  UUID    NOT NULL,
     partie_interessee_id          UUID    NOT NULL,
@@ -126,11 +122,10 @@ CREATE TABLE pip_evaluation_pertinence (
     updated_by                    UUID,
     CONSTRAINT pk_pip_evaluation_pertinence PRIMARY KEY (id)
 );
-CREATE INDEX idx_ep_pi        ON pip_evaluation_pertinence (partie_interessee_id);
-CREATE INDEX idx_ep_direction  ON pip_evaluation_pertinence (direction_id);
+CREATE INDEX IF NOT EXISTS idx_ep_pi       ON pip_evaluation_pertinence (partie_interessee_id);
+CREATE INDEX IF NOT EXISTS idx_ep_direction ON pip_evaluation_pertinence (direction_id);
 
--- Notes par critère (rattachées à une évaluation)
-CREATE TABLE pip_note_critere (
+CREATE TABLE IF NOT EXISTS pip_note_critere (
     id                        UUID         NOT NULL,
     direction_id              UUID         NOT NULL,
     evaluation_pertinence_id  UUID         NOT NULL,
@@ -146,11 +141,10 @@ CREATE TABLE pip_note_critere (
     updated_by                UUID,
     CONSTRAINT pk_pip_note_critere PRIMARY KEY (id)
 );
-CREATE INDEX idx_nc_eval      ON pip_note_critere (evaluation_pertinence_id);
-CREATE INDEX idx_nc_direction  ON pip_note_critere (direction_id);
+CREATE INDEX IF NOT EXISTS idx_nc_eval      ON pip_note_critere (evaluation_pertinence_id);
+CREATE INDEX IF NOT EXISTS idx_nc_direction ON pip_note_critere (direction_id);
 
--- Exigences des parties intéressées
-CREATE TABLE pip_exigence (
+CREATE TABLE IF NOT EXISTS pip_exigence (
     id                              UUID         NOT NULL,
     direction_id                    UUID         NOT NULL,
     reference                       VARCHAR(20)  NOT NULL,
@@ -187,12 +181,11 @@ CREATE TABLE pip_exigence (
     CONSTRAINT pk_pip_exigence PRIMARY KEY (id),
     CONSTRAINT uq_exi_reference UNIQUE (reference)
 );
-CREATE INDEX idx_exi_direction ON pip_exigence (direction_id);
-CREATE INDEX idx_exi_pi        ON pip_exigence (partie_interessee_id);
-CREATE INDEX idx_exi_statut    ON pip_exigence (statut);
+CREATE INDEX IF NOT EXISTS idx_exi_direction ON pip_exigence (direction_id);
+CREATE INDEX IF NOT EXISTS idx_exi_pi        ON pip_exigence (partie_interessee_id);
+CREATE INDEX IF NOT EXISTS idx_exi_statut    ON pip_exigence (statut);
 
--- Plans de prise en compte des exigences
-CREATE TABLE pip_plan_prise_en_compte (
+CREATE TABLE IF NOT EXISTS pip_plan_prise_en_compte (
     id                            UUID         NOT NULL,
     direction_id                  UUID         NOT NULL,
     exigence_id                   UUID         NOT NULL,
@@ -214,12 +207,11 @@ CREATE TABLE pip_plan_prise_en_compte (
     updated_by                    UUID,
     CONSTRAINT pk_pip_plan_prise_en_compte PRIMARY KEY (id)
 );
-CREATE INDEX idx_plan_direction ON pip_plan_prise_en_compte (direction_id);
-CREATE INDEX idx_plan_exigence  ON pip_plan_prise_en_compte (exigence_id);
-CREATE INDEX idx_plan_pi        ON pip_plan_prise_en_compte (partie_interessee_id);
+CREATE INDEX IF NOT EXISTS idx_plan_direction ON pip_plan_prise_en_compte (direction_id);
+CREATE INDEX IF NOT EXISTS idx_plan_exigence  ON pip_plan_prise_en_compte (exigence_id);
+CREATE INDEX IF NOT EXISTS idx_plan_pi        ON pip_plan_prise_en_compte (partie_interessee_id);
 
--- Campagnes d'écoute
-CREATE TABLE pip_campagne_ecoute (
+CREATE TABLE IF NOT EXISTS pip_campagne_ecoute (
     id               UUID         NOT NULL,
     direction_id     UUID         NOT NULL,
     libelle          VARCHAR(200) NOT NULL,
@@ -237,10 +229,9 @@ CREATE TABLE pip_campagne_ecoute (
     updated_by       UUID,
     CONSTRAINT pk_pip_campagne_ecoute PRIMARY KEY (id)
 );
-CREATE INDEX idx_ce_direction ON pip_campagne_ecoute (direction_id);
+CREATE INDEX IF NOT EXISTS idx_ce_direction ON pip_campagne_ecoute (direction_id);
 
--- Interactions (écoute des PI)
-CREATE TABLE pip_interaction (
+CREATE TABLE IF NOT EXISTS pip_interaction (
     id                            UUID         NOT NULL,
     direction_id                  UUID         NOT NULL,
     partie_interessee_id          UUID         NOT NULL,
@@ -258,12 +249,11 @@ CREATE TABLE pip_interaction (
     updated_by                    UUID,
     CONSTRAINT pk_pip_interaction PRIMARY KEY (id)
 );
-CREATE INDEX idx_int_direction ON pip_interaction (direction_id);
-CREATE INDEX idx_int_pi        ON pip_interaction (partie_interessee_id);
-CREATE INDEX idx_int_campagne  ON pip_interaction (campagne_id);
+CREATE INDEX IF NOT EXISTS idx_int_direction ON pip_interaction (direction_id);
+CREATE INDEX IF NOT EXISTS idx_int_pi        ON pip_interaction (partie_interessee_id);
+CREATE INDEX IF NOT EXISTS idx_int_campagne  ON pip_interaction (campagne_id);
 
--- Évaluations de satisfaction (immuables)
-CREATE TABLE pip_evaluation_satisfaction (
+CREATE TABLE IF NOT EXISTS pip_evaluation_satisfaction (
     id                            UUID         NOT NULL,
     direction_id                  UUID         NOT NULL,
     partie_interessee_id          UUID         NOT NULL,
@@ -281,12 +271,11 @@ CREATE TABLE pip_evaluation_satisfaction (
     updated_by                    UUID,
     CONSTRAINT pk_pip_evaluation_satisfaction PRIMARY KEY (id)
 );
-CREATE INDEX idx_es_pi        ON pip_evaluation_satisfaction (partie_interessee_id);
-CREATE INDEX idx_es_revue      ON pip_evaluation_satisfaction (revue_id);
-CREATE INDEX idx_es_direction  ON pip_evaluation_satisfaction (direction_id);
+CREATE INDEX IF NOT EXISTS idx_es_pi        ON pip_evaluation_satisfaction (partie_interessee_id);
+CREATE INDEX IF NOT EXISTS idx_es_revue      ON pip_evaluation_satisfaction (revue_id);
+CREATE INDEX IF NOT EXISTS idx_es_direction ON pip_evaluation_satisfaction (direction_id);
 
--- Revues des parties intéressées
-CREATE TABLE pip_revue (
+CREATE TABLE IF NOT EXISTS pip_revue (
     id                            UUID         NOT NULL,
     direction_id                  UUID         NOT NULL,
     reference                     VARCHAR(20)  NOT NULL,
@@ -313,11 +302,10 @@ CREATE TABLE pip_revue (
     CONSTRAINT pk_pip_revue PRIMARY KEY (id),
     CONSTRAINT uq_revue_reference UNIQUE (reference)
 );
-CREATE INDEX idx_revue_direction ON pip_revue (direction_id);
-CREATE INDEX idx_revue_pi        ON pip_revue (partie_interessee_id);
+CREATE INDEX IF NOT EXISTS idx_revue_direction ON pip_revue (direction_id);
+CREATE INDEX IF NOT EXISTS idx_revue_pi        ON pip_revue (partie_interessee_id);
 
--- Conflits entre parties intéressées
-CREATE TABLE pip_conflit (
+CREATE TABLE IF NOT EXISTS pip_conflit (
     id                            UUID         NOT NULL,
     direction_id                  UUID         NOT NULL,
     reference                     VARCHAR(20)  NOT NULL,
@@ -342,11 +330,10 @@ CREATE TABLE pip_conflit (
     CONSTRAINT pk_pip_conflit PRIMARY KEY (id),
     CONSTRAINT uq_conf_reference UNIQUE (reference)
 );
-CREATE INDEX idx_conf_direction ON pip_conflit (direction_id);
-CREATE INDEX idx_conf_pi        ON pip_conflit (partie_interessee_id);
+CREATE INDEX IF NOT EXISTS idx_conf_direction ON pip_conflit (direction_id);
+CREATE INDEX IF NOT EXISTS idx_conf_pi        ON pip_conflit (partie_interessee_id);
 
--- Boîte d'envoi de courriels (patron transactional outbox)
-CREATE TABLE pip_message_sortant (
+CREATE TABLE IF NOT EXISTS pip_message_sortant (
     id                      UUID         NOT NULL,
     destination             VARCHAR(200) NOT NULL,
     type                    VARCHAR(64)  NOT NULL,
@@ -359,7 +346,4 @@ CREATE TABLE pip_message_sortant (
     publie_le               TIMESTAMP,
     CONSTRAINT pk_pip_message_sortant PRIMARY KEY (id)
 );
-CREATE INDEX idx_pip_msg_statut ON pip_message_sortant (statut, prochaine_tentative_at);
-
--- Données initiales : séries de numérotation par direction (lignes insérées à la demande dans le service)
--- Les séries seront créées automatiquement par NumerotationPI au premier appel.
+CREATE INDEX IF NOT EXISTS idx_pip_msg_statut ON pip_message_sortant (statut, prochaine_tentative_at);
