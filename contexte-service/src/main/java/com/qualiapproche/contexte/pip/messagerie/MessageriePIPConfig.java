@@ -1,4 +1,4 @@
-﻿package com.qualiapproche.contexte.pip.messagerie;
+package com.qualiapproche.contexte.pip.messagerie;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.qualiapproche.common.messagerie.BoiteDEnvoi;

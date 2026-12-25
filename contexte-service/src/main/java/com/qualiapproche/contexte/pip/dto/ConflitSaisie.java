@@ -13,4 +13,4 @@ public record ConflitSaisie(
         String description,
         @NotNull LocalDate dateSignalement,
         boolean arbitrageDirectionRequis,
-        String observations) {}
+        String observations) { }

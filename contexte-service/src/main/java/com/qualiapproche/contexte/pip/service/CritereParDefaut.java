@@ -16,7 +16,8 @@ public class CritereParDefaut {
                     "Capacité de la partie à imposer des exigences ou à modifier les décisions de l'organisation.",
                     25, false, 1},
             new Object[]{"C2", "Obligation légale ou réglementaire",
-                    "Existence d'une obligation légale, réglementaire ou contractuelle imposant de tenir compte de cette partie. Note ≥ 3 → pertinente de droit.",
+                    "Existence d'une obligation légale, réglementaire ou contractuelle imposant"
+                            + " de tenir compte de cette partie. Note ≥ 3 → pertinente de droit.",
                     25, true,  2},
             new Object[]{"C3", "Impact sur la qualité",
                     "Degré auquel la satisfaction ou l'insatisfaction de cette partie influe sur la conformité des produits et services.",

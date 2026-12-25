@@ -11,4 +11,4 @@ public record RevueSaisie(
         @NotNull LocalDate dateRevue,
         String objet,
         String contexte,
-        DeclencheurRevue declencheur) {}
+        DeclencheurRevue declencheur) { }

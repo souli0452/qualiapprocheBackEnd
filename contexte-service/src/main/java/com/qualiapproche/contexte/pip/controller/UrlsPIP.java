@@ -19,5 +19,5 @@ public final class UrlsPIP {
     public static final String LIENS_RO        = BASE + "/liens/risques";
     public static final String SYNTHESES       = BASE + "/syntheses";
 
-    private UrlsPIP() {}
+    private UrlsPIP() { }
 }

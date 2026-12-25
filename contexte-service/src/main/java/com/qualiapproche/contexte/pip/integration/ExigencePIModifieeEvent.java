@@ -7,4 +7,4 @@ public record ExigencePIModifieeEvent(
         UUID partieInteresseeId,
         UUID directionId,
         String reference,
-        String statut) {}
+        String statut) { }

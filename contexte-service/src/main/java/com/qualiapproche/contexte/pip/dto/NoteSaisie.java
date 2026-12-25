@@ -9,4 +9,4 @@ import java.util.UUID;
 public record NoteSaisie(
         @NotNull UUID critereId,
         @NotNull @Min(1) @Max(4) Integer note,
-        String commentaire) {}
+        String commentaire) { }

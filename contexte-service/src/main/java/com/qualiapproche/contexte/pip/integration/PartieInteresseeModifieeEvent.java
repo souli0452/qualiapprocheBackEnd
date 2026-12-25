@@ -6,4 +6,4 @@ public record PartieInteresseeModifieeEvent(
         UUID partieInteresseeId,
         UUID directionId,
         String denomination,
-        String statut) {}
+        String statut) { }

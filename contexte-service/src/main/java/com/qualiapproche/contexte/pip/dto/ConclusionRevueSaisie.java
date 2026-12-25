@@ -13,4 +13,4 @@ public record ConclusionRevueSaisie(
         @NotNull DecisionRevue decision,
         LocalDate dateProchainerRevue,
         BigDecimal scoreNouveau,
-        Pertinence pertinenceNouvelle) {}
+        Pertinence pertinenceNouvelle) { }

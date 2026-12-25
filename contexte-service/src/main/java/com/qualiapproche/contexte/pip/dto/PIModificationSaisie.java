@@ -12,4 +12,4 @@ public record PIModificationSaisie(
         @Size(max = 500) String coordonnees,
         @Size(max = 200) String interlocuteur,
         boolean confidentiel,
-        String observations) {}
+        String observations) { }

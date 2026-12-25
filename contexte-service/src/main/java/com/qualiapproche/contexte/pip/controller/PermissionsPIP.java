@@ -13,5 +13,5 @@ public final class PermissionsPIP {
     public static final String PI_MANAGE      = "PI_MANAGE";
     public static final String PI_CONFIG      = "PI_CONFIG";
 
-    private PermissionsPIP() {}
+    private PermissionsPIP() { }
 }

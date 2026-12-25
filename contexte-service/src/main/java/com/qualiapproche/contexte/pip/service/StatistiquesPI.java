@@ -67,7 +67,7 @@ public class StatistiquesPI {
         Map<String, Long> piParNature = piRepo.findByDirectionId(dir, PageRequest.of(0, Integer.MAX_VALUE))
                 .stream()
                 .collect(Collectors.groupingBy(
-                        p -> p.getNature() != null ? p.getNature().name() : NaturePI.EXTERNE.name(),
+                        p -> p.getNature() != null ? p.getNature().name() : NaturePI.AUTRE.name(),
                         Collectors.counting()));
 
         Map<String, Long> piParStrategie = piRepo.findByDirectionId(dir, PageRequest.of(0, Integer.MAX_VALUE))

@@ -14,4 +14,4 @@ public record PlanSaisie(
         UUID responsableId,
         @Size(max = 200) String responsableNom,
         @NotNull LocalDate dateEcheance,
-        String observations) {}
+        String observations) { }

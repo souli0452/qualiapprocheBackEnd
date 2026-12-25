@@ -1,4 +1,4 @@
-﻿package com.qualiapproche.contexte.pip.event;
+package com.qualiapproche.contexte.pip.event;
 
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
 

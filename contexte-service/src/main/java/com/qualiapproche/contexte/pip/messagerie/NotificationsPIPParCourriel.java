@@ -1,4 +1,4 @@
-﻿package com.qualiapproche.contexte.pip.messagerie;
+package com.qualiapproche.contexte.pip.messagerie;
 
 import com.qualiapproche.common.messagerie.Courriels;
 import com.qualiapproche.common.messagerie.courriel.EmailCta;

@@ -10,4 +10,4 @@ public record StatPertinenceDto(
         BigDecimal scoreDernier,
         String pertinence,
         LocalDate derniereRevue
-) {}
+) { }

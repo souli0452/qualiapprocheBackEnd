@@ -1,4 +1,4 @@
-﻿package com.qualiapproche.contexte.pip.messagerie;
+package com.qualiapproche.contexte.pip.messagerie;
 
 import com.qualiapproche.contexte.pip.event.ExigenceEcheanceEvent;
 import com.qualiapproche.contexte.pip.event.PIRevueEvent;

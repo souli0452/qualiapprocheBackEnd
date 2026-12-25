@@ -10,4 +10,4 @@ public record ExigenceModificationSaisie(
         String description,
         LocalDate dateEcheance,
         Integer priorite,
-        String observations) {}
+        String observations) { }

@@ -12,4 +12,4 @@ public record EvalPertinenceSaisie(
         @NotNull @Min(1) @Max(4) Integer noteInfluence,
         @NotNull @Min(1) @Max(4) Integer noteInteret,
         @NotNull List<NoteSaisie> notes,
-        String observations) {}
+        String observations) { }

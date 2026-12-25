@@ -20,4 +20,4 @@ public record TableauBordPIDto(
         Map<String, Long> piParNature,
         Map<String, Long> piParStrategie,
         Map<String, Long> exigencesParType
-) {}
+) { }

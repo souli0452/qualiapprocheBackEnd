@@ -1,4 +1,4 @@
-﻿package com.qualiapproche.contexte.pip.event;
+package com.qualiapproche.contexte.pip.event;
 
 import java.time.LocalDate;
 import java.util.UUID;
