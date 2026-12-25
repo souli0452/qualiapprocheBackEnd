@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.Map;
 
-@FeignClient(name = "user-service", configuration = FeignConfig.class)
+@FeignClient(name = "user-service", contextId = "userPIPClient", configuration = FeignConfig.class)
 public interface UserPIPClient {
 
     @GetMapping("/api/v1/user-by-id")

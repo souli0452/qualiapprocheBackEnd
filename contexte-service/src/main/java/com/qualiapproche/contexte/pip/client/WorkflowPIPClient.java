@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@FeignClient(name = "workflow-service", configuration = FeignConfig.class)
+@FeignClient(name = "workflow-service", contextId = "workflowPIPClient", configuration = FeignConfig.class)
 public interface WorkflowPIPClient {
 
     @GetMapping("/api/v1/workflows/type/{resourceType}/active")
