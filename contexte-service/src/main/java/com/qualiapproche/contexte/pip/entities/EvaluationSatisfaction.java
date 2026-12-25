@@ -1,8 +1,11 @@
 package com.qualiapproche.contexte.pip.entities;
 
 import com.qualiapproche.common.base.AuditEntity;
+import com.qualiapproche.contexte.pip.enumeration.NiveauSatisfaction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -37,9 +40,9 @@ public class EvaluationSatisfaction extends AuditEntity {
     @Column(name = "date_evaluation", nullable = false)
     private LocalDate dateEvaluation;
 
-    /** Note globale de satisfaction 1..5 */
-    @Column(name = "note_satisfaction", nullable = false)
-    private int noteSatisfaction;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "niveau_satisfaction", length = 20, nullable = false)
+    private NiveauSatisfaction niveauSatisfaction;
 
     @Column(name = "points_positifs", columnDefinition = "TEXT")
     private String pointsPositifs;

@@ -1,8 +1,13 @@
 package com.qualiapproche.contexte.pip.entities;
 
 import com.qualiapproche.common.base.AuditEntity;
+import com.qualiapproche.contexte.pip.enumeration.DecisionRevue;
+import com.qualiapproche.contexte.pip.enumeration.DeclencheurRevue;
+import com.qualiapproche.contexte.pip.enumeration.Pertinence;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -11,6 +16,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -48,8 +54,30 @@ public class RevuePI extends AuditEntity {
     @Column(name = "contexte", columnDefinition = "TEXT")
     private String contexte;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "declencheur", length = 30)
+    private DeclencheurRevue declencheur;
+
+    @Column(name = "score_precedent", precision = 5, scale = 2)
+    private BigDecimal scorePrecedent;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pertinence_precedente", length = 20)
+    private Pertinence pertinencePrecedente;
+
     @Column(name = "conclusions", columnDefinition = "TEXT")
     private String conclusions;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "decision", length = 20)
+    private DecisionRevue decision;
+
+    @Column(name = "score_nouveau", precision = 5, scale = 2)
+    private BigDecimal scoreNouveau;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pertinence_nouvelle", length = 20)
+    private Pertinence pertinenceNouvelle;
 
     @Column(name = "cloturee", nullable = false)
     private boolean cloturee;

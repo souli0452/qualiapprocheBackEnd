@@ -60,6 +60,9 @@ public class RevuePIService {
                 .dateRevue(saisie.dateRevue())
                 .objet(saisie.objet())
                 .contexte(saisie.contexte())
+                .declencheur(saisie.declencheur())
+                .scorePrecedent(pi.getScore())
+                .pertinencePrecedente(pi.getPertinence())
                 .cloturee(false)
                 .build();
         return RevuePIDto.de(revueRepo.save(revue));
@@ -73,16 +76,21 @@ public class RevuePIService {
             throw new BusinessException("La revue est déjà clôturée", HttpStatus.UNPROCESSABLE_ENTITY);
         }
         revue.setConclusions(saisie.conclusions());
+        revue.setDecision(saisie.decision());
         revue.setDateProchainerRevue(saisie.dateProchainerRevue());
+        revue.setScoreNouveau(saisie.scoreNouveau());
+        revue.setPertinenceNouvelle(saisie.pertinenceNouvelle());
         revue.setCloturee(true);
         revue.setDateCloture(LocalDate.now());
 
-        if (saisie.dateProchainerRevue() != null) {
-            piRepo.findById(revue.getPartieInteresseeId()).ifPresent(pi -> {
+        piRepo.findById(revue.getPartieInteresseeId()).ifPresent(pi -> {
+            if (saisie.dateProchainerRevue() != null) {
                 pi.setDateProchainerRevue(saisie.dateProchainerRevue());
-                piRepo.save(pi);
-            });
-        }
+            }
+            pi.setDerniereRevue(LocalDate.now());
+            piRepo.save(pi);
+        });
+
         return RevuePIDto.de(revueRepo.save(revue));
     }
 
