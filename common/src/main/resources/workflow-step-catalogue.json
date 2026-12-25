@@ -124,5 +124,59 @@
     "nomEtape": "Résultat à valider",
     "responsableRole": "PILOTE",
     "description": "Le pilote du processus valide ou rejette le résultat de mesure soumis"
+  },
+  {
+    "code": "PI_SOUMISSION",
+    "nomEtape": "Soumission PI",
+    "responsableRole": "@CREATEUR",
+    "description": "Déclaration et soumission d'une nouvelle partie intéressée pour analyse"
+  },
+  {
+    "code": "PI_ANALYSE",
+    "nomEtape": "Analyse PI",
+    "responsableRole": "@RESPONSABLE_PI",
+    "description": "Évaluation de la pertinence : critères cotés, quadrant Mendelow renseigné"
+  },
+  {
+    "code": "PI_VALIDATION",
+    "nomEtape": "Validation PI",
+    "responsableRole": "RESPONSABLE_QUALITE",
+    "description": "Validation de l'évaluation et décision de pertinence par le responsable qualité"
+  },
+  {
+    "code": "PI_TRAITEMENT",
+    "nomEtape": "Traitement PI",
+    "responsableRole": "@RESPONSABLE_PI",
+    "description": "Mise en œuvre du plan de prise en compte des exigences de la partie pertinente"
+  },
+  {
+    "code": "PI_VERIFICATION",
+    "nomEtape": "Vérification PI",
+    "responsableRole": "PILOTE",
+    "description": "Vérification que les actions de prise en compte ont été réalisées"
+  },
+  {
+    "code": "PI_REVUE",
+    "nomEtape": "Revue PI",
+    "responsableRole": "@RESPONSABLE_PI",
+    "description": "Revue périodique de la partie intéressée : réévaluation et mise à jour des exigences"
+  },
+  {
+    "code": "PI_DECISION_REVUE",
+    "nomEtape": "Décision de revue",
+    "responsableRole": "RESPONSABLE_QUALITE",
+    "description": "Validation des conclusions de la revue et décision sur le statut"
+  },
+  {
+    "code": "PI_ARBITRAGE",
+    "nomEtape": "Arbitrage PI",
+    "responsableRole": "RESPONSABLE_QUALITE",
+    "description": "Arbitrage d'un conflit déclaré avec la partie intéressée"
+  },
+  {
+    "code": "PI_SURVEILLANCE",
+    "nomEtape": "Surveillance PI",
+    "responsableRole": "@RESPONSABLE_SURVEILLANCE",
+    "description": "Surveillance continue de la partie pertinente entre deux revues formelles"
   }
 ]

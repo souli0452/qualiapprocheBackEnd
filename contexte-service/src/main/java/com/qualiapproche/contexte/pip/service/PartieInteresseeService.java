@@ -15,12 +15,10 @@ import com.qualiapproche.contexte.pip.entities.NoteCritere;
 import com.qualiapproche.contexte.pip.entities.PartieInteressee;
 import com.qualiapproche.contexte.pip.enumeration.Pertinence;
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
-import com.qualiapproche.contexte.pip.event.PIStatutChangeEvent;
 import com.qualiapproche.contexte.pip.repository.CriterePertinenceRepository;
 import com.qualiapproche.contexte.pip.repository.EvaluationPertinenceRepository;
 import com.qualiapproche.contexte.pip.repository.NoteCritereRepository;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -40,7 +38,7 @@ public class PartieInteresseeService {
     private final CriterePertinenceRepository critereRepo;
     private final NumerotationPI numerotation;
     private final CalculPertinence calcul;
-    private final ApplicationEventPublisher events;
+    private final NotificationPIService notifications;
 
     public PartieInteresseeService(PartieInteresseeRepository piRepo,
                                    EvaluationPertinenceRepository evalRepo,
@@ -48,14 +46,14 @@ public class PartieInteresseeService {
                                    CriterePertinenceRepository critereRepo,
                                    NumerotationPI numerotation,
                                    CalculPertinence calcul,
-                                   ApplicationEventPublisher events) {
+                                   NotificationPIService notifications) {
         this.piRepo = piRepo;
         this.evalRepo = evalRepo;
         this.noteRepo = noteRepo;
         this.critereRepo = critereRepo;
         this.numerotation = numerotation;
         this.calcul = calcul;
-        this.events = events;
+        this.notifications = notifications;
     }
 
     @Transactional(readOnly = true)
@@ -127,8 +125,7 @@ public class PartieInteresseeService {
         }
         pi.setStatut(StatutPI.EN_ANALYSE);
         PartieInteressee saved = piRepo.save(pi);
-        events.publishEvent(new PIStatutChangeEvent(saved.getId(), saved.getReference(),
-                saved.getDenomination(), StatutPI.EN_ANALYSE, saved.getResponsableId(), null));
+        notifications.notifierChangementStatut(saved, StatutPI.EN_ANALYSE);
         return PartieInteresseeDto.de(saved);
     }
 
@@ -199,8 +196,7 @@ public class PartieInteresseeService {
         }
         pi.setStatut(nouveauStatut);
         PartieInteressee saved = piRepo.save(pi);
-        events.publishEvent(new PIStatutChangeEvent(saved.getId(), saved.getReference(),
-                saved.getDenomination(), nouveauStatut, saved.getResponsableId(), null));
+        notifications.notifierChangementStatut(saved, nouveauStatut);
         return PartieInteresseeDto.de(saved);
     }
 
@@ -211,8 +207,7 @@ public class PartieInteresseeService {
         pi.setStatut(StatutPI.REJETEE);
         pi.setMotifRejet(motif);
         PartieInteressee saved = piRepo.save(pi);
-        events.publishEvent(new PIStatutChangeEvent(saved.getId(), saved.getReference(),
-                saved.getDenomination(), StatutPI.REJETEE, saved.getResponsableId(), null));
+        notifications.notifierChangementStatut(saved, StatutPI.REJETEE);
         return PartieInteresseeDto.de(saved);
     }
 

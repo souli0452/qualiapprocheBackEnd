@@ -10,9 +10,9 @@ spring:
       max-file-size: 25MB
       max-request-size: 100MB
   datasource:
-    url: ${DB_URL_REFERENTIEL:jdbc:postgresql://localhost:5432/qualisira_referentiel}
+    url: ${DB_URL_REFERENTIEL:jdbc:postgresql://localhost:5432/bd_quali_sira_referentiel}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD}
+    password: root
     # Sous spring.datasource, où Hikari la lit : écrite sous spring.jpa, elle était ignorée, et chaque
     # service ouvrait 10 connexions — 70 pour la pile, contre max_connections = 100 sur PostgreSQL.
     hikari:
@@ -54,7 +54,7 @@ spring:
         registration:
           keycloak:
             client-id: ${KC_CLIENT_ID:quali-sira}
-            client-secret: ${KC_CLIENT_SECRET}
+            client-secret: dNQJQsoKafAvG5XvqPgFKY9DGG3lPhRT7P0XhKzQW0DBWa987FaJWmKW3tjpnrt7MzWZ5sLAC7cuWTMHhuHHfM
             authorization-grant-type: client_credentials
         provider:
           keycloak:

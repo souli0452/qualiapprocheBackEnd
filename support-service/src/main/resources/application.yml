@@ -12,9 +12,9 @@ spring:
   application:
     name: support-service
   datasource:
-    url: ${DB_URL_SUPPORT:jdbc:postgresql://localhost:5432/qualisira_supportdb}
+    url: ${DB_URL_SUPPORT:jdbc:postgresql://localhost:5432/bd_quali_sira_support}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD}
+    password: root
     # Sous spring.datasource, où Hikari la lit : écrite sous spring.jpa, elle était ignorée, et chaque
     # service ouvrait 10 connexions — 70 pour la pile, contre max_connections = 100 sur PostgreSQL.
     hikari:
@@ -56,7 +56,7 @@ spring:
         registration:
           keycloak:
             client-id: ${KC_CLIENT_ID:quali-sira}
-            client-secret: ${KC_CLIENT_SECRET}
+            client-secret: dNQJQsoKafAvG5XvqPgFKY9DGG3lPhRT7P0XhKzQW0DBWa987FaJWmKW3tjpnrt7MzWZ5sLAC7cuWTMHhuHHfM
             authorization-grant-type: client_credentials
         provider:
           keycloak:
@@ -95,9 +95,9 @@ eureka:
     prefer-ip-address: true
 
 minio:
-  url: ${MINIO_URL:https://s3.horeb.tech}
-  access-key: ${MINIO_ACCESS_KEY}
-  secret-key: ${MINIO_SECRET_KEY}
+  url: s3.qualisira.com
+  access-key: admin@qualisira.com
+  secret-key: 0cAQAnPhSynSDjcuSecurityData
   bucket-name: ${MINIO_BUCKET_NAME:quali-sira}
 
 ---
