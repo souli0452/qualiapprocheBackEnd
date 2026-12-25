@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
-public interface SerieNumeroRepository extends JpaRepository<SerieNumero, String> {
+public interface SerieNumeroPIRepository extends JpaRepository<SerieNumero, String> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM SerieNumero s WHERE s.cle = :cle")

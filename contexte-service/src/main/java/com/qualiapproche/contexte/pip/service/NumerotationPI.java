@@ -1,7 +1,7 @@
 package com.qualiapproche.contexte.pip.service;
 
 import com.qualiapproche.contexte.pip.entities.SerieNumero;
-import com.qualiapproche.contexte.pip.repository.SerieNumeroRepository;
+import com.qualiapproche.contexte.pip.repository.SerieNumeroPIRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,9 +11,9 @@ import java.time.Year;
 @Component
 public class NumerotationPI {
 
-    private final SerieNumeroRepository serieRepo;
+    private final SerieNumeroPIRepository serieRepo;
 
-    public NumerotationPI(SerieNumeroRepository serieRepo) {
+    public NumerotationPI(SerieNumeroPIRepository serieRepo) {
         this.serieRepo = serieRepo;
     }
 
