@@ -1,5 +1,5 @@
 -- =============================================================================
--- V3 : Alignement des colonnes d'audit PIP avec AuditEntity
+-- V6 : Alignement des colonnes d'audit PIP avec AuditEntity
 -- AuditEntity utilise : created_by_id varchar, update_by_id varchar,
 --   update_at, current_user_full_name, current_user_email, current_user_structure
 -- =============================================================================

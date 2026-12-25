@@ -1,5 +1,5 @@
 -- =============================================================================
--- V1 : Schéma initial du module PIP (Parties Intéressées Pertinentes)
+-- V4 : Schéma initial du module PIP (Parties Intéressées Pertinentes)
 -- ISO 9001:2026 §4.2 — contexte-service
 -- =============================================================================
 
