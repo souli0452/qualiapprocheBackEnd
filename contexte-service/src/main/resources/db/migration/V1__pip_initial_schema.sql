@@ -345,5 +345,21 @@ CREATE TABLE pip_conflit (
 CREATE INDEX idx_conf_direction ON pip_conflit (direction_id);
 CREATE INDEX idx_conf_pi        ON pip_conflit (partie_interessee_id);
 
+-- Boîte d'envoi de courriels (patron transactional outbox)
+CREATE TABLE pip_message_sortant (
+    id                      UUID         NOT NULL,
+    destination             VARCHAR(200) NOT NULL,
+    type                    VARCHAR(64)  NOT NULL,
+    contenu                 TEXT         NOT NULL,
+    statut                  VARCHAR(16)  NOT NULL,
+    tentatives              INTEGER      NOT NULL DEFAULT 0,
+    prochaine_tentative_at  TIMESTAMP    NOT NULL,
+    derniere_erreur         TEXT,
+    cree_le                 TIMESTAMP    NOT NULL,
+    publie_le               TIMESTAMP,
+    CONSTRAINT pk_pip_message_sortant PRIMARY KEY (id)
+);
+CREATE INDEX idx_pip_msg_statut ON pip_message_sortant (statut, prochaine_tentative_at);
+
 -- Données initiales : séries de numérotation par direction (lignes insérées à la demande dans le service)
 -- Les séries seront créées automatiquement par NumerotationPI au premier appel.
