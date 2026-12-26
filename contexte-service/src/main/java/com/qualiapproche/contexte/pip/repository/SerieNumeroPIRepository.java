@@ -12,6 +12,6 @@ import java.util.Optional;
 public interface SerieNumeroPIRepository extends JpaRepository<SerieNumero, String> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT s FROM SerieNumero s WHERE s.cle = :cle")
+    @Query("SELECT s FROM PipSerieNumero s WHERE s.cle = :cle")
     Optional<SerieNumero> trouverAvecVerrou(@Param("cle") String cle);
 }

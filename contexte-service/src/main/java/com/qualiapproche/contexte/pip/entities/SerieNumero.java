@@ -8,7 +8,7 @@ import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-@Entity
+@Entity(name = "PipSerieNumero")
 @Table(name = "pip_serie_numero")
 @Getter
 @NoArgsConstructor

@@ -64,9 +64,9 @@ spring:
 # Serveur de fichiers (preuves des actions). Les clés ont un défaut vide : le service démarre sans
 # elles, et seul le dépôt d'une preuve est alors refusé, en disant ce qui manque.
 minio:
-  url: ${MINIO_URL:https://s3.horeb.tech}
+  url: ${MINIO_URL:https://s3.qualisira.com}
   access-key: ${MINIO_ACCESS_KEY:}
-  secret-key: ${MINIO_SECRET_KEY:}
+  secret-key: ${MINIO_SECRET_KEY}
   bucket-name: ${MINIO_BUCKET_NAME:quali-sira}
 
 eureka:
