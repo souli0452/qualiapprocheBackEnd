@@ -74,13 +74,21 @@ public class StorageAutoConfiguration {
                         + "(MINIO_ACCESS_KEY et MINIO_SECRET_KEY sont requis).");
             }
             @Override
-            public String uploadFile(MultipartFile f, String... d) throws Exception { throw erreur(); }
+            public String uploadFile(MultipartFile f, String... d) throws Exception {
+                throw erreur();
+            }
             @Override
-            public String uploadContent(byte[] c, String n, String t, String... d) throws Exception { throw erreur(); }
+            public String uploadContent(byte[] c, String n, String t, String... d) throws Exception {
+                throw erreur();
+            }
             @Override
-            public InputStream downloadFile(String o) throws Exception { throw erreur(); }
+            public InputStream downloadFile(String o) throws Exception {
+                throw erreur();
+            }
             @Override
-            public void deleteFile(String o) throws Exception { throw erreur(); }
+            public void deleteFile(String o) throws Exception {
+                throw erreur();
+            }
         };
     }
 }
