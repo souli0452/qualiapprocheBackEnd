@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,6 +28,7 @@ public class DecisionsDuCircuitPI {
 
     private final PartieInteresseeRepository depot;
     private final NotificationPIService notifications;
+    private final ConfigurationPIPService configService;
 
     /**
      * Applique une décision déjà prise au moteur. La PI inconnue ou l'état illisible sont
@@ -50,6 +52,14 @@ public class DecisionsDuCircuitPI {
             return;
         }
         pi.setStatut(suivant);
+        // L3 — date de prochaine revue à partir de la config lors de la validation finale
+        if (suivant == StatutPI.PERTINENTE || suivant == StatutPI.A_REEXAMINER
+                || suivant == StatutPI.NON_PERTINENTE) {
+            if (pi.getPertinence() != null) {
+                ConfigurationPIPService.Reglages r = configService.reglages(pi.getDirectionId());
+                pi.setDateProchainerRevue(prochainerRevue(pi.getPertinence(), r));
+            }
+        }
         depot.save(pi);
         notifications.notifierChangementStatut(pi, suivant);
     }
@@ -74,6 +84,14 @@ public class DecisionsDuCircuitPI {
         }
         // PI_CONFLIT : le conflit ne change pas le statut de la fiche.
         return null;
+    }
+
+    private static LocalDate prochainerRevue(Pertinence pertinence, ConfigurationPIPService.Reglages r) {
+        return LocalDate.now().plusMonths(switch (pertinence) {
+            case PERTINENTE -> r.freqHauteMois();
+            case A_REEXAMINER -> r.freqStandardMois();
+            case NON_PERTINENTE -> r.freqNonPertinenteMois();
+        });
     }
 
     private static StatutPI statutFinalSelonPertinence(PartieInteressee pi) {

@@ -93,6 +93,11 @@ public class ExigencePIService {
         UUID dir = DirectionCourante.exiger();
         ExigencePI exi = trouver(id, dir);
         if (saisie.statut() == StatutExigence.OBSOLETE) {
+            // L10 — un motif est requis pour déclarer une exigence obsolète
+            if (saisie.motif() == null || saisie.motif().isBlank()) {
+                throw new BusinessException("Un motif est requis pour déclarer une exigence obsolète",
+                        HttpStatus.UNPROCESSABLE_ENTITY);
+            }
             exi.setMotifObsolescence(saisie.motif());
         }
         exi.setStatut(saisie.statut());

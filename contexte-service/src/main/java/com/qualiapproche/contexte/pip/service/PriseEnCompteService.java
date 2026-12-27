@@ -7,6 +7,7 @@ import com.qualiapproche.contexte.pip.dto.PriseEnCompteSaisie;
 import com.qualiapproche.contexte.pip.entities.PriseEnCompte;
 import com.qualiapproche.contexte.pip.enumeration.NiveauSatisfaction;
 import com.qualiapproche.contexte.pip.enumeration.StatutPriseEnCompte;
+import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
 import com.qualiapproche.contexte.pip.repository.PriseEnCompteRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,9 +22,11 @@ import java.util.UUID;
 public class PriseEnCompteService {
 
     private final PriseEnCompteRepository repo;
+    private final PartieInteresseeRepository piRepo;
 
-    public PriseEnCompteService(PriseEnCompteRepository repo) {
+    public PriseEnCompteService(PriseEnCompteRepository repo, PartieInteresseeRepository piRepo) {
         this.repo = repo;
+        this.piRepo = piRepo;
     }
 
     @Transactional(readOnly = true)
@@ -42,6 +45,10 @@ public class PriseEnCompteService {
     @Transactional
     public PriseEnCompteDto creer(PriseEnCompteSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
+        // L11 — vérifier que la PI appartient bien à la direction courante
+        piRepo.findById(saisie.partieInteresseeId())
+                .filter(p -> dir.equals(p.getDirectionId()))
+                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
         if (repo.existsByExigenceIdAndDirectionId(saisie.exigenceId(), dir)) {
             throw new BusinessException("Une prise en compte existe déjà pour cette exigence", HttpStatus.CONFLICT);
         }

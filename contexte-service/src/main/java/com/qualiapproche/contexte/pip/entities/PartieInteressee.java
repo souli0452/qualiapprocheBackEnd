@@ -170,14 +170,15 @@ public class PartieInteressee extends AuditEntity {
 
     /**
      * Applique le résultat d'une évaluation de pertinence.
-     * Seuils spec RG-PI-020 : PERTINENTE ≥ 60, A_REEXAMINER [40,60[, NON_PERTINENTE < 40.
+     * Seuils configurables (L2) : PERTINENTE ≥ seuilPertinente, A_REEXAMINER ≥ seuilAReexaminer.
      */
-    public void qualifier(BigDecimal scoreCalcule, boolean pertinenteDeDroit) {
+    public void qualifier(BigDecimal scoreCalcule, boolean pertinenteDeDroit,
+                          int seuilPertinente, int seuilAReexaminer) {
         this.score = scoreCalcule;
         int scoreEntier = scoreCalcule.setScale(0, RoundingMode.HALF_UP).intValue();
-        if (pertinenteDeDroit || scoreEntier >= 60) {
+        if (pertinenteDeDroit || scoreEntier >= seuilPertinente) {
             this.pertinence = Pertinence.PERTINENTE;
-        } else if (scoreEntier >= 40) {
+        } else if (scoreEntier >= seuilAReexaminer) {
             this.pertinence = Pertinence.A_REEXAMINER;
         } else {
             this.pertinence = Pertinence.NON_PERTINENTE;

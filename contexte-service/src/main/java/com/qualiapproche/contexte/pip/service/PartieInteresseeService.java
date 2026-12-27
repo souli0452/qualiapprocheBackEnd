@@ -5,6 +5,7 @@ import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.contexte.pip.dto.EvalPertinenceSaisie;
 import com.qualiapproche.contexte.pip.dto.EvaluationPertinenceDto;
 import com.qualiapproche.contexte.pip.dto.NoteCritereDto;
+import com.qualiapproche.contexte.pip.dto.NoteSaisie;
 import com.qualiapproche.contexte.pip.dto.PICreationSaisie;
 import com.qualiapproche.contexte.pip.dto.PIModificationSaisie;
 import com.qualiapproche.contexte.pip.dto.PartieInteresseeDto;
@@ -38,6 +39,7 @@ public class PartieInteresseeService {
     private final NumerotationPI numerotation;
     private final CalculPertinence calcul;
     private final NotificationPIService notifications;
+    private final ConfigurationPIPService configService;
 
     public PartieInteresseeService(PartieInteresseeRepository piRepo,
                                    EvaluationPertinenceRepository evalRepo,
@@ -45,7 +47,8 @@ public class PartieInteresseeService {
                                    CriterePertinenceRepository critereRepo,
                                    NumerotationPI numerotation,
                                    CalculPertinence calcul,
-                                   NotificationPIService notifications) {
+                                   NotificationPIService notifications,
+                                   ConfigurationPIPService configService) {
         this.piRepo = piRepo;
         this.evalRepo = evalRepo;
         this.noteRepo = noteRepo;
@@ -53,6 +56,7 @@ public class PartieInteresseeService {
         this.numerotation = numerotation;
         this.calcul = calcul;
         this.notifications = notifications;
+        this.configService = configService;
     }
 
     @Transactional(readOnly = true)
@@ -140,6 +144,14 @@ public class PartieInteresseeService {
         if (criteres.isEmpty()) {
             throw new BusinessException("Aucun critère de pertinence actif configuré", HttpStatus.UNPROCESSABLE_ENTITY);
         }
+        // L9 — tous les critères actifs doivent être notés
+        List<UUID> critereIds = criteres.stream().map(CriterePertinence::getId).toList();
+        List<UUID> notesIds = saisie.notes().stream().map(NoteSaisie::critereId).toList();
+        if (!notesIds.containsAll(critereIds)) {
+            throw new BusinessException("Tous les critères actifs doivent être notés", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+        // L2 — seuils depuis la configuration de la direction
+        ConfigurationPIPService.Reglages reglages = configService.reglages(dir);
         CalculPertinence.ResultatCalcul resultat = calcul.calculer(criteres, saisie.notes());
 
         EvaluationPertinence eval = EvaluationPertinence.builder()
@@ -174,7 +186,8 @@ public class PartieInteresseeService {
 
         pi.setPouvoir(saisie.noteInfluence());
         pi.setInteret(saisie.noteInteret());
-        pi.qualifier(resultat.score(), resultat.pertinenteDeDroit());
+        pi.qualifier(resultat.score(), resultat.pertinenteDeDroit(),
+                reglages.seuilPertinente(), reglages.seuilAReexaminer());
         piRepo.save(pi);
 
         List<NoteCritereDto> noteDtos = notesEntites.stream().map(NoteCritereDto::de).collect(Collectors.toList());

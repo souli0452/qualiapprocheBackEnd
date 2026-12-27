@@ -9,23 +9,23 @@ Créé le 2026-12-27. Mis à jour à chaque phase.
 | Réf. (L/C) | Phase | Classe de référence réutilisée (chemin) | Fichiers modifiés | Tests ajoutés | État |
 |---|---|---|---|---|---|
 | C1 | 1 | `common/.../config/SecurityConfig.java` | `contexte-service/.../config/PipSecurityConfig.java` (supprimé), `contexte-service/pom.xml` | `SecuritePIPTest` (5 tests) | Terminé |
-| C2 | 2 | `common/.../messagerie/AdressesMessagerie.rappelsPour()` | — | — | En attente |
-| C3 | 2 | `contexte-service/.../messagerie/RappelsDuCircuit.java` | — | — | En attente |
-| L1 | 2 | `contexte-service/.../service/DecisionsDuCircuit.java` | — | — | En attente |
-| L6 | 2 | (table de transitions, modèle Enjeux) | — | — | En attente |
-| L5 | 3 | (ajout champ, migration Flyway) | — | — | En attente |
-| L4 | 3 | `RelancePIPScheduler` → lire `dateEcheance` | — | — | En attente |
-| C6 | 3 | `contexte-service/.../messagerie/RelaisDesMessages.java` (modèle) | — | — | En attente |
-| C7 | 3 | `contexte-service/.../job/RondeDesActions.java` (modèle) | — | — | En attente |
-| L2 | 4 | `ConfigurationPIPService` | — | — | En attente |
-| L3 | 4 | `ConfigurationPIPService`, `RevuePIService` | — | — | En attente |
-| L7 | 4 | — | — | — | En attente |
-| L8 | 4 | — | — | — | En attente |
-| L9 | 4 | `CalculPertinence`, `ConfigurationPIPService` | — | — | En attente |
-| L10 | 4 | — | — | — | En attente |
-| L11 | 4 | — | — | — | En attente |
-| L12 | 4 | `CampagneRevueService`, `SyntheseRDPIService` | — | — | En attente |
-| L13 | 4 | — | — | — | En attente |
+| C2 | 2 | `common/.../messagerie/AdressesMessagerie.rappelsPour()` | `AdressesMessagerie.java`, `WorkflowPIFacade.java` | `CircuitValidationPITest` (4 tests) | Terminé |
+| C3 | 2 | `contexte-service/.../messagerie/RappelsDuCircuit.java` | `RappelsDuCircuit.java`, `DecisionsDuCircuitPI.java` (nouveau) | `RappelsDuCircuitTest` (1 test) | Terminé |
+| L1 | 2 | `contexte-service/.../service/DecisionsDuCircuit.java` | `PartieInteresseeService.java` (suppr. valider/rejeter), `PartieInteresseeController.java` | `CircuitValidationPITest` (6 tests) | Terminé |
+| L6 | 2 | (table de transitions, modèle Enjeux) | `StatutPI.java` (lire()), `PartieInteresseeService.java` (garde EN_ANALYSE) | `CircuitValidationPITest` (1 test) | Terminé |
+| L5 | 3 | (ajout champ, migration Flyway) | — (date_echeance déjà en V4) | — | Terminé |
+| L4 | 3 | `RelancePIPScheduler` → lire `dateEcheance` | `RelancePIPScheduler.java`, `ExigencePIRepository.java`, `PartieInteresseeRepository.java`, `application.yml` | `RelancePIPSchedulerTest` (4 tests) | Terminé |
+| C6 | 3 | `contexte-service/.../messagerie/RelaisDesMessages.java` (modèle) | `RelaisDesMessagesPIP.java` (nouveau) | — | Terminé |
+| C7 | 3 | `contexte-service/.../job/RondeDesActions.java` (modèle) | `RelancePIPScheduler.java` (refactorisé) | `RelancePIPSchedulerTest` (4 tests) | Terminé |
+| L2 | 4 | `ConfigurationPIPService` | `ConfigurationPIPService.java` (Reglages record), `PartieInteressee.java` (seuils params), `PartieInteresseeService.java` | `Phase4PIPTest` (2 tests) | Terminé |
+| L3 | 4 | `ConfigurationPIPService`, `RevuePIService` | `DecisionsDuCircuitPI.java`, `RevuePIService.java` | — | Terminé |
+| L7 | 4 | — | — (ConflitPIService déjà OK ; ExigencePIService vérifié) | — | Terminé |
+| L8 | 4 | — | `RevuePIService.java` (cloturer: pertinence + ARCHIVER) | — | Terminé |
+| L9 | 4 | `CalculPertinence`, `ConfigurationPIPService` | `PartieInteresseeService.java` (validation notes) | — | Terminé |
+| L10 | 4 | — | `ExigencePIService.java` (motif requis pour OBSOLETE) | — | Terminé |
+| L11 | 4 | — | `PriseEnCompteService.java`, `ActionBrouillonPIService.java`, `LienPIService.java` | — | Terminé |
+| L12 | 4 | `CampagneRevueService`, `SyntheseRDPIService` | `RevuePIService.java` (incrementerCampagne) | `Phase4PIPTest` (2 tests) | Terminé |
+| L13 | 4 | — | `StatistiquesPI.java`, `PartieInteresseeRepository.java`, `ExigencePIRepository.java` | — | Terminé |
 | C5 | 5 | `common/.../serie/AttributionDeNumero.java` | — | — | En attente |
 | C4 | 5 | `common/.../messagerie/BoiteDEnvoi.java` | — | — | En attente |
 | C8 | 5 | `contexte-service/.../service/Journal.java` | — | — | En attente |

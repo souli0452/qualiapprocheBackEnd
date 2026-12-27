@@ -5,6 +5,7 @@ import com.qualiapproche.contexte.pip.entities.PartieInteressee;
 import com.qualiapproche.contexte.pip.enumeration.Pertinence;
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
+import com.qualiapproche.contexte.pip.service.ConfigurationPIPService;
 import com.qualiapproche.contexte.pip.service.DecisionsDuCircuitPI;
 import com.qualiapproche.contexte.pip.service.NotificationPIService;
 import com.qualiapproche.contexte.pip.service.WorkflowPIFacade;
@@ -21,6 +22,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -45,11 +47,16 @@ class CircuitValidationPITest {
     @Mock
     NotificationPIService notifications;
 
+    @Mock
+    ConfigurationPIPService configService;
+
     DecisionsDuCircuitPI service;
 
     @BeforeEach
     void setup() {
-        service = new DecisionsDuCircuitPI(depot, notifications);
+        lenient().when(configService.reglages(any()))
+                 .thenReturn(new ConfigurationPIPService.Reglages(60, 40, 6, 12, 24));
+        service = new DecisionsDuCircuitPI(depot, notifications, configService);
     }
 
     // -------------------------------------------------------------------------
