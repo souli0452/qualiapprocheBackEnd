@@ -54,21 +54,21 @@ class SecuritePIPTest {
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("GET /api/pip/parties sans jeton → 401 Unauthorized")
+    @DisplayName("GET /api/v1/pip/parties sans jeton → 401 Unauthorized")
     void accesSansJetonRefuseSurListePI() throws Exception {
         mvc.perform(get(UrlsPIP.PARTIES))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
-    @DisplayName("GET /api/pip/exigences sans jeton → 401 Unauthorized")
+    @DisplayName("GET /api/v1/pip/exigences sans jeton → 401 Unauthorized")
     void accesSansJetonRefuseSurExigences() throws Exception {
         mvc.perform(get(UrlsPIP.EXIGENCES))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
-    @DisplayName("GET /api/pip/revues sans jeton → 401 Unauthorized")
+    @DisplayName("GET /api/v1/pip/revues sans jeton → 401 Unauthorized")
     void accesSansJetonRefuseSurRevues() throws Exception {
         mvc.perform(get(UrlsPIP.REVUES))
                 .andExpect(status().isUnauthorized());
@@ -79,7 +79,7 @@ class SecuritePIPTest {
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("GET /api/pip/parties avec jeton valide → 200 OK")
+    @DisplayName("GET /api/v1/pip/parties avec jeton valide → 200 OK")
     void accesAvecJetonAccepteSurListePI() throws Exception {
         when(service.lister(any())).thenReturn(Page.empty());
         when(perm.canRead(any())).thenReturn(true);

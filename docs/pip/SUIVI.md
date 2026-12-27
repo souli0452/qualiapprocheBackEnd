@@ -31,9 +31,9 @@ Créé le 2026-12-27. Mis à jour à chaque phase.
 | C8 | 5 | `contexte-service/.../service/Journal.java` | `PartieInteresseeService.java` (CREATION/MODIFICATION/EVALUATION/ARCHIVAGE), `ExigencePIService.java` (CREATION/DECISION) | — | Terminé |
 | C9 | 5 | (Pageable, Specification, COUNT/GROUP BY) | — (corrigé en Phase 3/4 : RelancePIPScheduler + StatistiquesPI) | — | Terminé |
 | C10 | Toutes | (tests accompagnent chaque phase) | — | — | Continu |
-| C11 | 6 | (URL `/api/v1/pip/...`) | — | — | En attente |
-| L14 | 7 | `StatutPI`, `StatistiquesPI` | — | — | En attente |
-| C12 | 7 | (décision : suppression ou implémentation) | — | — | En attente |
+| C11 | 6 | (URL `/api/v1/pip/...`) | `UrlsPIP.java` (BASE `/api/pip` → `/api/v1/pip`, +STATISTIQUES +CIRCUIT), `StatistiquesPIController.java`, `WorkflowPIController.java`, `SecuritePIPTest.java` | — | Terminé |
+| L14 | 7 | `StatistiquesPI`, `ReleveEcouteRepository` | `ReleveEcouteRepository.java` (+countByDirectionId…DateReleve), `StatistiquesPI.java` (releveRepo injecté, stub 0L → vraie requête 30 jours) | — | Terminé |
+| C12 | 7 | (décision : suppression — Q1 Option A) | `Interaction.java` (supprimé), `InteractionRepository.java` (supprimé), `EvaluationSatisfaction.java` (supprimé), `EvaluationSatisfactionRepository.java` (supprimé), `V8__pip_supprimer_tables_orphelines.sql` | — | Terminé |
 
 ---
 
@@ -65,7 +65,14 @@ Créé le 2026-12-27. Mis à jour à chaque phase.
 
 | Ancienne URL / réponse | Nouvelle URL / réponse |
 |---|---|
-| — | — |
+| `GET /api/pip/parties` | `GET /api/v1/pip/parties` |
+| `POST /api/pip/parties` | `POST /api/v1/pip/parties` |
+| `GET /api/pip/exigences` | `GET /api/v1/pip/exigences` |
+| `GET /api/pip/revues` | `GET /api/v1/pip/revues` |
+| `GET /api/pip/conflits` | `GET /api/v1/pip/conflits` |
+| `GET /api/pip/statistiques/**` | `GET /api/v1/pip/statistiques/**` |
+| `GET /api/pip/parties-interessees/**` | `GET /api/v1/pip/parties-interessees/**` |
+| *(toutes les URLs `/api/pip/...`)* | *(toutes passent en `/api/v1/pip/...`)* |
 
 ---
 
