@@ -27,4 +27,7 @@ public interface ExigencePIRepository extends JpaRepository<ExigencePI, UUID> {
 
     List<ExigencePI> findByDirectionIdAndStatutAndDateApplicationLessThanEqual(
             UUID directionId, StatutExigence statut, LocalDate date);
+
+    /** Toutes directions confondues : exigences dont l'échéance est atteinte ou dépassée (L4). */
+    List<ExigencePI> findByStatutAndDateEcheanceLessThanEqual(StatutExigence statut, LocalDate date);
 }
