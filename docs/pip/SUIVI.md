@@ -1,0 +1,76 @@
+# Suivi — alignement du module Parties intéressées
+
+Créé le 2026-12-27. Mis à jour à chaque phase.
+
+---
+
+## Avancement
+
+| Réf. (L/C) | Phase | Classe de référence réutilisée (chemin) | Fichiers modifiés | Tests ajoutés | État |
+|---|---|---|---|---|---|
+| C1 | 1 | `common/.../config/SecurityConfig.java` | `contexte-service/.../config/PipSecurityConfig.java` (supprimé), `contexte-service/pom.xml` | `SecuritePIPTest` (5 tests) | Terminé |
+| C2 | 2 | `common/.../messagerie/AdressesMessagerie.rappelsPour()` | — | — | En attente |
+| C3 | 2 | `contexte-service/.../messagerie/RappelsDuCircuit.java` | — | — | En attente |
+| L1 | 2 | `contexte-service/.../service/DecisionsDuCircuit.java` | — | — | En attente |
+| L6 | 2 | (table de transitions, modèle Enjeux) | — | — | En attente |
+| L5 | 3 | (ajout champ, migration Flyway) | — | — | En attente |
+| L4 | 3 | `RelancePIPScheduler` → lire `dateEcheance` | — | — | En attente |
+| C6 | 3 | `contexte-service/.../messagerie/RelaisDesMessages.java` (modèle) | — | — | En attente |
+| C7 | 3 | `contexte-service/.../job/RondeDesActions.java` (modèle) | — | — | En attente |
+| L2 | 4 | `ConfigurationPIPService` | — | — | En attente |
+| L3 | 4 | `ConfigurationPIPService`, `RevuePIService` | — | — | En attente |
+| L7 | 4 | — | — | — | En attente |
+| L8 | 4 | — | — | — | En attente |
+| L9 | 4 | `CalculPertinence`, `ConfigurationPIPService` | — | — | En attente |
+| L10 | 4 | — | — | — | En attente |
+| L11 | 4 | — | — | — | En attente |
+| L12 | 4 | `CampagneRevueService`, `SyntheseRDPIService` | — | — | En attente |
+| L13 | 4 | — | — | — | En attente |
+| C5 | 5 | `common/.../serie/AttributionDeNumero.java` | — | — | En attente |
+| C4 | 5 | `common/.../messagerie/BoiteDEnvoi.java` | — | — | En attente |
+| C8 | 5 | `contexte-service/.../service/Journal.java` | — | — | En attente |
+| C9 | 5 | (Pageable, Specification, COUNT/GROUP BY) | — | — | En attente |
+| C10 | Toutes | (tests accompagnent chaque phase) | — | — | Continu |
+| C11 | 6 | (URL `/api/v1/pip/...`) | — | — | En attente |
+| L14 | 7 | `StatutPI`, `StatistiquesPI` | — | — | En attente |
+| C12 | 7 | (décision : suppression ou implémentation) | — | — | En attente |
+
+---
+
+## Questions ouvertes (à trancher par moi)
+
+| # | Sujet | Options | Recommandation |
+|---|---|---|---|
+| Q1 | **C12 — `Interaction` et `EvaluationSatisfaction`** : que faire de ces deux entités qui ont une table mais ni service ni URL ? | A) Supprimer les entités + migration de suppression des tables. B) Implémenter service + contrôleur + tests sur le modèle des autres ressources PIP. | **Option A recommandée** : il n'existe aucun code appelant ces entités, aucun cas d'utilisation documenté dans le code ou les DTO existants. Les tables vides peuvent être supprimées par migration Flyway. Si un cas d'usage émerge plus tard, il sera plus propre de le créer complètement que de partir d'un squelette inutilisé. ⚠️ **Migration de suppression à montrer avant d'écrire.** |
+| Q2 | **L2 / L3 — Valeurs par défaut** : si `ConfigurationPIP` n'existe pas encore pour une direction (non initialisée), quelles valeurs par défaut pour les seuils et fréquences ? | A) Refuser l'opération tant que la config n'est pas initialisée. B) Utiliser des valeurs par défaut codées : seuils 60/40, fréquences 6/12/24 mois. | **Option B recommandée** : les seuils 60/40 et les fréquences 6/12/24 sont ceux de la spécification ISO 9001. Les utiliser comme défaut évite de bloquer une direction qui n'a pas encore personnalisé sa config. |
+| Q3 | **L8 — Décision « Archiver » lors d'une revue** : quand `RevuePIService.cloturer()` trouve `DecisionRevue.ARCHIVER`, comment archiver la fiche ? | A) Archivage automatique immédiat (service interne, même transaction). B) Lancer le circuit d'archivage (passe par une étape de validation). | **Option A recommandée** : la revue est elle-même validée (dans un circuit ou par un responsable habilité). La décision « Archiver » en fin de revue est une décision métier déjà prise. L'archiver immédiatement dans la même transaction est cohérent avec le fonctionnement de `RevuePIService`. Un second circuit serait une sur-ingénierie pour ce cas précis. |
+| Q4 | **C5 — Données existantes** : faut-il renuméroter les fiches existantes (compteur maison → `AttributionDeNumero` par direction) ? | A) Ne pas renuméroter : adapter la contrainte d'unicité, créer les séries par direction à partir du max existant par direction. B) Renuméroter : migration qui réattribue toutes les références (risque de rupture des liens front). | **Option A recommandée** : renuméroter en base casse tous les liens URL côté front (bookmarks, e-mails, historique). Mieux vaut initialiser les séries par direction au max existant + 1 (migration idempotente) et laisser les références existantes intactes. ⚠️ **Migration à montrer avant d'écrire.** |
+| Q5 | **C2 — Nom unifié du type de circuit** : aligner `WorkflowPIFacade` sur les types réels créés par `WorkflowDataInitializer` (`PI_QUALIFICATION`, `PI_REVUE`, `PI_CONFLIT`) ou adapter `WorkflowDataInitializer` pour créer `PARTIE_INTERESSEE`, `PARTIE_INTERESSEE_REVUE`, `PARTIE_INTERESSEE_CONFLIT` ? | A) Aligner PIP sur les types existants du `WorkflowDataInitializer` (`PI_QUALIFICATION`, etc.) — déjà en base. B) Modifier `WorkflowDataInitializer` pour créer les types avec le nommage PIP (risque : types existants en base non migrés). | **Option A recommandée** : `WorkflowDataInitializer` crée déjà les types `PI_QUALIFICATION`, `PI_REVUE`, `PI_CONFLIT` en base. Les aligner côté `WorkflowPIFacade` est moins risqué que de changer les types côté moteur. Il faudra aussi ajouter ces trois types dans `AdressesMessagerie.rappelsPour()`. |
+
+---
+
+## Fichiers hors module modifiés
+
+*(aucun pour l'instant — sera rempli à partir de la Phase 1)*
+
+| Fichier | Modification | Raison |
+|---|---|---|
+| — | — | — |
+
+---
+
+## Changements de contrat d'API (pour le front)
+
+*(sera rempli en Phase 6)*
+
+| Ancienne URL / réponse | Nouvelle URL / réponse |
+|---|---|
+| — | — |
+
+---
+
+## Points vus hors périmètre (non traités)
+
+| Point | Description |
+|---|---|
+| — | — |
