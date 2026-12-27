@@ -10,6 +10,7 @@ import com.qualiapproche.contexte.pip.enumeration.StatutPI;
 import com.qualiapproche.contexte.pip.enumeration.TypeExigence;
 import com.qualiapproche.contexte.pip.repository.ExigencePIRepository;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
+import com.qualiapproche.contexte.pip.repository.ReleveEcouteRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,11 +28,13 @@ public class StatistiquesPI {
 
     private final PartieInteresseeRepository piRepo;
     private final ExigencePIRepository exiRepo;
-    // TODO Lot 2: inject ReleveEcouteRepository releveRepo when available
+    private final ReleveEcouteRepository releveRepo;
 
-    public StatistiquesPI(PartieInteresseeRepository piRepo, ExigencePIRepository exiRepo) {
+    public StatistiquesPI(PartieInteresseeRepository piRepo, ExigencePIRepository exiRepo,
+                          ReleveEcouteRepository releveRepo) {
         this.piRepo = piRepo;
         this.exiRepo = exiRepo;
+        this.releveRepo = releveRepo;
     }
 
     @Transactional(readOnly = true)
@@ -59,8 +62,8 @@ public class StatistiquesPI {
         long exigencesEnRetard = exiRepo
                 .countByDirectionIdAndStatutAndDateEcheanceLessThanEqual(dir, StatutExigence.RETENUE, today);
 
-        // TODO Lot 2: long relevesDerniersMoisCount = releveRepo.countByDirectionIdAndDateReleve...
-        long relevesDerniersMoisCount = 0L;
+        long relevesDerniersMoisCount = releveRepo
+                .countByDirectionIdAndDateReleveGreaterThanEqual(dir, today.minusDays(30));
 
         // L13 — répartitions calculées sur une seule requête sans PageRequest(MAX_VALUE)
         List<PartieInteressee> piActives = piRepo.findByDirectionIdAndArchiveFalse(dir);
