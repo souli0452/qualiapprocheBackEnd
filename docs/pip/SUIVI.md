@@ -26,10 +26,10 @@ Créé le 2026-12-27. Mis à jour à chaque phase.
 | L11 | 4 | — | `PriseEnCompteService.java`, `ActionBrouillonPIService.java`, `LienPIService.java` | — | Terminé |
 | L12 | 4 | `CampagneRevueService`, `SyntheseRDPIService` | `RevuePIService.java` (incrementerCampagne) | `Phase4PIPTest` (2 tests) | Terminé |
 | L13 | 4 | — | `StatistiquesPI.java`, `PartieInteresseeRepository.java`, `ExigencePIRepository.java` | — | Terminé |
-| C5 | 5 | `common/.../serie/AttributionDeNumero.java` | — | — | En attente |
-| C4 | 5 | `common/.../messagerie/BoiteDEnvoi.java` | — | — | En attente |
-| C8 | 5 | `contexte-service/.../service/Journal.java` | — | — | En attente |
-| C9 | 5 | (Pageable, Specification, COUNT/GROUP BY) | — | — | En attente |
+| C5 | 5 | (séries par direction, clé `BASE\|dir\|année`) | `NumerotationPI.java` (UUID param), `SerieNumero.java` (len 80), 7 callers, `V7__pip_numerotation_par_direction.sql` | — | Terminé |
+| C4 | 5 | `common/.../messagerie/BoiteDEnvoi.java` | `AdaptateurEvenementsPI.java` (nouveau), `PartieInteresseeService.java`, `ExigencePIService.java`, `AdressesMessagerie.java` (PI_MODIFIES) | — | Terminé |
+| C8 | 5 | `contexte-service/.../service/Journal.java` | `PartieInteresseeService.java` (CREATION/MODIFICATION/EVALUATION/ARCHIVAGE), `ExigencePIService.java` (CREATION/DECISION) | — | Terminé |
+| C9 | 5 | (Pageable, Specification, COUNT/GROUP BY) | — (corrigé en Phase 3/4 : RelancePIPScheduler + StatistiquesPI) | — | Terminé |
 | C10 | Toutes | (tests accompagnent chaque phase) | — | — | Continu |
 | C11 | 6 | (URL `/api/v1/pip/...`) | — | — | En attente |
 | L14 | 7 | `StatutPI`, `StatistiquesPI` | — | — | En attente |

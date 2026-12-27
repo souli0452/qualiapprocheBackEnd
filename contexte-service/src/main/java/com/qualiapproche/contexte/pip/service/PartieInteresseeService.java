@@ -2,6 +2,7 @@ package com.qualiapproche.contexte.pip.service;
 
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.pip.dto.EvalPertinenceSaisie;
 import com.qualiapproche.contexte.pip.dto.EvaluationPertinenceDto;
 import com.qualiapproche.contexte.pip.dto.NoteCritereDto;
@@ -15,10 +16,13 @@ import com.qualiapproche.contexte.pip.entities.EvaluationPertinence;
 import com.qualiapproche.contexte.pip.entities.NoteCritere;
 import com.qualiapproche.contexte.pip.entities.PartieInteressee;
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
+import com.qualiapproche.contexte.pip.integration.PartieInteresseeModifieeEvent;
 import com.qualiapproche.contexte.pip.repository.CriterePertinenceRepository;
 import com.qualiapproche.contexte.pip.repository.EvaluationPertinenceRepository;
 import com.qualiapproche.contexte.pip.repository.NoteCritereRepository;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
+import com.qualiapproche.contexte.service.Journal;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -40,6 +44,8 @@ public class PartieInteresseeService {
     private final CalculPertinence calcul;
     private final NotificationPIService notifications;
     private final ConfigurationPIPService configService;
+    private final Journal journal;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PartieInteresseeService(PartieInteresseeRepository piRepo,
                                    EvaluationPertinenceRepository evalRepo,
@@ -48,7 +54,9 @@ public class PartieInteresseeService {
                                    NumerotationPI numerotation,
                                    CalculPertinence calcul,
                                    NotificationPIService notifications,
-                                   ConfigurationPIPService configService) {
+                                   ConfigurationPIPService configService,
+                                   Journal journal,
+                                   ApplicationEventPublisher eventPublisher) {
         this.piRepo = piRepo;
         this.evalRepo = evalRepo;
         this.noteRepo = noteRepo;
@@ -57,6 +65,8 @@ public class PartieInteresseeService {
         this.calcul = calcul;
         this.notifications = notifications;
         this.configService = configService;
+        this.journal = journal;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -81,7 +91,7 @@ public class PartieInteresseeService {
         if (piRepo.existsByDenominationIgnoreCaseAndDirectionId(saisie.denomination(), dir)) {
             throw new BusinessException("Une partie intéressée avec cette dénomination existe déjà", HttpStatus.CONFLICT);
         }
-        String ref = numerotation.prochainPI();
+        String ref = numerotation.prochainPI(dir);
         PartieInteressee pi = PartieInteressee.builder()
                 .reference(ref)
                 .denomination(saisie.denomination())
@@ -97,7 +107,12 @@ public class PartieInteresseeService {
                 .archive(false)
                 .observations(saisie.observations())
                 .build();
-        return PartieInteresseeDto.de(piRepo.save(pi));
+        PartieInteressee saved = piRepo.save(pi);
+        journal.action(new Journal.Objet("PI", saved.getId(), saved.getReference(), dir),
+                ActionJournal.CREATION, null, null, null);
+        eventPublisher.publishEvent(new PartieInteresseeModifieeEvent(
+                saved.getId(), dir, saved.getDenomination(), saved.getStatut().name()));
+        return PartieInteresseeDto.de(saved);
     }
 
     @Transactional
@@ -116,7 +131,12 @@ public class PartieInteresseeService {
         pi.setInterlocuteur(saisie.interlocuteur());
         pi.setConfidentiel(saisie.confidentiel());
         pi.setObservations(saisie.observations());
-        return PartieInteresseeDto.de(piRepo.save(pi));
+        PartieInteressee saved = piRepo.save(pi);
+        journal.action(new Journal.Objet("PI", saved.getId(), saved.getReference(), dir),
+                ActionJournal.MODIFICATION, null, null, null);
+        eventPublisher.publishEvent(new PartieInteresseeModifieeEvent(
+                saved.getId(), dir, saved.getDenomination(), saved.getStatut().name()));
+        return PartieInteresseeDto.de(saved);
     }
 
     @Transactional
@@ -190,6 +210,9 @@ public class PartieInteresseeService {
                 reglages.seuilPertinente(), reglages.seuilAReexaminer());
         piRepo.save(pi);
 
+        journal.action(new Journal.Objet("PI", pi.getId(), pi.getReference(), dir),
+                ActionJournal.EVALUATION, "pertinence", null, pi.getPertinence());
+
         List<NoteCritereDto> noteDtos = notesEntites.stream().map(NoteCritereDto::de).collect(Collectors.toList());
         return EvaluationPertinenceDto.de(eval, noteDtos);
     }
@@ -199,7 +222,12 @@ public class PartieInteresseeService {
         UUID dir = DirectionCourante.exiger();
         PartieInteressee pi = trouver(id, dir);
         pi.setArchive(true);
-        return PartieInteresseeDto.de(piRepo.save(pi));
+        PartieInteressee saved = piRepo.save(pi);
+        journal.action(new Journal.Objet("PI", saved.getId(), saved.getReference(), dir),
+                ActionJournal.ARCHIVAGE, null, null, null);
+        eventPublisher.publishEvent(new PartieInteresseeModifieeEvent(
+                saved.getId(), dir, saved.getDenomination(), saved.getStatut().name()));
+        return PartieInteresseeDto.de(saved);
     }
 
     private PartieInteressee trouver(UUID id, UUID directionId) {

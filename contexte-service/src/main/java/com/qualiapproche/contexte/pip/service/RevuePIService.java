@@ -64,7 +64,7 @@ public class RevuePIService {
         PartieInteressee pi = piRepo.findById(saisie.partieInteresseeId())
                 .filter(p -> dir.equals(p.getDirectionId()))
                 .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
-        String ref = numerotation.prochainRevue();
+        String ref = numerotation.prochainRevue(dir);
         RevuePI revue = RevuePI.builder()
                 .reference(ref)
                 .partieInteresseeId(pi.getId())

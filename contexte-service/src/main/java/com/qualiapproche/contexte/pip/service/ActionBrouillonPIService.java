@@ -51,7 +51,7 @@ public class ActionBrouillonPIService {
                 .filter(p -> dir.equals(p.getDirectionId()))
                 .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
         ActionBrouillonPI action = ActionBrouillonPI.builder()
-                .reference(numerotation.prochainAction())
+                .reference(numerotation.prochainAction(dir))
                 .partieInteresseeId(saisie.partieInteresseeId())
                 .exigenceId(saisie.exigenceId())
                 .typeAction(saisie.typeAction())
