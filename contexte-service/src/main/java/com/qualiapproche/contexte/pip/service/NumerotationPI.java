@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Year;
+import java.util.UUID;
 
 @Component
 public class NumerotationPI {
@@ -18,43 +19,43 @@ public class NumerotationPI {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public String prochainPI() {
-        return formater("PI", "PI-");
+    public String prochainPI(UUID directionId) {
+        return formater("PI", "PI-", directionId);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public String prochainExigence() {
-        return formater("EXI", "EXI-");
+    public String prochainExigence(UUID directionId) {
+        return formater("EXI", "EXI-", directionId);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public String prochainRevue() {
-        return formater("REV", "REV-PI-");
+    public String prochainRevue(UUID directionId) {
+        return formater("REV", "REV-PI-", directionId);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public String prochainConflit() {
-        return formater("CONF", "CONF-");
+    public String prochainConflit(UUID directionId) {
+        return formater("CONF", "CONF-", directionId);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public String prochainReleve() {
-        return formater("REL", "REL-PI-");
+    public String prochainReleve(UUID directionId) {
+        return formater("REL", "REL-PI-", directionId);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public String prochainCampagne() {
-        return formater("CAMP", "CAMP-PI-");
+    public String prochainCampagne(UUID directionId) {
+        return formater("CAMP", "CAMP-PI-", directionId);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public String prochainAction() {
-        return formater("ACT", "ACT-PI-");
+    public String prochainAction(UUID directionId) {
+        return formater("ACT", "ACT-PI-", directionId);
     }
 
-    private String formater(String base, String prefixe) {
+    private String formater(String base, String prefixe, UUID directionId) {
         int annee = Year.now().getValue();
-        String cle = base + "-" + annee;
+        String cle = base + "|" + directionId + "|" + annee;
         SerieNumero serie = serieRepo.trouverAvecVerrou(cle)
                 .orElseGet(() -> serieRepo.save(new SerieNumero(cle)));
         long num = serie.incrementerEtObtenir();

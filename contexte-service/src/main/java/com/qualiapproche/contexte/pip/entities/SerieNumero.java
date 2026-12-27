@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 public class SerieNumero {
 
     @Id
-    @Column(name = "cle", length = 40, nullable = false)
+    @Column(name = "cle", length = 80, nullable = false)
     private String cle;
 
     @Column(name = "valeur", nullable = false)

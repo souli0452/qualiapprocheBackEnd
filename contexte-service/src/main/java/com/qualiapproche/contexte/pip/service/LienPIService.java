@@ -10,6 +10,7 @@ import com.qualiapproche.contexte.pip.entities.LienEnjeu;
 import com.qualiapproche.contexte.pip.entities.LienRO;
 import com.qualiapproche.contexte.pip.repository.LienEnjeuRepository;
 import com.qualiapproche.contexte.pip.repository.LienRORepository;
+import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +23,13 @@ public class LienPIService {
 
     private final LienEnjeuRepository lienEnjeuRepo;
     private final LienRORepository lienRORepo;
+    private final PartieInteresseeRepository piRepo;
 
-    public LienPIService(LienEnjeuRepository lienEnjeuRepo, LienRORepository lienRORepo) {
+    public LienPIService(LienEnjeuRepository lienEnjeuRepo, LienRORepository lienRORepo,
+                         PartieInteresseeRepository piRepo) {
         this.lienEnjeuRepo = lienEnjeuRepo;
         this.lienRORepo = lienRORepo;
+        this.piRepo = piRepo;
     }
 
     @Transactional(readOnly = true)
@@ -38,6 +42,10 @@ public class LienPIService {
     @Transactional
     public LienEnjeuDto lierEnjeu(LienEnjeuSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
+        // L11 — vérifier que la PI appartient bien à la direction courante
+        piRepo.findById(saisie.partieInteresseeId())
+                .filter(p -> dir.equals(p.getDirectionId()))
+                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
         if (lienEnjeuRepo.existsByPartieInteresseeIdAndEnjeuIdAndDirectionId(
                 saisie.partieInteresseeId(), saisie.enjeuId(), dir)) {
             throw new BusinessException("Ce lien PI-enjeu existe déjà", HttpStatus.CONFLICT);
@@ -73,6 +81,10 @@ public class LienPIService {
     @Transactional
     public LienRODto lierRO(LienROSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
+        // L11 — vérifier que la PI appartient bien à la direction courante
+        piRepo.findById(saisie.partieInteresseeId())
+                .filter(p -> dir.equals(p.getDirectionId()))
+                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
         if (lienRORepo.existsByPartieInteresseeIdAndRisqueOpportuniteIdAndDirectionId(
                 saisie.partieInteresseeId(), saisie.risqueOpportuniteId(), dir)) {
             throw new BusinessException("Ce lien PI-risque/opportunité existe déjà", HttpStatus.CONFLICT);

@@ -44,7 +44,7 @@ public class ConflitPIService {
         PartieInteressee pi = piRepo.findById(saisie.partieInteresseeId())
                 .filter(p -> dir.equals(p.getDirectionId()))
                 .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
-        String ref = numerotation.prochainConflit();
+        String ref = numerotation.prochainConflit(dir);
         ConflitPI conflit = ConflitPI.builder()
                 .reference(ref)
                 .partieInteresseeId(pi.getId())

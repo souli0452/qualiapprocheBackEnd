@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/pip/parties-interessees")
+@RequestMapping(UrlsPIP.CIRCUIT)
 @Tag(name = "PIP - Circuit workflow")
 public class WorkflowPIController {
 

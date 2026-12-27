@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -78,19 +77,6 @@ public class PartieInteresseeController {
     @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_ASSESS + "')")
     public EvaluationPertinenceDto evaluer(@PathVariable UUID id, @Valid @RequestBody EvalPertinenceSaisie saisie) {
         return service.evaluerPertinence(id, saisie);
-    }
-
-    @PostMapping("/{id}/valider")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_VALIDATE + "')")
-    public PartieInteresseeDto valider(@PathVariable UUID id) {
-        return service.valider(id);
-    }
-
-    @PostMapping("/{id}/rejeter")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_VALIDATE + "')")
-    public PartieInteresseeDto rejeter(@PathVariable UUID id,
-                                       @RequestParam(required = false) String motif) {
-        return service.rejeter(id, motif);
     }
 
     @PostMapping("/{id}/archiver")

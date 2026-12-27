@@ -58,7 +58,7 @@ public class ReleveEcouteService {
                 .filter(p -> dir.equals(p.getDirectionId()))
                 .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
         ReleveEcoute releve = ReleveEcoute.builder()
-                .reference(numerotation.prochainReleve())
+                .reference(numerotation.prochainReleve(dir))
                 .partieInteresseeId(pi.getId())
                 .partieInteresseeDenomination(pi.getDenomination())
                 .dateReleve(saisie.dateReleve())

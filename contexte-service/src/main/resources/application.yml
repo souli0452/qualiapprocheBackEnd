@@ -42,7 +42,7 @@ spring:
         registration:
           keycloak:
             client-id: ${KC_CLIENT_ID:quali-sira}
-            client-secret: ${KC_CLIENT_SECRET:}
+            client-secret: ${KC_CLIENT_SECRET}
             authorization-grant-type: client_credentials
         provider:
           keycloak:
@@ -80,7 +80,7 @@ qualisira:
   # Le jeton du service, pour les appels faits sans utilisateur.
   jeton-de-service:
     client-id: ${KC_CLIENT_ID:quali-sira}
-    client-secret: ${KC_CLIENT_SECRET:}
+    client-secret: ${KC_CLIENT_SECRET}
     token-uri: ${KC_TOKEN_URI:http://localhost:8080/realms/quali/protocol/openid-connect/token}
   messagerie:
     relais-ms: ${MESSAGERIE_RELAIS_MS:10000}          # délai entre deux passages du relais
@@ -89,6 +89,11 @@ qualisira:
     conservation-jours: ${MESSAGERIE_CONSERVATION_JOURS:30}   # puis effacés une fois publiés
     purge-cron: "0 20 3 * * *"
     concurrence: ${MESSAGERIE_CONCURRENCE:1-4}         # consommateurs par file
+  pip:
+    # Rappels des revues PI périodiques et des réexamens.
+    revues-cron: ${PIP_REVUES_CRON:0 0 7 * * MON-FRI}
+    # Rappels des exigences dont l'échéance approche (horizon J+7).
+    exigences-cron: ${PIP_EXIGENCES_CRON:0 0 8 * * MON-FRI}
   enjeux:
     # Rappels et relances des actions : chaque matin.
     actions-cron: ${ENJEUX_ACTIONS_CRON:0 45 6 * * *}

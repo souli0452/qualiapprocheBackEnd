@@ -10,11 +10,12 @@ import com.qualiapproche.contexte.pip.enumeration.StatutPI;
 import com.qualiapproche.contexte.pip.enumeration.TypeExigence;
 import com.qualiapproche.contexte.pip.repository.ExigencePIRepository;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
-import org.springframework.data.domain.PageRequest;
+import com.qualiapproche.contexte.pip.repository.ReleveEcouteRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,51 +28,52 @@ public class StatistiquesPI {
 
     private final PartieInteresseeRepository piRepo;
     private final ExigencePIRepository exiRepo;
-    // TODO Lot 2: inject ReleveEcouteRepository releveRepo when available
+    private final ReleveEcouteRepository releveRepo;
 
-    public StatistiquesPI(PartieInteresseeRepository piRepo, ExigencePIRepository exiRepo) {
+    public StatistiquesPI(PartieInteresseeRepository piRepo, ExigencePIRepository exiRepo,
+                          ReleveEcouteRepository releveRepo) {
         this.piRepo = piRepo;
         this.exiRepo = exiRepo;
+        this.releveRepo = releveRepo;
     }
 
     @Transactional(readOnly = true)
     public TableauBordPIDto calculerTableauBord() {
         UUID dir = DirectionCourante.exiger();
 
-        long totalPI              = piRepo.countByDirectionId(dir);
-        long totalPertinentes     = piRepo.countByDirectionIdAndStatut(dir, StatutPI.PERTINENTE);
-        long totalAExaminer       = piRepo.countByDirectionIdAndStatut(dir, StatutPI.A_REEXAMINER);
-        long totalNonPertinentes  = piRepo.countByDirectionIdAndStatut(dir, StatutPI.NON_PERTINENTE);
-        long totalBrouillon       = piRepo.countByDirectionIdAndStatut(dir, StatutPI.BROUILLON);
-        long totalEnAnalyse       = piRepo.countByDirectionIdAndStatut(dir, StatutPI.EN_ANALYSE);
-        long totalRejetees        = piRepo.countByDirectionIdAndStatut(dir, StatutPI.REJETEE);
+        // L13 — compteurs hors fiches archivées
+        long totalPI              = piRepo.countByDirectionIdAndArchiveFalse(dir);
+        long totalPertinentes     = piRepo.countByDirectionIdAndStatutAndArchiveFalse(dir, StatutPI.PERTINENTE);
+        long totalAExaminer       = piRepo.countByDirectionIdAndStatutAndArchiveFalse(dir, StatutPI.A_REEXAMINER);
+        long totalNonPertinentes  = piRepo.countByDirectionIdAndStatutAndArchiveFalse(dir, StatutPI.NON_PERTINENTE);
+        long totalBrouillon       = piRepo.countByDirectionIdAndStatutAndArchiveFalse(dir, StatutPI.BROUILLON);
+        long totalEnAnalyse       = piRepo.countByDirectionIdAndStatutAndArchiveFalse(dir, StatutPI.EN_ANALYSE);
+        long totalRejetees        = piRepo.countByDirectionIdAndStatutAndArchiveFalse(dir, StatutPI.REJETEE);
 
-        long piConfidentielles = piRepo.findByDirectionId(dir, PageRequest.of(0, Integer.MAX_VALUE))
-                .stream().filter(PartieInteressee::isConfidentiel).count();
+        long piConfidentielles    = piRepo.countByDirectionIdAndConfidentielTrueAndArchiveFalse(dir);
 
-        long totalExigences      = exiRepo.countByDirectionId(dir);
-        long exigencesAAnalyser  = exiRepo.countByDirectionIdAndStatut(dir, StatutExigence.A_ANALYSER);
-        long exigencesRetenues   = exiRepo.countByDirectionIdAndStatut(dir, StatutExigence.RETENUE);
+        long totalExigences       = exiRepo.countByDirectionId(dir);
+        long exigencesAAnalyser   = exiRepo.countByDirectionIdAndStatut(dir, StatutExigence.A_ANALYSER);
+        long exigencesRetenues    = exiRepo.countByDirectionIdAndStatut(dir, StatutExigence.RETENUE);
         long exigencesNonTraitees = exiRepo.countByDirectionIdAndStatut(dir, StatutExigence.NON_TRAITEE);
 
+        // L13 — délai par date_echeance (et non date_application)
         LocalDate today = LocalDate.now();
         long exigencesEnRetard = exiRepo
-                .findByDirectionIdAndStatutAndDateApplicationLessThanEqual(dir, StatutExigence.RETENUE, today)
-                .stream()
-                .filter(e -> e.getDateApplication() != null && e.getDateApplication().isBefore(today))
-                .count();
+                .countByDirectionIdAndStatutAndDateEcheanceLessThanEqual(dir, StatutExigence.RETENUE, today);
 
-        // TODO Lot 2: long relevesDerniersMoisCount = releveRepo.countByDirectionIdAndDateReleve...
-        long relevesDerniersMoisCount = 0L;
+        long relevesDerniersMoisCount = releveRepo
+                .countByDirectionIdAndDateReleveGreaterThanEqual(dir, today.minusDays(30));
 
-        Map<String, Long> piParNature = piRepo.findByDirectionId(dir, PageRequest.of(0, Integer.MAX_VALUE))
-                .stream()
+        // L13 — répartitions calculées sur une seule requête sans PageRequest(MAX_VALUE)
+        List<PartieInteressee> piActives = piRepo.findByDirectionIdAndArchiveFalse(dir);
+
+        Map<String, Long> piParNature = piActives.stream()
                 .collect(Collectors.groupingBy(
                         p -> p.getNature() != null ? p.getNature().name() : NaturePI.AUTRE.name(),
                         Collectors.counting()));
 
-        Map<String, Long> piParStrategie = piRepo.findByDirectionId(dir, PageRequest.of(0, Integer.MAX_VALUE))
-                .stream()
+        Map<String, Long> piParStrategie = piActives.stream()
                 .filter(p -> p.getStrategieRelation() != null)
                 .collect(Collectors.groupingBy(
                         p -> p.getStrategieRelation().name(),
@@ -82,11 +84,11 @@ public class StatistiquesPI {
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue,
                         (a, b) -> a, LinkedHashMap::new));
 
+        // L13 — comptage par type sans chargement de toutes les exigences
         Map<String, Long> exigencesParType = Arrays.stream(TypeExigence.values())
                 .collect(Collectors.toMap(
                         TypeExigence::name,
-                        t -> exiRepo.findByDirectionId(dir, PageRequest.of(0, Integer.MAX_VALUE))
-                                .stream().filter(e -> t.equals(e.getType())).count(),
+                        t -> exiRepo.countByDirectionIdAndType(dir, t),
                         (a, b) -> a, LinkedHashMap::new));
 
         return new TableauBordPIDto(
@@ -102,6 +104,7 @@ public class StatistiquesPI {
         UUID dir = DirectionCourante.exiger();
         return piRepo.findByDirectionIdAndStatutOrderByScoreDesc(dir, StatutPI.PERTINENTE)
                 .stream()
+                .filter(p -> !p.isArchive())
                 .limit(limit)
                 .map(p -> new StatPertinenceDto(
                         p.getId(), p.getDenomination(), p.getScore(),
@@ -113,12 +116,13 @@ public class StatistiquesPI {
     @Transactional(readOnly = true)
     public List<StatPertinenceDto> piAReexaminer() {
         UUID dir = DirectionCourante.exiger();
-        List<PartieInteressee> liste = piRepo
-                .findByDirectionIdAndStatutAndDateProchainerRevueLessThanEqual(
-                        dir, StatutPI.PERTINENTE, LocalDate.now());
+        List<PartieInteressee> liste = new ArrayList<>(
+                piRepo.findByDirectionIdAndStatutAndDateProchainerRevueLessThanEqual(
+                        dir, StatutPI.PERTINENTE, LocalDate.now()));
         liste.addAll(piRepo.findByDirectionIdAndStatut(dir, StatutPI.A_REEXAMINER));
         return liste.stream()
                 .distinct()
+                .filter(p -> !p.isArchive())
                 .map(p -> new StatPertinenceDto(
                         p.getId(), p.getDenomination(), p.getScore(),
                         p.getPertinence() != null ? p.getPertinence().name() : null,

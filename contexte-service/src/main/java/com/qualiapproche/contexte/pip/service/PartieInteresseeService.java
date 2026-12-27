@@ -2,9 +2,11 @@ package com.qualiapproche.contexte.pip.service;
 
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.pip.dto.EvalPertinenceSaisie;
 import com.qualiapproche.contexte.pip.dto.EvaluationPertinenceDto;
 import com.qualiapproche.contexte.pip.dto.NoteCritereDto;
+import com.qualiapproche.contexte.pip.dto.NoteSaisie;
 import com.qualiapproche.contexte.pip.dto.PICreationSaisie;
 import com.qualiapproche.contexte.pip.dto.PIModificationSaisie;
 import com.qualiapproche.contexte.pip.dto.PartieInteresseeDto;
@@ -13,12 +15,14 @@ import com.qualiapproche.contexte.pip.entities.CriterePertinence;
 import com.qualiapproche.contexte.pip.entities.EvaluationPertinence;
 import com.qualiapproche.contexte.pip.entities.NoteCritere;
 import com.qualiapproche.contexte.pip.entities.PartieInteressee;
-import com.qualiapproche.contexte.pip.enumeration.Pertinence;
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
+import com.qualiapproche.contexte.pip.integration.PartieInteresseeModifieeEvent;
 import com.qualiapproche.contexte.pip.repository.CriterePertinenceRepository;
 import com.qualiapproche.contexte.pip.repository.EvaluationPertinenceRepository;
 import com.qualiapproche.contexte.pip.repository.NoteCritereRepository;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
+import com.qualiapproche.contexte.service.Journal;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -39,6 +43,9 @@ public class PartieInteresseeService {
     private final NumerotationPI numerotation;
     private final CalculPertinence calcul;
     private final NotificationPIService notifications;
+    private final ConfigurationPIPService configService;
+    private final Journal journal;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PartieInteresseeService(PartieInteresseeRepository piRepo,
                                    EvaluationPertinenceRepository evalRepo,
@@ -46,7 +53,10 @@ public class PartieInteresseeService {
                                    CriterePertinenceRepository critereRepo,
                                    NumerotationPI numerotation,
                                    CalculPertinence calcul,
-                                   NotificationPIService notifications) {
+                                   NotificationPIService notifications,
+                                   ConfigurationPIPService configService,
+                                   Journal journal,
+                                   ApplicationEventPublisher eventPublisher) {
         this.piRepo = piRepo;
         this.evalRepo = evalRepo;
         this.noteRepo = noteRepo;
@@ -54,6 +64,9 @@ public class PartieInteresseeService {
         this.numerotation = numerotation;
         this.calcul = calcul;
         this.notifications = notifications;
+        this.configService = configService;
+        this.journal = journal;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -78,7 +91,7 @@ public class PartieInteresseeService {
         if (piRepo.existsByDenominationIgnoreCaseAndDirectionId(saisie.denomination(), dir)) {
             throw new BusinessException("Une partie intéressée avec cette dénomination existe déjà", HttpStatus.CONFLICT);
         }
-        String ref = numerotation.prochainPI();
+        String ref = numerotation.prochainPI(dir);
         PartieInteressee pi = PartieInteressee.builder()
                 .reference(ref)
                 .denomination(saisie.denomination())
@@ -94,7 +107,12 @@ public class PartieInteresseeService {
                 .archive(false)
                 .observations(saisie.observations())
                 .build();
-        return PartieInteresseeDto.de(piRepo.save(pi));
+        PartieInteressee saved = piRepo.save(pi);
+        journal.action(new Journal.Objet("PI", saved.getId(), saved.getReference(), dir),
+                ActionJournal.CREATION, null, null, null);
+        eventPublisher.publishEvent(new PartieInteresseeModifieeEvent(
+                saved.getId(), dir, saved.getDenomination(), saved.getStatut().name()));
+        return PartieInteresseeDto.de(saved);
     }
 
     @Transactional
@@ -113,7 +131,12 @@ public class PartieInteresseeService {
         pi.setInterlocuteur(saisie.interlocuteur());
         pi.setConfidentiel(saisie.confidentiel());
         pi.setObservations(saisie.observations());
-        return PartieInteresseeDto.de(piRepo.save(pi));
+        PartieInteressee saved = piRepo.save(pi);
+        journal.action(new Journal.Objet("PI", saved.getId(), saved.getReference(), dir),
+                ActionJournal.MODIFICATION, null, null, null);
+        eventPublisher.publishEvent(new PartieInteresseeModifieeEvent(
+                saved.getId(), dir, saved.getDenomination(), saved.getStatut().name()));
+        return PartieInteresseeDto.de(saved);
     }
 
     @Transactional
@@ -133,10 +156,22 @@ public class PartieInteresseeService {
     public EvaluationPertinenceDto evaluerPertinence(UUID id, EvalPertinenceSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
         PartieInteressee pi = trouver(id, dir);
+        if (pi.getStatut() != StatutPI.EN_ANALYSE || pi.isArchive()) {
+            throw new BusinessException("L'évaluation n'est possible que sur une fiche en cours d'analyse",
+                    HttpStatus.UNPROCESSABLE_ENTITY);
+        }
         List<CriterePertinence> criteres = critereRepo.findByDirectionIdAndActifTrueOrderByOrdre(dir);
         if (criteres.isEmpty()) {
             throw new BusinessException("Aucun critère de pertinence actif configuré", HttpStatus.UNPROCESSABLE_ENTITY);
         }
+        // L9 — tous les critères actifs doivent être notés
+        List<UUID> critereIds = criteres.stream().map(CriterePertinence::getId).toList();
+        List<UUID> notesIds = saisie.notes().stream().map(NoteSaisie::critereId).toList();
+        if (!notesIds.containsAll(critereIds)) {
+            throw new BusinessException("Tous les critères actifs doivent être notés", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+        // L2 — seuils depuis la configuration de la direction
+        ConfigurationPIPService.Reglages reglages = configService.reglages(dir);
         CalculPertinence.ResultatCalcul resultat = calcul.calculer(criteres, saisie.notes());
 
         EvaluationPertinence eval = EvaluationPertinence.builder()
@@ -171,44 +206,15 @@ public class PartieInteresseeService {
 
         pi.setPouvoir(saisie.noteInfluence());
         pi.setInteret(saisie.noteInteret());
-        pi.qualifier(resultat.score(), resultat.pertinenteDeDroit());
+        pi.qualifier(resultat.score(), resultat.pertinenteDeDroit(),
+                reglages.seuilPertinente(), reglages.seuilAReexaminer());
         piRepo.save(pi);
+
+        journal.action(new Journal.Objet("PI", pi.getId(), pi.getReference(), dir),
+                ActionJournal.EVALUATION, "pertinence", null, pi.getPertinence());
 
         List<NoteCritereDto> noteDtos = notesEntites.stream().map(NoteCritereDto::de).collect(Collectors.toList());
         return EvaluationPertinenceDto.de(eval, noteDtos);
-    }
-
-    @Transactional
-    public PartieInteresseeDto valider(UUID id) {
-        UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = trouver(id, dir);
-        if (pi.getStatut() != StatutPI.A_VALIDER) {
-            throw new BusinessException("La partie intéressée doit être en attente de validation", HttpStatus.UNPROCESSABLE_ENTITY);
-        }
-        StatutPI nouveauStatut;
-        Pertinence p = pi.getPertinence();
-        if (p == Pertinence.PERTINENTE) {
-            nouveauStatut = StatutPI.PERTINENTE;
-        } else if (p == Pertinence.A_REEXAMINER) {
-            nouveauStatut = StatutPI.A_REEXAMINER;
-        } else {
-            nouveauStatut = StatutPI.NON_PERTINENTE;
-        }
-        pi.setStatut(nouveauStatut);
-        PartieInteressee saved = piRepo.save(pi);
-        notifications.notifierChangementStatut(saved, nouveauStatut);
-        return PartieInteresseeDto.de(saved);
-    }
-
-    @Transactional
-    public PartieInteresseeDto rejeter(UUID id, String motif) {
-        UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = trouver(id, dir);
-        pi.setStatut(StatutPI.REJETEE);
-        pi.setMotifRejet(motif);
-        PartieInteressee saved = piRepo.save(pi);
-        notifications.notifierChangementStatut(saved, StatutPI.REJETEE);
-        return PartieInteresseeDto.de(saved);
     }
 
     @Transactional
@@ -216,7 +222,12 @@ public class PartieInteresseeService {
         UUID dir = DirectionCourante.exiger();
         PartieInteressee pi = trouver(id, dir);
         pi.setArchive(true);
-        return PartieInteresseeDto.de(piRepo.save(pi));
+        PartieInteressee saved = piRepo.save(pi);
+        journal.action(new Journal.Objet("PI", saved.getId(), saved.getReference(), dir),
+                ActionJournal.ARCHIVAGE, null, null, null);
+        eventPublisher.publishEvent(new PartieInteresseeModifieeEvent(
+                saved.getId(), dir, saved.getDenomination(), saved.getStatut().name()));
+        return PartieInteresseeDto.de(saved);
     }
 
     private PartieInteressee trouver(UUID id, UUID directionId) {
