@@ -101,6 +101,7 @@ public final class AdressesMessagerie {
             case "NON_CONFORMITE", "PLAN_ACTION" -> RAPPELS_AMELIORATION;
             case "RESULTAT_MESURE", "RISQUE", "OPPORTUNITE", "ACTION_RISQUE", "ACTION_OPPORTUNITE" -> RAPPELS_PLANIFICATION;
             case "ENJEU", "ACTION_ENJEU" -> RAPPELS_CONTEXTE;
+            case "PI_QUALIFICATION", "PI_REVUE", "PI_CONFLIT" -> RAPPELS_CONTEXTE;
             default -> null;
         };
     }

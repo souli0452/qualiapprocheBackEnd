@@ -13,7 +13,6 @@ import com.qualiapproche.contexte.pip.entities.CriterePertinence;
 import com.qualiapproche.contexte.pip.entities.EvaluationPertinence;
 import com.qualiapproche.contexte.pip.entities.NoteCritere;
 import com.qualiapproche.contexte.pip.entities.PartieInteressee;
-import com.qualiapproche.contexte.pip.enumeration.Pertinence;
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
 import com.qualiapproche.contexte.pip.repository.CriterePertinenceRepository;
 import com.qualiapproche.contexte.pip.repository.EvaluationPertinenceRepository;
@@ -133,6 +132,10 @@ public class PartieInteresseeService {
     public EvaluationPertinenceDto evaluerPertinence(UUID id, EvalPertinenceSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
         PartieInteressee pi = trouver(id, dir);
+        if (pi.getStatut() != StatutPI.EN_ANALYSE || pi.isArchive()) {
+            throw new BusinessException("L'évaluation n'est possible que sur une fiche en cours d'analyse",
+                    HttpStatus.UNPROCESSABLE_ENTITY);
+        }
         List<CriterePertinence> criteres = critereRepo.findByDirectionIdAndActifTrueOrderByOrdre(dir);
         if (criteres.isEmpty()) {
             throw new BusinessException("Aucun critère de pertinence actif configuré", HttpStatus.UNPROCESSABLE_ENTITY);
@@ -176,39 +179,6 @@ public class PartieInteresseeService {
 
         List<NoteCritereDto> noteDtos = notesEntites.stream().map(NoteCritereDto::de).collect(Collectors.toList());
         return EvaluationPertinenceDto.de(eval, noteDtos);
-    }
-
-    @Transactional
-    public PartieInteresseeDto valider(UUID id) {
-        UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = trouver(id, dir);
-        if (pi.getStatut() != StatutPI.A_VALIDER) {
-            throw new BusinessException("La partie intéressée doit être en attente de validation", HttpStatus.UNPROCESSABLE_ENTITY);
-        }
-        StatutPI nouveauStatut;
-        Pertinence p = pi.getPertinence();
-        if (p == Pertinence.PERTINENTE) {
-            nouveauStatut = StatutPI.PERTINENTE;
-        } else if (p == Pertinence.A_REEXAMINER) {
-            nouveauStatut = StatutPI.A_REEXAMINER;
-        } else {
-            nouveauStatut = StatutPI.NON_PERTINENTE;
-        }
-        pi.setStatut(nouveauStatut);
-        PartieInteressee saved = piRepo.save(pi);
-        notifications.notifierChangementStatut(saved, nouveauStatut);
-        return PartieInteresseeDto.de(saved);
-    }
-
-    @Transactional
-    public PartieInteresseeDto rejeter(UUID id, String motif) {
-        UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = trouver(id, dir);
-        pi.setStatut(StatutPI.REJETEE);
-        pi.setMotifRejet(motif);
-        PartieInteressee saved = piRepo.save(pi);
-        notifications.notifierChangementStatut(saved, StatutPI.REJETEE);
-        return PartieInteresseeDto.de(saved);
     }
 
     @Transactional

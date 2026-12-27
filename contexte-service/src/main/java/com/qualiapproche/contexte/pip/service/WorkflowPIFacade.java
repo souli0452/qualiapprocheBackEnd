@@ -15,9 +15,9 @@ import java.util.UUID;
 @Service
 public class WorkflowPIFacade {
 
-    static final String TYPE_PI = "PARTIE_INTERESSEE";
-    static final String TYPE_PI_REVUE = "PARTIE_INTERESSEE_REVUE";
-    static final String TYPE_PI_CONFLIT = "PARTIE_INTERESSEE_CONFLIT";
+    public static final String TYPE_PI = "PI_QUALIFICATION";
+    public static final String TYPE_PI_REVUE = "PI_REVUE";
+    public static final String TYPE_PI_CONFLIT = "PI_CONFLIT";
 
     private final WorkflowPIPClient workflowClient;
 

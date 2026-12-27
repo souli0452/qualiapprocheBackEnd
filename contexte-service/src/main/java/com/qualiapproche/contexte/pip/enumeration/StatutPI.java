@@ -1,5 +1,7 @@
 package com.qualiapproche.contexte.pip.enumeration;
 
+import java.util.Arrays;
+
 public enum StatutPI implements Libelle {
     BROUILLON("Brouillon"),
     EN_ANALYSE("En analyse"),
@@ -24,5 +26,11 @@ public enum StatutPI implements Libelle {
 
     public boolean modifiable() {
         return this != REJETEE;
+    }
+
+    /** Le statut que publie une étape, ou {@code null} si ce n'en est pas un (L6). */
+    public static StatutPI lire(String etat) {
+        return etat == null ? null : Arrays.stream(values())
+                .filter(s -> s.name().equalsIgnoreCase(etat.strip())).findFirst().orElse(null);
     }
 }
