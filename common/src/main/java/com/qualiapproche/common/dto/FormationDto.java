@@ -2,6 +2,7 @@ package com.qualiapproche.common.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
@@ -18,10 +19,9 @@ import java.util.List;
 
 
 @Data
+@EqualsAndHashCode(callSuper = false)
 @AllArgsConstructor
 @NoArgsConstructor
-
-
 @SuperBuilder
 @Schema(description = "Formation inscrite au développement des compétences : ce qu'elle vise, "
         + "ce qu'elle suppose acquis et comment son effet est apprécié.")

@@ -5,7 +5,7 @@ spring:
   application:
     name: amelioration-service
   datasource:
-    url: ${DB_URL_AMELIORATION:jdbc:postgresql://localhost:5432/qualisira_amelioration}
+    url: ${DB_URL_AMELIORATION:jdbc:postgresql://localhost:5432/bd_quali_sira_amelioration}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
     # Sous spring.datasource, où Hikari la lit : écrite sous spring.jpa, elle était ignorée, et chaque
@@ -91,7 +91,7 @@ eureka:
 # Serveur d'objets commun à la plateforme : mêmes coordonnées que support-service, le bucket
 # est partagé et les modules s'y distinguent par le préfixe de dossier.
 minio:
-  url: ${MINIO_URL:https://s3.horeb.tech}
+  url: ${MINIO_URL:https://s3.qualisira.com}
   access-key: ${MINIO_ACCESS_KEY}
   secret-key: ${MINIO_SECRET_KEY}
   bucket-name: ${MINIO_BUCKET_NAME:quali-sira}

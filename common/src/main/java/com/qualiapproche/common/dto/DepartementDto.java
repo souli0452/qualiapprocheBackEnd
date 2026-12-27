@@ -2,6 +2,7 @@ package com.qualiapproche.common.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
@@ -15,10 +16,9 @@ import lombok.experimental.SuperBuilder;
 
 
 @Data
+@EqualsAndHashCode(callSuper = false)
 @AllArgsConstructor
 @NoArgsConstructor
-
-
 @SuperBuilder
 
 @Schema(description = "Département de l'organisation, tenu au référentiel. À ne pas confondre "

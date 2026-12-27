@@ -1639,7 +1639,7 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         };
     }
 
-<<<<<<< HEAD
+
     // Faits déclarés par contexte-service (FaitsDeLEnjeu).
     static final String FAIT_ENJEU_FICHE_COMPLETE = "ENJEU_FICHE_COMPLETE";
     static final String FAIT_ENJEU_EVALUATION_COMPLETE = "ENJEU_EVALUATION_COMPLETE";
@@ -2071,7 +2071,8 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .decision(StepDecision.APPROUVE).label("Valider la qualification")
                 .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
 
-        workflow.getSteps().addAll(List.of(analyse, validation));
+        workflow.addStep(analyse);
+        workflow.addStep(validation);
         return workflow;
     }
 
@@ -2129,7 +2130,9 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .decision(StepDecision.APPROUVE).label("Enregistrer et clore")
                 .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
 
-        workflow.getSteps().addAll(List.of(preparation, revue, cloture));
+        workflow.addStep(preparation);
+        workflow.addStep(revue);
+        workflow.addStep(cloture);
         return workflow;
     }
 
@@ -2187,7 +2190,9 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .decision(StepDecision.APPROUVE).label("Clore le dossier")
                 .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
 
-        workflow.getSteps().addAll(List.of(instruction, arbitrage, notification));
+        workflow.addStep(instruction);
+        workflow.addStep(arbitrage);
+        workflow.addStep(notification);
         return workflow;
     }
 }

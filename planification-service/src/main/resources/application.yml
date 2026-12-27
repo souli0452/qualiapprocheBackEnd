@@ -10,7 +10,7 @@ spring:
       max-file-size: 25MB
       max-request-size: 30MB
   datasource:
-    url: ${DB_URL_PLANIFICATION:jdbc:postgresql://localhost:5432/qualisira_planification}
+    url: ${DB_URL_PLANIFICATION:jdbc:postgresql://localhost:5432/bd_quali_sira_planification}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
     hikari:
@@ -41,9 +41,9 @@ spring:
 # Serveur de fichiers (pièces justificatives des résultats). Les clés ont un défaut vide : le service
 # démarre sans elles, et seul le dépôt d'une pièce est alors refusé, en disant ce qui manque.
 minio:
-  url: ${MINIO_URL:https://s3.horeb.tech}
-  access-key: ${MINIO_ACCESS_KEY:}
-  secret-key: ${MINIO_SECRET_KEY:}
+  url: ${MINIO_URL:https://s3.qualisira.com}
+  access-key: ${MINIO_ACCESS_KEY}
+  secret-key: ${MINIO_SECRET_KEY}
   bucket-name: ${MINIO_BUCKET_NAME:quali-sira}
 
 eureka:
@@ -57,7 +57,7 @@ qualisira:
   # Le jeton du service, pour les appels faits sans utilisateur (traitements planifiés).
   jeton-de-service:
     client-id: ${KC_CLIENT_ID:quali-sira}
-    client-secret: ${KC_CLIENT_SECRET:}
+    client-secret: ${KC_CLIENT_SECRET}
     token-uri: ${KC_TOKEN_URI:http://localhost:8080/realms/quali/protocol/openid-connect/token}
 
 ---
