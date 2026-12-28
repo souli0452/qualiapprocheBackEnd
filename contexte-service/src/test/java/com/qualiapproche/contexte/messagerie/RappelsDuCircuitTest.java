@@ -3,8 +3,8 @@ package com.qualiapproche.contexte.messagerie;
 import com.qualiapproche.common.messagerie.Dedoublonnage;
 import com.qualiapproche.common.messagerie.LecteurDeMessages;
 import com.qualiapproche.common.messagerie.RappelDuCircuit;
-import com.qualiapproche.contexte.pip.service.DecisionsDuCircuitPI;
 import com.qualiapproche.contexte.service.DecisionsDuCircuit;
+import com.qualiapproche.contexte.service.DecisionsDuCircuitPI;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

@@ -100,7 +100,7 @@ Les repositories Enjeux exposent des méthodes typées (`findByDirectionId(dir, 
 
 ## 2. Inventaire du module PIP
 
-**Service** : `contexte-service`, package `com.qualiapproche.contexte.pip`
+**Service** : `contexte-service`, rangé par couches sous `com.qualiapproche.contexte`
 
 ### Contrôleurs
 

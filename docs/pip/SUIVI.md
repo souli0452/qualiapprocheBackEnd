@@ -56,7 +56,8 @@ Plusieurs points marqués « Terminé » ci-dessus ne l'étaient qu'en partie. C
 | C8 | Journal absent de la soumission, du circuit, des revues, des conflits | Services concernés |
 | C10 | Pas de test sur les conflits, l'archivage, les revues | `PartieInteresseeServiceTest`, `SuitesDuRegistrePITest`, `CircuitsDesPartiesInteresseesTest` |
 
-Reste ouvert : le package `pip` est rangé par fonctionnalité et non par couches ; le circuit `PI_CONFLIT`
+Le package `pip` est désormais rangé par couches (les chemins cités plus haut datent d'avant).
+Reste ouvert : le circuit `PI_CONFLIT`
 porte sur la fiche et ne clôture pas le conflit ; personne ne consomme encore `PI_MODIFIES`.
 
 ---
