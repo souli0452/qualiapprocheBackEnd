@@ -8,6 +8,7 @@ import com.qualiapproche.contexte.dto.PlanPriseEnCompteSaisie;
 import com.qualiapproche.contexte.entities.ExigencePI;
 import com.qualiapproche.contexte.entities.PartieInteressee;
 import com.qualiapproche.contexte.entities.PlanPriseEnCompte;
+import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.repository.ExigencePIRepository;
 import com.qualiapproche.contexte.repository.PlanPriseEnCompteRepository;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,8 @@ public class PlanPriseEnCompteService {
     private final PlanPriseEnCompteRepository planRepo;
     private final ExigencePIRepository exiRepo;
     private final AccesAuxPartiesInteressees acces;
+    private final Organisme organisme;
+    private final Journal journal;
 
     @Transactional(readOnly = true)
     public Page<PlanPriseEnCompteDto> lister(Pageable pageable) {
@@ -49,12 +52,16 @@ public class PlanPriseEnCompteService {
                 .action(saisie.action())
                 .detail(saisie.detail())
                 .responsableId(saisie.responsableId())
-                .responsableNom(saisie.responsableNom())
+                .responsableNom(saisie.responsableId() == null ? saisie.responsableNom()
+                        : organisme.exigerPersonne(saisie.responsableId().toString()))
                 .dateEcheance(saisie.dateEcheance())
                 .realise(false)
                 .observations(saisie.observations())
                 .build();
-        return PlanPriseEnCompteDto.de(planRepo.save(plan));
+        PlanPriseEnCompte cree = planRepo.save(plan);
+        journal.action(PartieInteresseeService.objet(pi), ActionJournal.CREATION, "plan", null,
+                exi.getReference() + " — " + cree.getAction());
+        return PlanPriseEnCompteDto.de(cree);
     }
 
     @Transactional
@@ -65,6 +72,9 @@ public class PlanPriseEnCompteService {
                 .orElseThrow(() -> new BusinessException("Plan introuvable", HttpStatus.NOT_FOUND));
         plan.setRealise(true);
         plan.setDateRealisation(LocalDate.now());
-        return PlanPriseEnCompteDto.de(planRepo.save(plan));
+        PlanPriseEnCompte realise = planRepo.save(plan);
+        journal.action(acces.objetDe(realise.getPartieInteresseeId()), ActionJournal.MODIFICATION, "plan", null,
+                realise.getExigenceReference() + " — réalisé : " + realise.getAction());
+        return PlanPriseEnCompteDto.de(realise);
     }
 }

@@ -180,7 +180,7 @@ class SuitesDuRegistrePITest {
         when(criteres.findByDirectionIdAndActifTrueOrderByOrdre(DIRECTION)).thenReturn(List.of(existant));
         when(criteres.save(any())).thenAnswer(i -> i.getArgument(0));
         ConfigurationPIPService service = new ConfigurationPIPService(mock(ConfigurationPIPRepository.class), criteres,
-                mock(CritereParDefaut.class));
+                mock(CritereParDefaut.class), mock(Organisme.class), journal);
 
         assertThatThrownBy(() -> service.enregistrerCritere(critere("C2", 31, true))).hasMessageContaining("30");
         assertThat(service.enregistrerCritere(critere("C2", 30, true)).poids()).isEqualTo(30);
@@ -205,7 +205,8 @@ class SuitesDuRegistrePITest {
         when(prises.compterParStatut(DIRECTION, StatutPriseEnCompte.REALISEE)).thenReturn(2L);
         when(releves.countByDirectionIdAndDateReleveBetween(DIRECTION, LocalDate.of(2026, 1, 1), jour)).thenReturn(3L);
 
-        SyntheseRDPIDto synthese = new SyntheseRDPIService(depot, fiches, exigences, prises, releves)
+        SyntheseRDPIDto synthese = new SyntheseRDPIService(depot, fiches, exigences, prises, releves,
+                mock(Organisme.class), journal)
                 .creer(new SyntheseRDPISaisie(2026, 1, jour, null, null, null, null, null, null));
 
         assertThat(synthese.totalPartiesActives()).isEqualTo(7);

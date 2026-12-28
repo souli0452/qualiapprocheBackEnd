@@ -55,6 +55,12 @@ public class AccesAuxPartiesInteressees extends AccesAuxFiches<PartieInteressee>
         return depot.findById(ficheId).filter(this::visible).isPresent();
     }
 
+    /** L'objet du journal pour ce qui se rattache à une fiche : son historique dit tout ce qui lui est arrivé. */
+    Journal.Objet objetDe(UUID ficheId) {
+        return PartieInteresseeService.objet(depot.findById(ficheId)
+                .orElseThrow(() -> Saisie.introuvable("Partie intéressée introuvable")));
+    }
+
     /** {@link #voit(UUID)}, posé dans la requête d'une liste. */
     <E extends AuditEntity> Specification<E> desFichesVisibles() {
         Specification<PartieInteressee> visibles = visibles();

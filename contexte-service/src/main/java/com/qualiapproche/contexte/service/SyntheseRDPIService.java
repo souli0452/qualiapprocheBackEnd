@@ -6,6 +6,7 @@ import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.contexte.dto.SyntheseRDPIDto;
 import com.qualiapproche.contexte.dto.SyntheseRDPISaisie;
 import com.qualiapproche.contexte.entities.SyntheseRDPI;
+import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.StatutExigence;
 import com.qualiapproche.contexte.enumeration.StatutPI;
 import com.qualiapproche.contexte.enumeration.StatutPriseEnCompte;
@@ -32,6 +33,8 @@ public class SyntheseRDPIService {
     private final ExigencePIRepository exigences;
     private final PriseEnCompteRepository prisesEnCompte;
     private final ReleveEcouteRepository releves;
+    private final Organisme organisme;
+    private final Journal journal;
 
     @Transactional(readOnly = true)
     public List<SyntheseRDPIDto> lister() {
@@ -57,7 +60,7 @@ public class SyntheseRDPIService {
                 .annee(saisie.annee())
                 .cycle(saisie.cycle())
                 .dateRDPI(saisie.dateRDPI())
-                .redacteurId(saisie.redacteurId() == null ? SecurityUtils.getAuteurUuid() : saisie.redacteurId())
+                .redacteurId(organisme.personneRetenue(saisie.redacteurId(), SecurityUtils.getAuteurUuid()))
                 .totalPartiesActives((int) parties.countByDirectionIdAndArchiveFalse(dir))
                 .totalPertinentes(fiches(dir, StatutPI.PERTINENTE))
                 .totalAExaminer(fiches(dir, StatutPI.A_REEXAMINER))
@@ -74,7 +77,9 @@ public class SyntheseRDPIService {
                 .prochaineRevuePrevue(saisie.prochaineRevuePrevue())
                 .valide(false)
                 .build();
-        return SyntheseRDPIDto.de(repo.save(synthese));
+        SyntheseRDPI figee = repo.save(synthese);
+        journal.action(objet(figee), ActionJournal.SYNTHESE, null, null, "Cycle " + figee.getCycle() + " de " + figee.getAnnee());
+        return SyntheseRDPIDto.de(figee);
     }
 
     @Transactional
@@ -85,7 +90,13 @@ public class SyntheseRDPIService {
             throw new BusinessException("La synthèse est déjà validée", HttpStatus.UNPROCESSABLE_ENTITY);
         }
         synthese.valider(SecurityUtils.getAuteurUuid());
-        return SyntheseRDPIDto.de(repo.save(synthese));
+        SyntheseRDPI validee = repo.save(synthese);
+        journal.action(objet(validee), ActionJournal.DECISION, "valide", false, true);
+        return SyntheseRDPIDto.de(validee);
+    }
+
+    private static Journal.Objet objet(SyntheseRDPI s) {
+        return new Journal.Objet("SYNTHESE_PI", s.getId(), s.getAnnee() + "-" + s.getCycle(), s.getDirectionId());
     }
 
     private int fiches(UUID direction, StatutPI statut) {

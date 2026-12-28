@@ -7,6 +7,7 @@ import com.qualiapproche.contexte.dto.ReleveEcouteDto;
 import com.qualiapproche.contexte.dto.ReleveEcouteSaisie;
 import com.qualiapproche.contexte.entities.PartieInteressee;
 import com.qualiapproche.contexte.entities.ReleveEcoute;
+import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.StatutReleveEcoute;
 import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.ReleveEcouteRepository;
@@ -25,6 +26,8 @@ public class ReleveEcouteService {
 
     private final ReleveEcouteRepository repo;
     private final AccesAuxPartiesInteressees acces;
+    private final Organisme organisme;
+    private final Journal journal;
     private final Numerotation numerotation;
 
     @Transactional(readOnly = true)
@@ -58,7 +61,7 @@ public class ReleveEcouteService {
                 .dateReleve(saisie.dateReleve())
                 .typeInteraction(saisie.typeInteraction())
                 .canal(saisie.canal())
-                .animateurId(saisie.animateurId())
+                .animateurId(organisme.personneRetenue(saisie.animateurId(), null))
                 .participantsIds(saisie.participantsIds())
                 .participantsNoms(saisie.participantsNoms())
                 .synthese(saisie.synthese())
@@ -67,7 +70,10 @@ public class ReleveEcouteService {
                 .suites(saisie.suites())
                 .statut(StatutReleveEcoute.BROUILLON)
                 .build();
-        return ReleveEcouteDto.de(repo.save(releve));
+        ReleveEcoute cree = repo.save(releve);
+        journal.action(PartieInteresseeService.objet(pi), ActionJournal.RELEVE, "releve", null,
+                cree.getReference() + " — " + cree.getSynthese());
+        return ReleveEcouteDto.de(cree);
     }
 
     @Transactional
@@ -77,8 +83,9 @@ public class ReleveEcouteService {
         if (releve.getStatut() != StatutReleveEcoute.BROUILLON) {
             throw new BusinessException("Seul un brouillon peut être validé", HttpStatus.UNPROCESSABLE_ENTITY);
         }
+        StatutReleveEcoute avant = releve.getStatut();
         releve.valider();
-        return ReleveEcouteDto.de(repo.save(releve));
+        return enregistrer(releve, avant);
     }
 
     @Transactional
@@ -88,8 +95,16 @@ public class ReleveEcouteService {
         if (releve.getStatut() == StatutReleveEcoute.ARCHIVE) {
             return ReleveEcouteDto.de(releve);
         }
+        StatutReleveEcoute avant = releve.getStatut();
         releve.archiver();
-        return ReleveEcouteDto.de(repo.save(releve));
+        return enregistrer(releve, avant);
+    }
+
+    private ReleveEcouteDto enregistrer(ReleveEcoute releve, StatutReleveEcoute avant) {
+        ReleveEcoute enregistre = repo.save(releve);
+        journal.action(acces.objetDe(enregistre.getPartieInteresseeId()), ActionJournal.RELEVE, "releve", avant.libelle(),
+                enregistre.getReference() + " — " + enregistre.getStatut().libelle());
+        return ReleveEcouteDto.de(enregistre);
     }
 
     private ReleveEcoute trouver(UUID id, UUID directionId) {

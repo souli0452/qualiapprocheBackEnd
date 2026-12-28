@@ -74,7 +74,7 @@ class Phase4PIPTest {
     void reglages_sansConfig_retourneDefauts() {
         UUID dir = UUID.randomUUID();
         when(configRepo.findByDirectionId(dir)).thenReturn(Optional.empty());
-        ConfigurationPIPService svc = new ConfigurationPIPService(configRepo, null, null);
+        ConfigurationPIPService svc = new ConfigurationPIPService(configRepo, null, null, null, null);
         ConfigurationPIPService.Reglages r = svc.reglages(dir);
         assertThat(r.seuilPertinente()).isEqualTo(60);
         assertThat(r.seuilAReexaminer()).isEqualTo(40);

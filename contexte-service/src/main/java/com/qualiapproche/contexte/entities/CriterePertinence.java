@@ -12,6 +12,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 @Entity
 @Table(name = "pip_critere_pertinence",
         indexes = {
@@ -52,4 +55,16 @@ public class CriterePertinence extends AuditEntity {
     @Version
     @Column(name = "version", nullable = false)
     private long version;
+
+    /** Ce que le journal compare d'un réglage à l'autre. */
+    public Map<String, Object> releve() {
+        Map<String, Object> releve = new LinkedHashMap<>();
+        releve.put("libelle", libelle);
+        releve.put("aide", aide);
+        releve.put("poids", poids);
+        releve.put("determinant", determinant);
+        releve.put("actif", actif);
+        releve.put("ordre", ordre);
+        return releve;
+    }
 }

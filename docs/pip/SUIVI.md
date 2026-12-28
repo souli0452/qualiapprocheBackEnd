@@ -62,6 +62,9 @@ Il s'appuie sur les briques du service : `Numerotation`, `BoiteDEnvoi<MessageSor
 Les droits suivent la règle des Enjeux (`AccesAuxFiches`, commune aux deux registres) : le brouillon est à son créateur,
 l'analyse au responsable, et une fiche confidentielle est introuvable (404), avec tout ce qui s'y rattache, pour qui
 n'en est ni le créateur, ni le responsable, ni habilité. `PermissionsPIP` devient `PermissionsPartiesInteressees`.
+Ce qui se rattache à une fiche est contrôlé (exigence de la même fiche, enjeu, risque, personnes) et inscrit au journal de
+la fiche ; campagnes, synthèses, réglages et critères ont le leur. `enjeuLibelle`, `enjeuCategorie`, `responsablePipNom`
+et `responsableNom` (si `responsableId` est donné) ne se lisent plus dans la saisie ; `typeRO` devient obligatoire.
 Reste ouvert : l'étape « Analyse » du circuit revient au rôle `PILOTE`, l'évaluation au responsable de la fiche ; le circuit `PI_CONFLIT`
 porte sur la fiche et ne clôture pas le conflit ; personne ne consomme encore `PI_MODIFIES`.
 

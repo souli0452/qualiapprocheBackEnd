@@ -177,6 +177,15 @@ public class ExigencePIService {
                 cb.equal(exigence.get("responsableExigenceId").as(String.class), moi));
     }
 
+    /** L'exigence de cette partie intéressée : ce qui la traite ne se rattache pas à celle d'une autre. */
+    ExigencePI exigerDe(UUID id, UUID partieInteresseeId) {
+        ExigencePI exi = trouver(id, DirectionCourante.exiger());
+        if (!partieInteresseeId.equals(exi.getPartieInteresseeId())) {
+            throw Saisie.refus("L'exigence " + exi.getReference() + " n'est pas celle de cette partie intéressée.");
+        }
+        return exi;
+    }
+
     private static Journal.Objet objet(ExigencePI exi) {
         return new Journal.Objet("EXI", exi.getId(), exi.getReference(), exi.getDirectionId());
     }

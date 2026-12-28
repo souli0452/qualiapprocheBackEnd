@@ -8,6 +8,7 @@ import com.qualiapproche.contexte.dto.CriterePertinenceDto;
 import com.qualiapproche.contexte.dto.CriterePertinenceSaisie;
 import com.qualiapproche.contexte.entities.ConfigurationPIP;
 import com.qualiapproche.contexte.entities.CriterePertinence;
+import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.Pertinence;
 import com.qualiapproche.contexte.repository.ConfigurationPIPRepository;
 import com.qualiapproche.contexte.repository.CriterePertinenceRepository;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -46,6 +48,8 @@ public class ConfigurationPIPService {
     private final ConfigurationPIPRepository configRepo;
     private final CriterePertinenceRepository critereRepo;
     private final CritereParDefaut critereParDefaut;
+    private final Organisme organisme;
+    private final Journal journal;
 
     /** Retourne les réglages de la direction, ou les valeurs ISO 9001 par défaut. */
     public Reglages reglages(UUID directionId) {
@@ -70,43 +74,53 @@ public class ConfigurationPIPService {
             throw Saisie.refus("Le seuil « à réexaminer » doit être inférieur au seuil « pertinente ».");
         }
         ConfigurationPIP config = configRepo.findByDirectionId(dir)
-                .orElseGet(() -> ConfigurationPIP.builder()
-                        .seuilPertinente(60)
-                        .seuilAReexaminer(40)
-                        .freqHauteMois(6)
-                        .freqStandardMois(12)
-                        .freqNonPertinenteMois(24)
-                        .delaiRelanceJours(30)
-                        .activationsConflit(false)
-                        .build());
+                .orElseGet(ConfigurationPIPService::parDefaut);
+        Map<String, Object> avant = config.getId() == null ? Map.of() : config.releve();
         config.setSeuilPertinente(saisie.seuilPertinente());
         config.setSeuilAReexaminer(saisie.seuilAReexaminer());
         config.setFreqHauteMois(saisie.freqHauteMois());
         config.setFreqStandardMois(saisie.freqStandardMois());
         config.setFreqNonPertinenteMois(saisie.freqNonPertinenteMois());
         config.setDelaiRelanceJours(saisie.delaiRelanceJours());
-        config.setResponsablePipId(saisie.responsablePipId());
-        config.setResponsablePipNom(saisie.responsablePipNom());
+        designer(config, saisie.responsablePipId());
         config.setActivationsConflit(saisie.activationsConflit());
         config.setSeuilBudget(saisie.seuilBudget());
         config.setObservations(saisie.observations());
-        return ConfigurationPIPDto.de(configRepo.save(config));
+        ConfigurationPIP reglee = configRepo.save(config);
+        journal.modifications(objet(reglee), avant, reglee.releve());
+        return ConfigurationPIPDto.de(reglee);
+    }
+
+    /** Un responsable déjà en place n'est pas revérifié : son départ ne doit pas bloquer les autres réglages. */
+    private void designer(ConfigurationPIP config, UUID responsable) {
+        if (responsable == null || !responsable.equals(config.getResponsablePipId())) {
+            config.setResponsablePipNom(responsable == null ? null : organisme.exigerPersonne(responsable.toString()));
+            config.setResponsablePipId(responsable);
+        }
+    }
+
+    private static ConfigurationPIP parDefaut() {
+        return ConfigurationPIP.builder()
+                .seuilPertinente(60)
+                .seuilAReexaminer(40)
+                .freqHauteMois(6)
+                .freqStandardMois(12)
+                .freqNonPertinenteMois(24)
+                .delaiRelanceJours(30)
+                .activationsConflit(false)
+                .build();
+    }
+
+    private static Journal.Objet objet(ConfigurationPIP config) {
+        return new Journal.Objet("ConfigurationPIP", config.getId(), null, config.getDirectionId());
     }
 
     @Transactional
     public void initialiser() {
         UUID dir = DirectionCourante.exiger();
         if (configRepo.findByDirectionId(dir).isEmpty()) {
-            ConfigurationPIP config = ConfigurationPIP.builder()
-                    .seuilPertinente(60)
-                    .seuilAReexaminer(40)
-                    .freqHauteMois(6)
-                    .freqStandardMois(12)
-                    .freqNonPertinenteMois(24)
-                    .delaiRelanceJours(30)
-                    .activationsConflit(false)
-                    .build();
-            configRepo.save(config);
+            ConfigurationPIP config = configRepo.save(parDefaut());
+            journal.action(objet(config), ActionJournal.CREATION, null, null, "Réglages par défaut");
         }
         critereParDefaut.initialiserPourDirection(dir);
     }
@@ -134,6 +148,7 @@ public class ConfigurationPIPService {
         }
         CriterePertinence c = critereRepo.findByCodeAndDirectionId(saisie.code(), dir)
                 .orElseGet(CriterePertinence::new);
+        Map<String, Object> avant = c.getId() == null ? Map.of() : c.releve();
         c.setCode(saisie.code());
         c.setLibelle(saisie.libelle());
         c.setAide(saisie.aide());
@@ -141,6 +156,8 @@ public class ConfigurationPIPService {
         c.setDeterminant(saisie.determinant());
         c.setActif(saisie.actif());
         c.setOrdre(saisie.ordre());
-        return CriterePertinenceDto.de(critereRepo.save(c));
+        CriterePertinence regle = critereRepo.save(c);
+        journal.modifications(new Journal.Objet("CriterePI", regle.getId(), regle.getCode(), dir), avant, regle.releve());
+        return CriterePertinenceDto.de(regle);
     }
 }

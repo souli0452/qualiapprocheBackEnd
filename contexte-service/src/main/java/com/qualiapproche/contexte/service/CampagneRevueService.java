@@ -5,9 +5,11 @@ import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.contexte.dto.CampagneRevueDto;
 import com.qualiapproche.contexte.dto.CampagneRevueSaisie;
 import com.qualiapproche.contexte.entities.CampagneRevue;
+import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.StatutCampagneRevue;
 import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.CampagneRevueRepository;
+import com.qualiapproche.contexte.utils.Saisie;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,9 @@ public class CampagneRevueService {
 
     private final CampagneRevueRepository repo;
     private final Numerotation numerotation;
+    private final AccesAuxPartiesInteressees acces;
+    private final Organisme organisme;
+    private final Journal journal;
 
     @Transactional(readOnly = true)
     public List<CampagneRevueDto> lister() {
@@ -44,23 +49,23 @@ public class CampagneRevueService {
         if (repo.findByDirectionIdAndAnneeAndCycle(dir, saisie.annee(), saisie.cycle()).isPresent()) {
             throw new BusinessException("Une campagne existe déjà pour ce cycle", HttpStatus.CONFLICT);
         }
-        String partiesIds = saisie.partiesIds() != null ? saisie.partiesIds() : "";
-        int totalParties = partiesIds.isBlank() ? 0
-                : (int) Arrays.stream(partiesIds.split(",")).filter(s -> !s.isBlank()).count();
+        List<String> parties = parties(saisie.partiesIds());
         CampagneRevue campagne = CampagneRevue.builder()
                 .reference(numerotation.campagneDeRevue(dir))
                 .annee(saisie.annee())
                 .cycle(saisie.cycle())
                 .dateDebut(saisie.dateDebut())
                 .dateFin(saisie.dateFin())
-                .responsableId(saisie.responsableId())
-                .partiesIds(partiesIds)
-                .totalParties(totalParties)
+                .responsableId(organisme.personneRetenue(saisie.responsableId(), null))
+                .partiesIds(String.join(",", parties))
+                .totalParties(parties.size())
                 .partiesRevues(0)
                 .statut(StatutCampagneRevue.EN_PREPARATION)
                 .observations(saisie.observations())
                 .build();
-        return CampagneRevueDto.de(repo.save(campagne));
+        CampagneRevue creee = repo.save(campagne);
+        journal.action(objet(creee), ActionJournal.CREATION, "statut", null, creee.getStatut());
+        return CampagneRevueDto.de(creee);
     }
 
     @Transactional
@@ -71,7 +76,7 @@ public class CampagneRevueService {
             throw new BusinessException("La campagne ne peut être démarrée que depuis l'état EN_PREPARATION", HttpStatus.UNPROCESSABLE_ENTITY);
         }
         c.demarrer();
-        return CampagneRevueDto.de(repo.save(c));
+        return enregistrer(c, StatutCampagneRevue.EN_PREPARATION);
     }
 
     @Transactional
@@ -81,9 +86,37 @@ public class CampagneRevueService {
         if (c.getStatut() == StatutCampagneRevue.TERMINEE || c.getStatut() == StatutCampagneRevue.ANNULEE) {
             return CampagneRevueDto.de(c);
         }
+        StatutCampagneRevue avant = c.getStatut();
         c.setStatut(StatutCampagneRevue.TERMINEE);
         c.setDateClotureEffective(LocalDate.now());
-        return CampagneRevueDto.de(repo.save(c));
+        return enregistrer(c, avant);
+    }
+
+    private CampagneRevueDto enregistrer(CampagneRevue campagne, StatutCampagneRevue avant) {
+        CampagneRevue enregistree = repo.save(campagne);
+        journal.action(objet(enregistree), ActionJournal.MODIFICATION, "statut", avant, enregistree.getStatut());
+        return CampagneRevueDto.de(enregistree);
+    }
+
+    /** Les fiches à revoir, chacune une fois et toutes du registre : un identifiant perdu empêcherait la campagne de finir. */
+    private List<String> parties(String saisies) {
+        if (Saisie.texte(saisies) == null) {
+            return List.of();
+        }
+        return Arrays.stream(saisies.split(",")).map(String::strip).filter(id -> !id.isEmpty()).distinct()
+                .map(id -> acces.exiger(identifiant(id)).getId().toString()).toList();
+    }
+
+    private static UUID identifiant(String saisi) {
+        try {
+            return UUID.fromString(saisi);
+        } catch (IllegalArgumentException e) {
+            throw Saisie.refus("Cet identifiant de partie intéressée n'est pas valide : " + saisi);
+        }
+    }
+
+    private static Journal.Objet objet(CampagneRevue c) {
+        return new Journal.Objet("CAMPAGNE_PI", c.getId(), c.getReference(), c.getDirectionId());
     }
 
     private CampagneRevue trouver(UUID id, UUID directionId) {

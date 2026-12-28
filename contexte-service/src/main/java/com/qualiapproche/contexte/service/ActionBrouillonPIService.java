@@ -5,6 +5,8 @@ import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.contexte.dto.ActionBrouillonDto;
 import com.qualiapproche.contexte.dto.ActionBrouillonSaisie;
 import com.qualiapproche.contexte.entities.ActionBrouillonPI;
+import com.qualiapproche.contexte.entities.PartieInteressee;
+import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.StatutActionPI;
 import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.ActionBrouillonPIRepository;
@@ -24,6 +26,9 @@ public class ActionBrouillonPIService {
     private final ActionBrouillonPIRepository repo;
     private final Numerotation numerotation;
     private final AccesAuxPartiesInteressees acces;
+    private final ExigencePIService exigences;
+    private final Organisme organisme;
+    private final Journal journal;
 
     @Transactional(readOnly = true)
     public Page<ActionBrouillonDto> listerParPI(UUID partieInteresseeId, Pageable pageable) {
@@ -42,7 +47,10 @@ public class ActionBrouillonPIService {
     @Transactional
     public ActionBrouillonDto creer(ActionBrouillonSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        acces.exiger(saisie.partieInteresseeId());
+        PartieInteressee pi = acces.exiger(saisie.partieInteresseeId());
+        if (saisie.exigenceId() != null) {
+            exigences.exigerDe(saisie.exigenceId(), pi.getId());
+        }
         ActionBrouillonPI action = ActionBrouillonPI.builder()
                 .reference(numerotation.actionProposee(dir))
                 .partieInteresseeId(saisie.partieInteresseeId())
@@ -50,13 +58,16 @@ public class ActionBrouillonPIService {
                 .typeAction(saisie.typeAction())
                 .libelle(saisie.libelle())
                 .description(saisie.description())
-                .responsableId(saisie.responsableId())
+                .responsableId(organisme.personneRetenue(saisie.responsableId(), null))
                 .dateEcheance(saisie.dateEcheance())
                 .priorite(saisie.priorite())
                 .statut(StatutActionPI.BROUILLON)
                 .observations(saisie.observations())
                 .build();
-        return ActionBrouillonDto.de(repo.save(action));
+        ActionBrouillonPI creee = repo.save(action);
+        journal.action(PartieInteresseeService.objet(pi), ActionJournal.CREATION, "action", null,
+                creee.getReference() + " — " + creee.getLibelle());
+        return ActionBrouillonDto.de(creee);
     }
 
     @Transactional
@@ -66,8 +77,12 @@ public class ActionBrouillonPIService {
         if (!action.peutEtreModifiee()) {
             throw new BusinessException("L'action ne peut plus être modifiée", HttpStatus.UNPROCESSABLE_ENTITY);
         }
+        StatutActionPI avant = action.getStatut();
         action.formaliser(actionExterneId);
-        return ActionBrouillonDto.de(repo.save(action));
+        ActionBrouillonPI formalisee = repo.save(action);
+        journal.action(acces.objetDe(formalisee.getPartieInteresseeId()), ActionJournal.MODIFICATION, "action",
+                avant.libelle(), formalisee.getReference() + " — " + formalisee.getStatut().libelle());
+        return ActionBrouillonDto.de(formalisee);
     }
 
     private ActionBrouillonPI trouver(UUID id, UUID directionId) {

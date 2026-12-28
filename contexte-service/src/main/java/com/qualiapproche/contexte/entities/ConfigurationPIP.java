@@ -11,6 +11,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -69,4 +71,20 @@ public class ConfigurationPIP extends AuditEntity {
     @Version
     @Column(name = "version", nullable = false)
     private long version;
+
+    /** Ce que le journal compare d'un réglage à l'autre. */
+    public Map<String, Object> releve() {
+        Map<String, Object> releve = new LinkedHashMap<>();
+        releve.put("seuilPertinente", seuilPertinente);
+        releve.put("seuilAReexaminer", seuilAReexaminer);
+        releve.put("freqHauteMois", freqHauteMois);
+        releve.put("freqStandardMois", freqStandardMois);
+        releve.put("freqNonPertinenteMois", freqNonPertinenteMois);
+        releve.put("delaiRelanceJours", delaiRelanceJours);
+        releve.put("responsablePip", responsablePipNom);
+        releve.put("activationsConflit", activationsConflit);
+        releve.put("seuilBudget", seuilBudget);
+        releve.put("observations", observations);
+        return releve;
+    }
 }
