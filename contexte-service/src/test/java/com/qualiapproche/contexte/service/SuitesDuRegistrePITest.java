@@ -19,6 +19,7 @@ import com.qualiapproche.contexte.enumeration.Pertinence;
 import com.qualiapproche.contexte.enumeration.StatutExigence;
 import com.qualiapproche.contexte.enumeration.StatutPI;
 import com.qualiapproche.contexte.enumeration.StatutPriseEnCompte;
+import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.CampagneRevueRepository;
 import com.qualiapproche.contexte.repository.ConfigurationPIPRepository;
 import com.qualiapproche.contexte.repository.ConflitPIRepository;
@@ -29,7 +30,7 @@ import com.qualiapproche.contexte.repository.PriseEnCompteRepository;
 import com.qualiapproche.contexte.repository.ReleveEcouteRepository;
 import com.qualiapproche.contexte.repository.RevuePIRepository;
 import com.qualiapproche.contexte.repository.SyntheseRDPIRepository;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -59,6 +60,7 @@ class SuitesDuRegistrePITest {
     private final ConfigurationPIPService configuration = mock(ConfigurationPIPService.class);
     private final Journal journal = mock(Journal.class);
     private final PermissionChecker perm = mock(PermissionChecker.class);
+    private final AccesAuxPartiesInteressees acces = new AccesAuxPartiesInteressees(fiches, perm);
     private final ApplicationEventPublisher evenements = mock(ApplicationEventPublisher.class);
 
     @BeforeEach
@@ -120,10 +122,11 @@ class SuitesDuRegistrePITest {
         ConflitPI conflit = new ConflitPI();
         conflit.setId(UUID.randomUUID());
         conflit.setDirectionId(DIRECTION);
+        conflit.setPartieInteresseeId(fiche(StatutPI.PERTINENTE).getId());
         conflit.setArbitrageDirectionRequis(true);
         when(depot.findById(conflit.getId())).thenReturn(Optional.of(conflit));
         when(depot.save(any())).thenAnswer(i -> i.getArgument(0));
-        ConflitPIService service = new ConflitPIService(depot, fiches, mock(NumerotationPI.class), journal);
+        ConflitPIService service = new ConflitPIService(depot, acces, mock(Numerotation.class), journal);
 
         assertThatThrownBy(() -> service.cloturer(conflit.getId())).hasMessageContaining("arbitrage");
         service.arbitrer(conflit.getId(), new ArbitrageSaisie("Maintien du contrat"));
@@ -139,11 +142,11 @@ class SuitesDuRegistrePITest {
     void exigenceLegale() {
         ExigencePI exigence = exigence(StatutExigence.A_ANALYSER, true);
         ExigencePIService service = exigences(exigence);
-        when(perm.detient(PermissionsPIP.PI_VALIDATE)).thenReturn(true);
+        when(perm.detient(PermissionsPartiesInteressees.VALIDATION)).thenReturn(true);
 
         assertThatThrownBy(() -> service.changerStatut(exigence.getId(), new ExigenceStatutSaisie(StatutExigence.NON_TRAITEE, "Coût")))
                 .hasMessageContaining("direction");
-        when(perm.detient(PermissionsPIP.PI_ARBITRATE)).thenReturn(true);
+        when(perm.detient(PermissionsPartiesInteressees.ARBITRAGE)).thenReturn(true);
         assertThatThrownBy(() -> service.changerStatut(exigence.getId(), new ExigenceStatutSaisie(StatutExigence.NON_TRAITEE, null)))
                 .hasMessageContaining("motivé");
         service.changerStatut(exigence.getId(), new ExigenceStatutSaisie(StatutExigence.NON_TRAITEE, "Coût"));
@@ -155,7 +158,7 @@ class SuitesDuRegistrePITest {
     @Test
     @DisplayName("Une exigence obsolète est close, et une non pertinente repasse par l'analyse avant d'être retenue")
     void suitesDUneExigence() {
-        when(perm.detient(PermissionsPIP.PI_VALIDATE)).thenReturn(true);
+        when(perm.detient(PermissionsPartiesInteressees.VALIDATION)).thenReturn(true);
         ExigencePI obsolete = exigence(StatutExigence.OBSOLETE, false);
 
         assertThatThrownBy(() -> exigences(obsolete).changerStatut(obsolete.getId(),
@@ -223,7 +226,7 @@ class SuitesDuRegistrePITest {
         revue.setPartieInteresseeId(pi.getId());
         when(depot.findById(REVUE)).thenReturn(Optional.of(revue));
         when(depot.save(any())).thenAnswer(i -> i.getArgument(0));
-        return new RevuePIService(depot, fiches, mock(NumerotationPI.class), configuration,
+        return new RevuePIService(depot, fiches, acces, mock(Numerotation.class), configuration,
                 mock(CampagneRevueRepository.class), journal, evenements);
     }
 
@@ -238,10 +241,11 @@ class SuitesDuRegistrePITest {
         return pi;
     }
 
-    private static ExigencePI exigence(StatutExigence statut, boolean arbitrage) {
+    private ExigencePI exigence(StatutExigence statut, boolean arbitrage) {
         ExigencePI exigence = new ExigencePI();
         exigence.setId(UUID.randomUUID());
         exigence.setDirectionId(DIRECTION);
+        exigence.setPartieInteresseeId(fiche(StatutPI.PERTINENTE).getId());
         exigence.setStatut(statut);
         exigence.setArbitrageDirectionRequis(arbitrage);
         return exigence;
@@ -251,7 +255,7 @@ class SuitesDuRegistrePITest {
         ExigencePIRepository depot = mock(ExigencePIRepository.class);
         when(depot.findById(exigence.getId())).thenReturn(Optional.of(exigence));
         when(depot.save(any())).thenAnswer(i -> i.getArgument(0));
-        return new ExigencePIService(depot, fiches, mock(NumerotationPI.class), journal, mock(Organisme.class), perm, evenements);
+        return new ExigencePIService(depot, acces, mock(Numerotation.class), journal, mock(Organisme.class), perm, evenements);
     }
 
     private static CriterePertinenceSaisie critere(String code, int poids, boolean actif) {

@@ -2,7 +2,7 @@ package com.qualiapproche.contexte.dto;
 
 import com.qualiapproche.contexte.entities.ExigencePI;
 import com.qualiapproche.contexte.enumeration.DomaineExigence;
-import com.qualiapproche.contexte.enumeration.PrioriteExigence;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import com.qualiapproche.contexte.enumeration.StatutExigence;
 import com.qualiapproche.contexte.enumeration.TypeExigence;
 
@@ -21,7 +21,7 @@ public record ExigencePIDto(
         DomaineExigence domaine,
         StatutExigence statut,
         LocalDate dateEcheance,
-        PrioriteExigence priorite,
+        NiveauPriorite priorite,
         boolean arbitrageDirectionRequis,
         String motifObsolescence,
         String observations,

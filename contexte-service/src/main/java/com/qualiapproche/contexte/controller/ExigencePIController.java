@@ -8,7 +8,7 @@ import com.qualiapproche.contexte.dto.ExigencePIDto;
 import com.qualiapproche.contexte.dto.ExigencePIResumeDto;
 import com.qualiapproche.contexte.dto.ExigenceStatutSaisie;
 import com.qualiapproche.contexte.service.ExigencePIService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,9 +31,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.EXIGENCES)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_SUBMIT},
-        update = {PermissionsPIP.PI_MANAGE},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.SOUMISSION},
+        update = {PermissionsPartiesInteressees.GESTION},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class ExigencePIController {
 
@@ -67,7 +67,7 @@ public class ExigencePIController {
 
     @PatchMapping("/{id}/statut")
     // Le service départage : la direction seule écarte une exigence qui l'impose.
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_VALIDATE + "', '" + PermissionsPIP.PI_ARBITRATE + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.VALIDATION + "', '" + PermissionsPartiesInteressees.ARBITRAGE + "')")
     public ExigencePIDto changerStatut(@PathVariable UUID id, @Valid @RequestBody ExigenceStatutSaisie saisie) {
         return service.changerStatut(id, saisie);
     }

@@ -6,7 +6,7 @@ import com.qualiapproche.contexte.dto.ArbitrageSaisie;
 import com.qualiapproche.contexte.dto.ConflitPIDto;
 import com.qualiapproche.contexte.dto.ConflitSaisie;
 import com.qualiapproche.contexte.service.ConflitPIService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,9 +27,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.CONFLITS)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_MANAGE},
-        update = {PermissionsPIP.PI_ARBITRATE},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.GESTION},
+        update = {PermissionsPartiesInteressees.ARBITRAGE},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class ConflitPIController {
 
@@ -50,14 +50,14 @@ public class ConflitPIController {
     }
 
     @PostMapping("/{id}/arbitrer")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_ARBITRATE + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.ARBITRAGE + "')")
     public ConflitPIDto arbitrer(@PathVariable UUID id, @Valid @RequestBody ArbitrageSaisie saisie) {
         return service.arbitrer(id, saisie);
     }
 
     @PostMapping("/{id}/cloturer")
     // La clôture relève de la gestion : le service exige d'abord l'arbitrage quand il est requis.
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_MANAGE + "', '" + PermissionsPIP.PI_ARBITRATE + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.GESTION + "', '" + PermissionsPartiesInteressees.ARBITRAGE + "')")
     public ConflitPIDto cloturer(@PathVariable UUID id) {
         return service.cloturer(id);
     }

@@ -2,6 +2,7 @@ package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.contexte.dto.ArbitrageSaisie;
 import com.qualiapproche.contexte.dto.ConflitPIDto;
@@ -9,8 +10,8 @@ import com.qualiapproche.contexte.dto.ConflitSaisie;
 import com.qualiapproche.contexte.entities.ConflitPI;
 import com.qualiapproche.contexte.entities.PartieInteressee;
 import com.qualiapproche.contexte.enumeration.ActionJournal;
+import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.ConflitPIRepository;
-import com.qualiapproche.contexte.repository.PartieInteresseeRepository;
 import com.qualiapproche.contexte.utils.Saisie;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -27,23 +28,21 @@ import java.util.UUID;
 public class ConflitPIService {
 
     private final ConflitPIRepository conflitRepo;
-    private final PartieInteresseeRepository piRepo;
-    private final NumerotationPI numerotation;
+    private final AccesAuxPartiesInteressees acces;
+    private final Numerotation numerotation;
     private final Journal journal;
 
     @Transactional(readOnly = true)
     public Page<ConflitPIDto> lister(Pageable pageable) {
         UUID dir = DirectionCourante.exiger();
-        return conflitRepo.findByDirectionId(dir, pageable).map(ConflitPIDto::de);
+        return conflitRepo.findAll(Filtres.tous(Filtres.deLaDirection(dir), acces.desFichesVisibles()), pageable).map(ConflitPIDto::de);
     }
 
     @Transactional
     public ConflitPIDto signaler(ConflitSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = piRepo.findById(saisie.partieInteresseeId())
-                .filter(p -> dir.equals(p.getDirectionId()))
-                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
-        String ref = numerotation.prochainConflit(dir);
+        PartieInteressee pi = acces.exiger(saisie.partieInteresseeId());
+        String ref = numerotation.conflit(dir);
         ConflitPI conflit = ConflitPI.builder()
                 .reference(ref)
                 .partieInteresseeId(pi.getId())
@@ -70,7 +69,8 @@ public class ConflitPIService {
         exigerOuvert(conflit);
         String ancienne = conflit.getDecisionArbitrage();
         conflit.setDecisionArbitrage(saisie.decisionArbitrage().strip());
-        conflit.setArbitreId(arbitre());
+        // Une décision d'arbitrage est au nom de qui la rend, jamais d'une personne saisie.
+        conflit.setArbitreId(SecurityUtils.getAuteurUuid());
         conflit.setArbitreNom(SecurityUtils.getAuteurNom());
         conflit.setDateArbitrage(LocalDate.now());
         ConflitPI arbitre = conflitRepo.save(conflit);
@@ -103,18 +103,9 @@ public class ConflitPIService {
         return new Journal.Objet("CONFLIT_PI", conflit.getId(), conflit.getReference(), conflit.getDirectionId());
     }
 
-    /** Une décision d'arbitrage est au nom de qui la rend, jamais d'une personne saisie. */
-    private static UUID arbitre() {
-        try {
-            return UUID.fromString(String.valueOf(SecurityUtils.getAuteurId()));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
     private ConflitPI trouver(UUID id, UUID directionId) {
         return conflitRepo.findById(id)
-                .filter(c -> directionId.equals(c.getDirectionId()))
+                .filter(c -> directionId.equals(c.getDirectionId())).filter(c -> acces.voit(c.getPartieInteresseeId()))
                 .orElseThrow(() -> new BusinessException("Conflit introuvable", HttpStatus.NOT_FOUND));
     }
 }

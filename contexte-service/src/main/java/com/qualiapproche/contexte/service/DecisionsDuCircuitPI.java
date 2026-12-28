@@ -30,7 +30,7 @@ public class DecisionsDuCircuitPI {
     private static final String REFUS = "REJETE";
 
     private final PartieInteresseeRepository depot;
-    private final NotificationPIService notifications;
+    private final CourrielsDesPartiesInteressees notifications;
     private final ConfigurationPIPService configService;
     private final Journal journal;
 
@@ -71,7 +71,7 @@ public class DecisionsDuCircuitPI {
         journal.action(PartieInteresseeService.objet(pi), ActionJournal.DECISION, "statut", avant,
                 Saisie.texte(commentaire) == null ? suivant : suivant + " — " + commentaire.strip());
         if (suivant != avant) {
-            notifications.notifierChangementStatut(pi, suivant);
+            notifications.annoncerLeStatut(pi, suivant);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.qualiapproche.contexte.service;
 
+import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.contexte.Connexion;
 import com.qualiapproche.contexte.dto.EvalPertinenceSaisie;
@@ -8,10 +9,11 @@ import com.qualiapproche.contexte.dto.PIModificationSaisie;
 import com.qualiapproche.contexte.entities.CriterePertinence;
 import com.qualiapproche.contexte.entities.PartieInteressee;
 import com.qualiapproche.contexte.enumeration.ActionJournal;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import com.qualiapproche.contexte.enumeration.Pertinence;
-import com.qualiapproche.contexte.enumeration.PrioritePI;
 import com.qualiapproche.contexte.enumeration.StatutPI;
 import com.qualiapproche.contexte.enumeration.StrategieRelation;
+import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.CriterePertinenceRepository;
 import com.qualiapproche.contexte.repository.EvaluationPertinenceRepository;
 import com.qualiapproche.contexte.repository.NoteCritereRepository;
@@ -50,13 +52,15 @@ class PartieInteresseeServiceTest {
     private final EvaluationPertinenceRepository evaluations = mock(EvaluationPertinenceRepository.class);
     private final CriterePertinenceRepository criteres = mock(CriterePertinenceRepository.class);
     private final CalculPertinence calcul = mock(CalculPertinence.class);
-    private final NotificationPIService notifications = mock(NotificationPIService.class);
+    private final CourrielsDesPartiesInteressees notifications = mock(CourrielsDesPartiesInteressees.class);
     private final ConfigurationPIPService configuration = mock(ConfigurationPIPService.class);
     private final Journal journal = mock(Journal.class);
     private final Organisme organisme = mock(Organisme.class);
     private final WorkflowPIFacade circuit = mock(WorkflowPIFacade.class);
-    private final PartieInteresseeService service = new PartieInteresseeService(depot, evaluations,
-            mock(NoteCritereRepository.class), criteres, mock(NumerotationPI.class), calcul, notifications, configuration,
+    private final PermissionChecker perm = mock(PermissionChecker.class);
+    private final PartieInteresseeService service = new PartieInteresseeService(depot,
+            new AccesAuxPartiesInteressees(depot, perm), evaluations,
+            mock(NoteCritereRepository.class), criteres, mock(Numerotation.class), calcul, notifications, configuration,
             journal, organisme, circuit, mock(ApplicationEventPublisher.class));
 
     @BeforeEach
@@ -92,13 +96,14 @@ class PartieInteresseeServiceTest {
                 .when(circuit).demarrerCircuitQualification(any(), any());
 
         assertThatThrownBy(() -> service.soumettre(pi.getId())).isInstanceOf(BusinessException.class);
-        verify(notifications, never()).notifierChangementStatut(any(), any());
+        verify(notifications, never()).annoncerLeStatut(any(), any());
     }
 
     @Test
     @DisplayName("Le score de l'historique s'arrondit comme celui de la fiche : 59,9 vaut 60 des deux côtés")
     void arrondi() {
         PartieInteressee pi = fiche(StatutPI.EN_ANALYSE);
+        when(perm.detient("PI_MANAGE")).thenReturn(true);
         CriterePertinence critere = critere(100);
         when(calcul.calculer(any(), any())).thenReturn(new CalculPertinence.ResultatCalcul(new BigDecimal("59.90"), false));
 
@@ -106,13 +111,14 @@ class PartieInteresseeServiceTest {
 
         assertThat(pi.getPertinence()).isEqualTo(Pertinence.PERTINENTE);
         assertThat(pi.getStrategieRelation()).isEqualTo(StrategieRelation.PARTENARIAT_APPROFONDI);
-        assertThat(pi.getPriorite()).isEqualTo(PrioritePI.HAUTE);
+        assertThat(pi.getPriorite()).isEqualTo(NiveauPriorite.HAUTE);
     }
 
     @Test
     @DisplayName("Des poids qui ne totalisent pas 100 bloquent l'évaluation : le score serait faux")
     void poidsIncomplets() {
         PartieInteressee pi = fiche(StatutPI.EN_ANALYSE);
+        when(perm.detient("PI_MANAGE")).thenReturn(true);
         CriterePertinence critere = critere(80);
 
         assertThatThrownBy(() -> service.evaluerPertinence(pi.getId(), notes(1, 1, critere)))
@@ -133,7 +139,7 @@ class PartieInteresseeServiceTest {
         pi.situer(4, 4);
 
         assertThat(pi.getStrategieRelation()).isEqualTo(StrategieRelation.GESTION_CONFLITS);
-        assertThat(pi.getPriorite()).isEqualTo(PrioritePI.CRITIQUE);
+        assertThat(pi.getPriorite()).isEqualTo(NiveauPriorite.CRITIQUE);
     }
 
     @Test
@@ -175,6 +181,7 @@ class PartieInteresseeServiceTest {
         PartieInteressee pi = new PartieInteressee();
         pi.setId(UUID.randomUUID());
         pi.setDirectionId(DIRECTION);
+        pi.setCreatedById("utilisateur");
         pi.setReference("PI-2026-001");
         pi.setDenomination("Mairie");
         pi.setStatut(statut);

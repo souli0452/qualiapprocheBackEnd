@@ -6,7 +6,7 @@ import com.qualiapproche.contexte.enumeration.StatutExigence;
 import com.qualiapproche.contexte.enumeration.StatutPI;
 import com.qualiapproche.contexte.repository.ExigencePIRepository;
 import com.qualiapproche.contexte.repository.PartieInteresseeRepository;
-import com.qualiapproche.contexte.service.NotificationPIService;
+import com.qualiapproche.contexte.service.CourrielsDesPartiesInteressees;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class RelancePIPSchedulerTest {
     ExigencePIRepository exiRepo;
 
     @Mock
-    NotificationPIService notificationService;
+    CourrielsDesPartiesInteressees notificationService;
 
     RelancePIPScheduler scheduler;
 
@@ -71,7 +71,7 @@ class RelancePIPSchedulerTest {
 
         scheduler.relancerRevuesPeriodiques(LocalDate.now());
 
-        verify(notificationService).notifierRevueEchue(pi);
+        verify(notificationService).rappelerLaRevue(pi);
     }
 
     @Test
@@ -83,7 +83,7 @@ class RelancePIPSchedulerTest {
 
         scheduler.relancerRevuesPeriodiques(LocalDate.now());
 
-        verify(notificationService).notifierRevueEchue(pi);
+        verify(notificationService).rappelerLaRevue(pi);
     }
 
     // -------------------------------------------------------------------------
@@ -102,14 +102,14 @@ class RelancePIPSchedulerTest {
 
         scheduler.relancerEcheancesExigences(aujourd_hui);
 
-        verify(notificationService).notifierEcheanceExigence(e);
+        verify(notificationService).rappelerLEcheance(e);
     }
 
     @Test
     @DisplayName("Aucune exigence dans l'horizon → aucune notification")
     void aucuneExigenceDansHorizon_aucuneNotification() {
         scheduler.relancerEcheancesExigences(LocalDate.now());
-        verify(notificationService, never()).notifierEcheanceExigence(any());
+        verify(notificationService, never()).rappelerLEcheance(any());
     }
 
     // -------------------------------------------------------------------------

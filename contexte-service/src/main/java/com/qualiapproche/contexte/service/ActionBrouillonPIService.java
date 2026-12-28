@@ -6,8 +6,8 @@ import com.qualiapproche.contexte.dto.ActionBrouillonDto;
 import com.qualiapproche.contexte.dto.ActionBrouillonSaisie;
 import com.qualiapproche.contexte.entities.ActionBrouillonPI;
 import com.qualiapproche.contexte.enumeration.StatutActionPI;
+import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.ActionBrouillonPIRepository;
-import com.qualiapproche.contexte.repository.PartieInteresseeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,12 +22,13 @@ import java.util.UUID;
 public class ActionBrouillonPIService {
 
     private final ActionBrouillonPIRepository repo;
-    private final NumerotationPI numerotation;
-    private final PartieInteresseeRepository piRepo;
+    private final Numerotation numerotation;
+    private final AccesAuxPartiesInteressees acces;
 
     @Transactional(readOnly = true)
     public Page<ActionBrouillonDto> listerParPI(UUID partieInteresseeId, Pageable pageable) {
         UUID dir = DirectionCourante.exiger();
+        acces.exiger(partieInteresseeId);
         return repo.findByPartieInteresseeIdAndDirectionId(partieInteresseeId, dir, pageable)
                 .map(ActionBrouillonDto::de);
     }
@@ -41,12 +42,9 @@ public class ActionBrouillonPIService {
     @Transactional
     public ActionBrouillonDto creer(ActionBrouillonSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        // Vérifier que la PI appartient bien à la direction courante
-        piRepo.findById(saisie.partieInteresseeId())
-                .filter(p -> dir.equals(p.getDirectionId()))
-                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
+        acces.exiger(saisie.partieInteresseeId());
         ActionBrouillonPI action = ActionBrouillonPI.builder()
-                .reference(numerotation.prochainAction(dir))
+                .reference(numerotation.actionProposee(dir))
                 .partieInteresseeId(saisie.partieInteresseeId())
                 .exigenceId(saisie.exigenceId())
                 .typeAction(saisie.typeAction())
@@ -74,7 +72,7 @@ public class ActionBrouillonPIService {
 
     private ActionBrouillonPI trouver(UUID id, UUID directionId) {
         return repo.findById(id)
-                .filter(a -> directionId.equals(a.getDirectionId()))
+                .filter(a -> directionId.equals(a.getDirectionId())).filter(a -> acces.voit(a.getPartieInteresseeId()))
                 .orElseThrow(() -> new BusinessException("Action introuvable", HttpStatus.NOT_FOUND));
     }
 }

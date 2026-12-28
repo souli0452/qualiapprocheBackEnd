@@ -4,8 +4,8 @@ import com.qualiapproche.common.base.AuditEntity;
 import com.qualiapproche.contexte.enumeration.DecisionTraitement;
 import com.qualiapproche.contexte.enumeration.DomaineExigence;
 import com.qualiapproche.contexte.enumeration.ModePriseEnCompte;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import com.qualiapproche.contexte.enumeration.NiveauSatisfaction;
-import com.qualiapproche.contexte.enumeration.PrioriteExigence;
 import com.qualiapproche.contexte.enumeration.SourceInformation;
 import com.qualiapproche.contexte.enumeration.StatutExigence;
 import com.qualiapproche.contexte.enumeration.TypeExigence;
@@ -108,7 +108,7 @@ public class ExigencePI extends AuditEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "priorite", length = 10)
-    private PrioriteExigence priorite;
+    private NiveauPriorite priorite;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", length = 20, nullable = false)

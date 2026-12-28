@@ -1,7 +1,9 @@
 package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.messagerie.PartieInteresseeModifiee;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.contexte.dto.EvalPertinenceSaisie;
 import com.qualiapproche.contexte.dto.EvaluationPertinenceDto;
@@ -18,7 +20,7 @@ import com.qualiapproche.contexte.entities.PartieInteressee;
 import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.Pertinence;
 import com.qualiapproche.contexte.enumeration.StatutPI;
-import com.qualiapproche.contexte.messagerie.PartieInteresseeModifieeEvent;
+import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.CriterePertinenceRepository;
 import com.qualiapproche.contexte.repository.EvaluationPertinenceRepository;
 import com.qualiapproche.contexte.repository.NoteCritereRepository;
@@ -45,12 +47,13 @@ public class PartieInteresseeService {
     private static final int MOTIF_MAX = 500;
 
     private final PartieInteresseeRepository piRepo;
+    private final AccesAuxPartiesInteressees acces;
     private final EvaluationPertinenceRepository evalRepo;
     private final NoteCritereRepository noteRepo;
     private final CriterePertinenceRepository critereRepo;
-    private final NumerotationPI numerotation;
+    private final Numerotation numerotation;
     private final CalculPertinence calcul;
-    private final NotificationPIService notifications;
+    private final CourrielsDesPartiesInteressees notifications;
     private final ConfigurationPIPService configService;
     private final Journal journal;
     private final Organisme organisme;
@@ -60,17 +63,13 @@ public class PartieInteresseeService {
     @Transactional(readOnly = true)
     public Page<PartieInteresseeResumeDto> lister(boolean archives, Pageable pageable) {
         UUID dir = DirectionCourante.exiger();
-        return piRepo.findByDirectionIdAndArchive(dir, archives, pageable).map(PartieInteresseeResumeDto::de);
+        return piRepo.findAll(Filtres.tous(Filtres.deLaDirection(dir), acces.visibles(),
+                Filtres.egal("archive", archives)), pageable).map(PartieInteresseeResumeDto::de);
     }
 
     @Transactional(readOnly = true)
-    public PartieInteresseeDto lire(UUID id, boolean avecConfidentiel) {
-        UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = trouver(id, dir);
-        if (pi.isConfidentiel() && !avecConfidentiel) {
-            return PartieInteresseeDto.deMasque(pi);
-        }
-        return PartieInteresseeDto.de(pi);
+    public PartieInteresseeDto lire(UUID id) {
+        return PartieInteresseeDto.de(acces.exiger(id));
     }
 
     @Transactional
@@ -79,7 +78,7 @@ public class PartieInteresseeService {
         if (piRepo.existsByDenominationIgnoreCaseAndDirectionId(saisie.denomination(), dir)) {
             throw new BusinessException("Une partie intéressée avec cette dénomination existe déjà", HttpStatus.CONFLICT);
         }
-        String ref = numerotation.prochainPI(dir);
+        String ref = numerotation.partieInteressee(dir);
         PartieInteressee pi = PartieInteressee.builder()
                 .reference(ref)
                 .denomination(saisie.denomination())
@@ -91,7 +90,8 @@ public class PartieInteresseeService {
                 .coordonnees(saisie.coordonnees())
                 .interlocuteur(saisie.interlocuteur())
                 .confidentiel(saisie.confidentiel())
-                .responsableId(organisme.personneRetenue(saisie.responsableId(), declarant()))
+                // Celui qui déclare la fiche en répond tant que personne d'autre n'est désigné.
+                .responsableId(organisme.personneRetenue(saisie.responsableId(), SecurityUtils.getAuteurUuid()))
                 .responsableSurveillanceId(organisme.personneRetenue(saisie.responsableSurveillanceId(), null))
                 .statut(StatutPI.BROUILLON)
                 .archive(false)
@@ -99,7 +99,7 @@ public class PartieInteresseeService {
                 .build();
         PartieInteressee saved = piRepo.save(pi);
         journal.action(objet(saved), ActionJournal.CREATION, "statut", null, saved.getStatut());
-        eventPublisher.publishEvent(new PartieInteresseeModifieeEvent(
+        eventPublisher.publishEvent(new PartieInteresseeModifiee(
                 saved.getId(), dir, saved.getDenomination(), saved.getStatut().name()));
         return PartieInteresseeDto.de(saved);
     }
@@ -107,10 +107,8 @@ public class PartieInteresseeService {
     @Transactional
     public PartieInteresseeDto modifier(UUID id, PIModificationSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = trouver(id, dir);
-        if (!pi.peutEtreModifiee()) {
-            throw new BusinessException("La partie intéressée ne peut plus être modifiée dans son statut actuel", HttpStatus.UNPROCESSABLE_ENTITY);
-        }
+        PartieInteressee pi = acces.exiger(id);
+        acces.exigerModifiable(pi);
         Map<String, Object> avant = pi.releve();
         pi.setDenomination(saisie.denomination());
         pi.setAcronyme(saisie.acronyme());
@@ -132,7 +130,7 @@ public class PartieInteresseeService {
         }
         PartieInteressee saved = piRepo.save(pi);
         journal.modifications(objet(saved), avant, saved.releve());
-        eventPublisher.publishEvent(new PartieInteresseeModifieeEvent(
+        eventPublisher.publishEvent(new PartieInteresseeModifiee(
                 saved.getId(), dir, saved.getDenomination(), saved.getStatut().name()));
         return PartieInteresseeDto.de(saved);
     }
@@ -140,27 +138,24 @@ public class PartieInteresseeService {
     /** Soumettre ouvre le circuit de qualification ; s'il ne s'ouvre pas, la fiche reste un brouillon. */
     @Transactional
     public PartieInteresseeDto soumettre(UUID id) {
-        UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = trouver(id, dir);
+        PartieInteressee pi = acces.exiger(id);
         if (pi.getStatut() != StatutPI.BROUILLON || pi.isArchive()) {
             throw new BusinessException("Seul un brouillon peut être soumis à l'analyse", HttpStatus.UNPROCESSABLE_ENTITY);
         }
+        acces.exigerModifiable(pi);
         pi.setStatut(StatutPI.EN_ANALYSE);
         PartieInteressee saved = piRepo.save(pi);
         circuit.demarrerCircuitQualification(saved.getId(), saved.getReference());
         journal.action(objet(saved), ActionJournal.DECISION, "statut", StatutPI.BROUILLON, StatutPI.EN_ANALYSE);
-        notifications.notifierChangementStatut(saved, StatutPI.EN_ANALYSE);
+        notifications.annoncerLeStatut(saved, StatutPI.EN_ANALYSE);
         return PartieInteresseeDto.de(saved);
     }
 
     @Transactional
     public EvaluationPertinenceDto evaluerPertinence(UUID id, EvalPertinenceSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = trouver(id, dir);
-        if (pi.getStatut() != StatutPI.EN_ANALYSE || pi.isArchive()) {
-            throw new BusinessException("L'évaluation n'est possible que sur une fiche en cours d'analyse",
-                    HttpStatus.UNPROCESSABLE_ENTITY);
-        }
+        PartieInteressee pi = acces.exiger(id);
+        acces.exigerEvaluable(pi);
         List<CriterePertinence> criteres = critereRepo.findByDirectionIdAndActifTrueOrderByOrdre(dir);
         if (criteres.isEmpty()) {
             throw new BusinessException("Aucun critère de pertinence actif configuré", HttpStatus.UNPROCESSABLE_ENTITY);
@@ -230,7 +225,7 @@ public class PartieInteresseeService {
     @Transactional
     public PartieInteresseeDto archiver(UUID id, String motif) {
         UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = trouver(id, dir);
+        PartieInteressee pi = acces.exiger(id);
         if (pi.isArchive()) {
             throw Saisie.conflit("Cette partie intéressée est déjà archivée.");
         }
@@ -241,7 +236,7 @@ public class PartieInteresseeService {
         pi.setArchive(true);
         PartieInteressee saved = piRepo.save(pi);
         journal.action(objet(saved), ActionJournal.ARCHIVAGE, "archive", null, saved.getMotifArchivage());
-        eventPublisher.publishEvent(new PartieInteresseeModifieeEvent(
+        eventPublisher.publishEvent(new PartieInteresseeModifiee(
                 saved.getId(), dir, saved.getDenomination(), saved.getStatut().name()));
         return PartieInteresseeDto.de(saved);
     }
@@ -254,21 +249,5 @@ public class PartieInteresseeService {
     static String motif(String texte) {
         String net = Saisie.texte(texte);
         return net == null || net.length() <= MOTIF_MAX ? net : net.substring(0, MOTIF_MAX);
-    }
-
-    /** Celui qui déclare la fiche en répond tant que personne d'autre n'est désigné. */
-    private static UUID declarant() {
-        try {
-            String auteur = SecurityUtils.getAuteurId();
-            return auteur == null ? null : UUID.fromString(auteur);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    private PartieInteressee trouver(UUID id, UUID directionId) {
-        return piRepo.findById(id)
-                .filter(pi -> directionId.equals(pi.getDirectionId()))
-                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
     }
 }

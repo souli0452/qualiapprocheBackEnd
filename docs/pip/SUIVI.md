@@ -57,7 +57,12 @@ Plusieurs points marqués « Terminé » ci-dessus ne l'étaient qu'en partie. C
 | C10 | Pas de test sur les conflits, l'archivage, les revues | `PartieInteresseeServiceTest`, `SuitesDuRegistrePITest`, `CircuitsDesPartiesInteresseesTest` |
 
 Le package `pip` est désormais rangé par couches (les chemins cités plus haut datent d'avant).
-Reste ouvert : le circuit `PI_CONFLIT`
+Il s'appuie sur les briques du service : `Numerotation`, `BoiteDEnvoi<MessageSortant>`, `CircuitClient`, `Organisme`
+(`V10` reprend les séries et les messages en attente, puis supprime les trois tables devenues inutiles).
+Les droits suivent la règle des Enjeux (`AccesAuxFiches`, commune aux deux registres) : le brouillon est à son créateur,
+l'analyse au responsable, et une fiche confidentielle est introuvable (404), avec tout ce qui s'y rattache, pour qui
+n'en est ni le créateur, ni le responsable, ni habilité. `PermissionsPIP` devient `PermissionsPartiesInteressees`.
+Reste ouvert : l'étape « Analyse » du circuit revient au rôle `PILOTE`, l'évaluation au responsable de la fiche ; le circuit `PI_CONFLIT`
 porte sur la fiche et ne clôture pas le conflit ; personne ne consomme encore `PI_MODIFIES`.
 
 ---

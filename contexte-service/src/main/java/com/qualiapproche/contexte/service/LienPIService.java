@@ -10,7 +10,6 @@ import com.qualiapproche.contexte.entities.LienEnjeu;
 import com.qualiapproche.contexte.entities.LienRO;
 import com.qualiapproche.contexte.repository.LienEnjeuRepository;
 import com.qualiapproche.contexte.repository.LienRORepository;
-import com.qualiapproche.contexte.repository.PartieInteresseeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,11 +24,12 @@ public class LienPIService {
 
     private final LienEnjeuRepository lienEnjeuRepo;
     private final LienRORepository lienRORepo;
-    private final PartieInteresseeRepository piRepo;
+    private final AccesAuxPartiesInteressees acces;
 
     @Transactional(readOnly = true)
     public List<LienEnjeuDto> liensEnjeux(UUID partieInteresseeId) {
         UUID dir = DirectionCourante.exiger();
+        acces.exiger(partieInteresseeId);
         return lienEnjeuRepo.findByPartieInteresseeIdAndDirectionId(partieInteresseeId, dir)
                 .stream().map(LienEnjeuDto::de).toList();
     }
@@ -37,10 +37,7 @@ public class LienPIService {
     @Transactional
     public LienEnjeuDto lierEnjeu(LienEnjeuSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        // Vérifier que la PI appartient bien à la direction courante
-        piRepo.findById(saisie.partieInteresseeId())
-                .filter(p -> dir.equals(p.getDirectionId()))
-                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
+        acces.exiger(saisie.partieInteresseeId());
         if (lienEnjeuRepo.existsByPartieInteresseeIdAndEnjeuIdAndDirectionId(
                 saisie.partieInteresseeId(), saisie.enjeuId(), dir)) {
             throw new BusinessException("Ce lien PI-enjeu existe déjà", HttpStatus.CONFLICT);
@@ -61,7 +58,7 @@ public class LienPIService {
     public void supprimerLienEnjeu(UUID id) {
         UUID dir = DirectionCourante.exiger();
         LienEnjeu lien = lienEnjeuRepo.findById(id)
-                .filter(l -> dir.equals(l.getDirectionId()))
+                .filter(l -> dir.equals(l.getDirectionId())).filter(l -> acces.voit(l.getPartieInteresseeId()))
                 .orElseThrow(() -> new BusinessException("Lien PI-enjeu introuvable", HttpStatus.NOT_FOUND));
         lienEnjeuRepo.delete(lien);
     }
@@ -69,6 +66,7 @@ public class LienPIService {
     @Transactional(readOnly = true)
     public List<LienRODto> liensRO(UUID partieInteresseeId) {
         UUID dir = DirectionCourante.exiger();
+        acces.exiger(partieInteresseeId);
         return lienRORepo.findByPartieInteresseeIdAndDirectionId(partieInteresseeId, dir)
                 .stream().map(LienRODto::de).toList();
     }
@@ -76,10 +74,7 @@ public class LienPIService {
     @Transactional
     public LienRODto lierRO(LienROSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        // Vérifier que la PI appartient bien à la direction courante
-        piRepo.findById(saisie.partieInteresseeId())
-                .filter(p -> dir.equals(p.getDirectionId()))
-                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
+        acces.exiger(saisie.partieInteresseeId());
         if (lienRORepo.existsByPartieInteresseeIdAndRisqueOpportuniteIdAndDirectionId(
                 saisie.partieInteresseeId(), saisie.risqueOpportuniteId(), dir)) {
             throw new BusinessException("Ce lien PI-risque/opportunité existe déjà", HttpStatus.CONFLICT);
@@ -98,7 +93,7 @@ public class LienPIService {
     public void supprimerLienRO(UUID id) {
         UUID dir = DirectionCourante.exiger();
         LienRO lien = lienRORepo.findById(id)
-                .filter(l -> dir.equals(l.getDirectionId()))
+                .filter(l -> dir.equals(l.getDirectionId())).filter(l -> acces.voit(l.getPartieInteresseeId()))
                 .orElseThrow(() -> new BusinessException("Lien PI-risque/opportunité introuvable", HttpStatus.NOT_FOUND));
         lienRORepo.delete(lien);
     }

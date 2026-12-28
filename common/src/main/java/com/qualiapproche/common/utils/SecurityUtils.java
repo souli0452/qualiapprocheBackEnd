@@ -40,6 +40,16 @@ public class SecurityUtils {
         return id != null ? id : AuteurDuGeste.id();
     }
 
+    /** {@link #getAuteurId()} pour les colonnes en {@code uuid} ; {@code null} si l'auteur n'en a pas la forme. */
+    public static UUID getAuteurUuid() {
+        String auteur = getAuteurId();
+        try {
+            return auteur == null ? null : UUID.fromString(auteur);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** Le nom de l'auteur du geste en cours, à la manière de {@link #getAuteurId()} ; « Système » à défaut. */
     public static String getAuteurNom() {
         if (getJwt() != null) {

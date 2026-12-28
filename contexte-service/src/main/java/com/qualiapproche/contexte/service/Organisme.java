@@ -70,6 +70,18 @@ public class Organisme {
         }
     }
 
+    /** L'adresse d'une personne déjà désignée, ou {@code null} : le courriel ne partira pas, le geste reste. */
+    public String courrielOuRien(String utilisateurId) {
+        try {
+            Map<?, ?> fiche = fiche(utilisateurId);
+            String adresse = fiche == null ? "" : texte(fiche.get("email"));
+            return adresse.isEmpty() ? null : adresse;
+        } catch (RuntimeException e) {
+            log.warn("Courriel de l'utilisateur {} non relevé : {}", utilisateurId, e.getMessage());
+            return null;
+        }
+    }
+
     public StructureConcernee exigerProcessus(UUID id) {
         StructureDto structure = structure(id);
         if (structure == null || !TYPE_PROCESSUS.equalsIgnoreCase(structure.getTypeStructure())

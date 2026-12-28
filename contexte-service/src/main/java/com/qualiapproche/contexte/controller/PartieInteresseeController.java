@@ -1,7 +1,6 @@
 package com.qualiapproche.contexte.controller;
 
 import com.qualiapproche.common.annotation.RequirePermissions;
-import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.contexte.dto.ArchivageSaisie;
 import com.qualiapproche.contexte.dto.EvalPertinenceSaisie;
 import com.qualiapproche.contexte.dto.EvaluationPertinenceDto;
@@ -10,7 +9,7 @@ import com.qualiapproche.contexte.dto.PIModificationSaisie;
 import com.qualiapproche.contexte.dto.PartieInteresseeDto;
 import com.qualiapproche.contexte.dto.PartieInteresseeResumeDto;
 import com.qualiapproche.contexte.service.PartieInteresseeService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,14 +32,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.PARTIES)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_SUBMIT},
-        update = {PermissionsPIP.PI_MANAGE},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.SOUMISSION},
+        update = {PermissionsPartiesInteressees.SOUMISSION, PermissionsPartiesInteressees.EVALUATION,
+                PermissionsPartiesInteressees.GESTION},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class PartieInteresseeController {
 
     private final PartieInteresseeService service;
-    private final PermissionChecker perm;
 
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")
@@ -51,8 +50,7 @@ public class PartieInteresseeController {
     @GetMapping("/{id}")
     @PreAuthorize("@perm.canRead(this)")
     public PartieInteresseeDto lire(@PathVariable UUID id) {
-        boolean avecConfidentiel = perm.detient(PermissionsPIP.PI_CONFIDENTIAL);
-        return service.lire(id, avecConfidentiel);
+        return service.lire(id);
     }
 
     @PostMapping
@@ -75,13 +73,13 @@ public class PartieInteresseeController {
     }
 
     @PostMapping("/{id}/evaluer")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_ASSESS + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.EVALUATION + "', '" + PermissionsPartiesInteressees.GESTION + "')")
     public EvaluationPertinenceDto evaluer(@PathVariable UUID id, @Valid @RequestBody EvalPertinenceSaisie saisie) {
         return service.evaluerPertinence(id, saisie);
     }
 
     @PostMapping("/{id}/archiver")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_MANAGE + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.GESTION + "')")
     public PartieInteresseeDto archiver(@PathVariable UUID id, @RequestBody ArchivageSaisie saisie) {
         return service.archiver(id, saisie.motif());
     }

@@ -7,7 +7,7 @@ import com.qualiapproche.contexte.dto.ConfigurationPIPSaisie;
 import com.qualiapproche.contexte.dto.CriterePertinenceDto;
 import com.qualiapproche.contexte.dto.CriterePertinenceSaisie;
 import com.qualiapproche.contexte.service.ConfigurationPIPService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,9 +24,9 @@ import java.util.List;
 @RestController
 @RequestMapping(UrlsPIP.CONFIG)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_CONFIG},
-        update = {PermissionsPIP.PI_CONFIG},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.PARAMETRAGE},
+        update = {PermissionsPartiesInteressees.PARAMETRAGE},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class ConfigurationPIPController {
 
@@ -46,7 +46,7 @@ public class ConfigurationPIPController {
     }
 
     @PostMapping("/initialiser")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_CONFIG + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.PARAMETRAGE + "')")
     public void initialiser() {
         service.initialiser();
     }

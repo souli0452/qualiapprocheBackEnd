@@ -1,7 +1,9 @@
 package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.messagerie.PartieInteresseeModifiee;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.contexte.dto.ConclusionRevueSaisie;
 import com.qualiapproche.contexte.dto.RevuePIDto;
 import com.qualiapproche.contexte.dto.RevuePIResumeDto;
@@ -13,7 +15,7 @@ import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.DecisionRevue;
 import com.qualiapproche.contexte.enumeration.StatutCampagneRevue;
 import com.qualiapproche.contexte.enumeration.StatutPI;
-import com.qualiapproche.contexte.messagerie.PartieInteresseeModifieeEvent;
+import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.CampagneRevueRepository;
 import com.qualiapproche.contexte.repository.PartieInteresseeRepository;
 import com.qualiapproche.contexte.repository.RevuePIRepository;
@@ -37,7 +39,8 @@ public class RevuePIService {
 
     private final RevuePIRepository revueRepo;
     private final PartieInteresseeRepository piRepo;
-    private final NumerotationPI numerotation;
+    private final AccesAuxPartiesInteressees acces;
+    private final Numerotation numerotation;
     private final ConfigurationPIPService configService;
     private final CampagneRevueRepository campagneRepo;
     private final Journal journal;
@@ -46,7 +49,7 @@ public class RevuePIService {
     @Transactional(readOnly = true)
     public Page<RevuePIResumeDto> lister(Pageable pageable) {
         UUID dir = DirectionCourante.exiger();
-        return revueRepo.findByDirectionId(dir, pageable).map(RevuePIResumeDto::de);
+        return revueRepo.findAll(Filtres.tous(Filtres.deLaDirection(dir), acces.desFichesVisibles()), pageable).map(RevuePIResumeDto::de);
     }
 
     @Transactional(readOnly = true)
@@ -58,13 +61,11 @@ public class RevuePIService {
     @Transactional
     public RevuePIDto creer(RevuePISaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = piRepo.findById(saisie.partieInteresseeId())
-                .filter(p -> dir.equals(p.getDirectionId()))
-                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
+        PartieInteressee pi = acces.exiger(saisie.partieInteresseeId());
         if (pi.isArchive()) {
             throw Saisie.conflit("Cette partie intéressée est archivée : elle ne se réexamine plus.");
         }
-        String ref = numerotation.prochainRevue(dir);
+        String ref = numerotation.revuePartieInteressee(dir);
         RevuePI revue = RevuePI.builder()
                 .reference(ref)
                 .partieInteresseeId(pi.getId())
@@ -132,7 +133,7 @@ public class RevuePIService {
             journal.action(objet, ActionJournal.ARCHIVAGE, "archive", null, pi.getMotifArchivage());
         }
         PartieInteressee reportee = piRepo.save(pi);
-        eventPublisher.publishEvent(new PartieInteresseeModifieeEvent(reportee.getId(), reportee.getDirectionId(),
+        eventPublisher.publishEvent(new PartieInteresseeModifiee(reportee.getId(), reportee.getDirectionId(),
                 reportee.getDenomination(), reportee.getStatut().name()));
         // Incrémenter la campagne en cours si cette PI en fait partie
         incrementerCampagne(pi.getDirectionId(), pi.getId());
@@ -154,7 +155,7 @@ public class RevuePIService {
 
     private RevuePI trouver(UUID id, UUID directionId) {
         return revueRepo.findById(id)
-                .filter(r -> directionId.equals(r.getDirectionId()))
+                .filter(r -> directionId.equals(r.getDirectionId())).filter(r -> acces.voit(r.getPartieInteresseeId()))
                 .orElseThrow(() -> new BusinessException("Revue introuvable", HttpStatus.NOT_FOUND));
     }
 }

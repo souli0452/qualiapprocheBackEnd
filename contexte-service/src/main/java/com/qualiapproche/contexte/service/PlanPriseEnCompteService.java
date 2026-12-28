@@ -2,13 +2,13 @@ package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.contexte.dto.PlanPriseEnCompteDto;
 import com.qualiapproche.contexte.dto.PlanPriseEnCompteSaisie;
 import com.qualiapproche.contexte.entities.ExigencePI;
 import com.qualiapproche.contexte.entities.PartieInteressee;
 import com.qualiapproche.contexte.entities.PlanPriseEnCompte;
 import com.qualiapproche.contexte.repository.ExigencePIRepository;
-import com.qualiapproche.contexte.repository.PartieInteresseeRepository;
 import com.qualiapproche.contexte.repository.PlanPriseEnCompteRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -26,12 +26,12 @@ public class PlanPriseEnCompteService {
 
     private final PlanPriseEnCompteRepository planRepo;
     private final ExigencePIRepository exiRepo;
-    private final PartieInteresseeRepository piRepo;
+    private final AccesAuxPartiesInteressees acces;
 
     @Transactional(readOnly = true)
     public Page<PlanPriseEnCompteDto> lister(Pageable pageable) {
         UUID dir = DirectionCourante.exiger();
-        return planRepo.findByDirectionId(dir, pageable).map(PlanPriseEnCompteDto::de);
+        return planRepo.findAll(Filtres.tous(Filtres.deLaDirection(dir), acces.desFichesVisibles()), pageable).map(PlanPriseEnCompteDto::de);
     }
 
     @Transactional
@@ -40,8 +40,7 @@ public class PlanPriseEnCompteService {
         ExigencePI exi = exiRepo.findById(saisie.exigenceId())
                 .filter(e -> dir.equals(e.getDirectionId()))
                 .orElseThrow(() -> new BusinessException("Exigence introuvable", HttpStatus.NOT_FOUND));
-        PartieInteressee pi = piRepo.findById(exi.getPartieInteresseeId())
-                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
+        PartieInteressee pi = acces.exiger(exi.getPartieInteresseeId());
         PlanPriseEnCompte plan = PlanPriseEnCompte.builder()
                 .exigenceId(exi.getId())
                 .exigenceReference(exi.getReference())
@@ -62,7 +61,7 @@ public class PlanPriseEnCompteService {
     public PlanPriseEnCompteDto marquerRealise(UUID id) {
         UUID dir = DirectionCourante.exiger();
         PlanPriseEnCompte plan = planRepo.findById(id)
-                .filter(p -> dir.equals(p.getDirectionId()))
+                .filter(p -> dir.equals(p.getDirectionId())).filter(p -> acces.voit(p.getPartieInteresseeId()))
                 .orElseThrow(() -> new BusinessException("Plan introuvable", HttpStatus.NOT_FOUND));
         plan.setRealise(true);
         plan.setDateRealisation(LocalDate.now());

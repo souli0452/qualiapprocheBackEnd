@@ -1,7 +1,7 @@
 package com.qualiapproche.contexte.dto;
 
 import com.qualiapproche.contexte.entities.ActionBrouillonPI;
-import com.qualiapproche.contexte.enumeration.PrioritePI;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import com.qualiapproche.contexte.enumeration.StatutActionPI;
 import com.qualiapproche.contexte.enumeration.TypeActionPI;
 
@@ -19,7 +19,7 @@ public record ActionBrouillonDto(
         String description,
         UUID responsableId,
         LocalDate dateEcheance,
-        PrioritePI priorite,
+        NiveauPriorite priorite,
         StatutActionPI statut,
         UUID actionExterneId,
         String observations,

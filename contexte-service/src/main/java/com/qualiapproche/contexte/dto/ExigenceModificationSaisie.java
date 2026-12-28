@@ -1,6 +1,6 @@
 package com.qualiapproche.contexte.dto;
 
-import com.qualiapproche.contexte.enumeration.PrioriteExigence;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -12,6 +12,6 @@ public record ExigenceModificationSaisie(
         String description,
         LocalDate dateEcheance,
         // Absents, la priorité et le responsable en place sont conservés.
-        PrioriteExigence priorite,
+        NiveauPriorite priorite,
         String observations,
         UUID responsableExigenceId) { }

@@ -5,7 +5,7 @@ import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.contexte.dto.SyntheseRDPIDto;
 import com.qualiapproche.contexte.dto.SyntheseRDPISaisie;
 import com.qualiapproche.contexte.service.SyntheseRDPIService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,9 +25,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.SYNTHESES)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_REPORT},
-        update = {PermissionsPIP.PI_VALIDATE},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.RESTITUTION},
+        update = {PermissionsPartiesInteressees.VALIDATION},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class SyntheseRDPIController {
 

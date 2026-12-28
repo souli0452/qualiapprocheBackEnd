@@ -4,7 +4,7 @@ import com.qualiapproche.common.dto.ValidationHistoryDto;
 import com.qualiapproche.common.dto.WorkflowInstanceDto;
 import com.qualiapproche.common.dto.WorkflowStateDto;
 import com.qualiapproche.contexte.service.WorkflowPIFacade;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,21 +31,21 @@ public class WorkflowPIController {
     private final WorkflowPIFacade workflowFacade;
 
     @GetMapping("/{id}/circuit/etat")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_READ + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.LECTURE + "')")
     @Operation(summary = "État courant du circuit de qualification d'une PI")
     public WorkflowStateDto obtenirEtatCircuit(@PathVariable UUID id) {
         return workflowFacade.obtenirEtatCircuit(id);
     }
 
     @GetMapping("/{id}/circuit/historique")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_READ + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.LECTURE + "')")
     @Operation(summary = "Historique des décisions du circuit d'une PI")
     public List<ValidationHistoryDto> obtenirHistorique(@PathVariable UUID id) {
         return workflowFacade.obtenirHistorique(id);
     }
 
     @PostMapping("/{id}/circuit/demarrer")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_SUBMIT + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.SOUMISSION + "')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Démarre le circuit de qualification (WORKFLOW_DEFAUT_PI)")
     public WorkflowInstanceDto demarrerCircuit(@PathVariable UUID id,
@@ -54,7 +54,7 @@ public class WorkflowPIController {
     }
 
     @PostMapping("/{id}/circuit/revue")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_MONITOR + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.SUIVI + "')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Démarre le circuit de révision périodique (WORKFLOW_REVUE_PI)")
     public WorkflowInstanceDto demarrerCircuitRevue(@PathVariable UUID id,
@@ -63,7 +63,7 @@ public class WorkflowPIController {
     }
 
     @PostMapping("/{id}/circuit/conflit")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_MANAGE + "', '" + PermissionsPIP.PI_ARBITRATE + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.GESTION + "', '" + PermissionsPartiesInteressees.ARBITRAGE + "')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Démarre le circuit de conflit/arbitrage (WORKFLOW_CONFLIT_PI)")
     public WorkflowInstanceDto demarrerCircuitConflit(@PathVariable UUID id,
@@ -73,7 +73,7 @@ public class WorkflowPIController {
 
     @PostMapping("/{id}/circuit/valider")
     // L'analyste soumet, le valideur valide : à chaque étape, le moteur n'admet que son acteur.
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_ASSESS + "', '" + PermissionsPIP.PI_VALIDATE + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.EVALUATION + "', '" + PermissionsPartiesInteressees.VALIDATION + "')")
     @Operation(summary = "Valide l'étape courante du circuit d'une PI")
     public void validerEtape(@PathVariable UUID id,
                              @RequestParam(required = false) String commentaire) {
@@ -81,7 +81,7 @@ public class WorkflowPIController {
     }
 
     @PostMapping("/{id}/circuit/rejeter")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_VALIDATE + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.VALIDATION + "')")
     @Operation(summary = "Rejette l'étape courante du circuit d'une PI")
     public void rejeterEtape(@PathVariable UUID id,
                              @RequestParam(required = false) String motif) {
@@ -89,7 +89,7 @@ public class WorkflowPIController {
     }
 
     @GetMapping("/a-decider")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_READ + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.LECTURE + "')")
     @Operation(summary = "PI en attente d'une décision de l'utilisateur courant")
     public List<UUID> piADecider() {
         return workflowFacade.piADecider();

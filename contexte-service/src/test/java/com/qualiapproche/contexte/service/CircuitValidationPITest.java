@@ -42,7 +42,7 @@ class CircuitValidationPITest {
     PartieInteresseeRepository depot;
 
     @Mock
-    NotificationPIService notifications;
+    CourrielsDesPartiesInteressees notifications;
 
     @Mock
     ConfigurationPIPService configService;
@@ -107,7 +107,7 @@ class CircuitValidationPITest {
                 "PI_VALIDATION", "APPROUVE", null, Map.of());
 
         assertThat(pi.getStatut()).isEqualTo(StatutPI.A_VALIDER);
-        verify(notifications).notifierChangementStatut(pi, StatutPI.A_VALIDER);
+        verify(notifications).annoncerLeStatut(pi, StatutPI.A_VALIDER);
     }
 
     @Test
@@ -121,7 +121,7 @@ class CircuitValidationPITest {
                 "PI_ANALYSE", "REJETE", "motif", Map.of());
 
         assertThat(pi.getStatut()).isEqualTo(StatutPI.EN_ANALYSE);
-        verify(notifications).notifierChangementStatut(pi, StatutPI.EN_ANALYSE);
+        verify(notifications).annoncerLeStatut(pi, StatutPI.EN_ANALYSE);
     }
 
     @Test
@@ -136,7 +136,7 @@ class CircuitValidationPITest {
                 null, "APPROUVE", null, Map.of());
 
         assertThat(pi.getStatut()).isEqualTo(StatutPI.PERTINENTE);
-        verify(notifications).notifierChangementStatut(pi, StatutPI.PERTINENTE);
+        verify(notifications).annoncerLeStatut(pi, StatutPI.PERTINENTE);
     }
 
     @Test
@@ -151,7 +151,7 @@ class CircuitValidationPITest {
                 null, "APPROUVE", null, Map.of());
 
         assertThat(pi.getStatut()).isEqualTo(StatutPI.NON_PERTINENTE);
-        verify(notifications).notifierChangementStatut(pi, StatutPI.NON_PERTINENTE);
+        verify(notifications).annoncerLeStatut(pi, StatutPI.NON_PERTINENTE);
     }
 
     @Test
@@ -189,7 +189,7 @@ class CircuitValidationPITest {
         service.appliquer(pi.getId(), WorkflowPIFacade.TYPE_PI_REVUE, null, "APPROUVE", null, Map.of());
 
         assertThat(pi.getDateProchainerRevue()).isEqualTo(LocalDate.now().plusMonths(12));
-        verify(notifications, never()).notifierChangementStatut(any(), any());
+        verify(notifications, never()).annoncerLeStatut(any(), any());
     }
 
     @Test
@@ -201,7 +201,7 @@ class CircuitValidationPITest {
         service.appliquer(idInconnu, WorkflowPIFacade.TYPE_PI, null, "APPROUVE", null, Map.of());
 
         verify(depot, never()).save(any());
-        verify(notifications, never()).notifierChangementStatut(any(), any());
+        verify(notifications, never()).annoncerLeStatut(any(), any());
     }
 
     @Test
@@ -215,7 +215,7 @@ class CircuitValidationPITest {
 
         assertThat(pi.getStatut()).isEqualTo(StatutPI.PERTINENTE);
         verify(depot, never()).save(any());
-        verify(notifications, never()).notifierChangementStatut(any(), any());
+        verify(notifications, never()).annoncerLeStatut(any(), any());
     }
 
     // -------------------------------------------------------------------------

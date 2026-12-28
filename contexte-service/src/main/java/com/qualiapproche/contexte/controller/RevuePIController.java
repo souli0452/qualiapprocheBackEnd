@@ -7,7 +7,7 @@ import com.qualiapproche.contexte.dto.RevuePIDto;
 import com.qualiapproche.contexte.dto.RevuePIResumeDto;
 import com.qualiapproche.contexte.dto.RevuePISaisie;
 import com.qualiapproche.contexte.service.RevuePIService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -28,9 +28,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.REVUES)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_MONITOR},
-        update = {PermissionsPIP.PI_MONITOR},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.SUIVI},
+        update = {PermissionsPartiesInteressees.SUIVI},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class RevuePIController {
 

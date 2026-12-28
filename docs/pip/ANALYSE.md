@@ -121,7 +121,7 @@ Les repositories Enjeux exposent des méthodes typées (`findByDirectionId(dir, 
 | `SyntheseRDPIController` | `/api/pip/syntheses` |
 | `StatistiquesPIController` | (stats, tableau de bord) |
 
-**Conventions de permission** : `@PreAuthorize("@perm.detient('" + PermissionsPIP.XXX + "')")` — même mécanique que les Enjeux, bonne cohérence.
+**Conventions de permission** : `@PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.XXX + "')")` — même mécanique que les Enjeux, bonne cohérence.
 
 ### Services principaux
 
@@ -146,7 +146,7 @@ Les repositories Enjeux exposent des méthodes typées (`findByDirectionId(dir, 
 
 - `PipSecurityConfig` — `contexte-service/.../config/PipSecurityConfig.java` (hors package `pip`)
 - `MessageriePIPConfig` — crée `BoiteDEnvoi<MessageSortantPIP>` et `Courriels` ✓
-- `PermissionsPIP` — 10 constantes de permission ✓
+- `PermissionsPartiesInteressees` — 10 constantes de permission ✓
 - `UrlsPIP` — constantes URL ✓
 
 ### Tests existants

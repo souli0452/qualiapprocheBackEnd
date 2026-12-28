@@ -2,8 +2,8 @@ package com.qualiapproche.contexte.dto;
 
 import com.qualiapproche.contexte.entities.PartieInteressee;
 import com.qualiapproche.contexte.enumeration.NaturePI;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import com.qualiapproche.contexte.enumeration.Pertinence;
-import com.qualiapproche.contexte.enumeration.PrioritePI;
 import com.qualiapproche.contexte.enumeration.StatutPI;
 import com.qualiapproche.contexte.enumeration.StrategieRelation;
 
@@ -29,7 +29,7 @@ public record PartieInteresseeDto(
         BigDecimal score,
         Pertinence pertinence,
         StrategieRelation strategieRelation,
-        PrioritePI priorite,
+        NiveauPriorite priorite,
         StatutPI statut,
         LocalDate dateProchainerRevue,
         boolean archive,
@@ -45,17 +45,6 @@ public record PartieInteresseeDto(
                 pi.getId(), pi.getReference(), pi.getDenomination(), pi.getAcronyme(),
                 pi.getNature(), pi.getSecteurActivite(), pi.getPays(), pi.getSiteWeb(),
                 pi.getCoordonnees(), pi.getInterlocuteur(), pi.isConfidentiel(),
-                pi.getPouvoir(), pi.getInteret(), pi.getScore(), pi.getPertinence(),
-                pi.getStrategieRelation(), pi.getPriorite(), pi.getStatut(),
-                pi.getDateProchainerRevue(), pi.isArchive(), pi.getObservations(), pi.getCreatedAt(),
-                pi.getResponsableId(), pi.getResponsableSurveillanceId(), pi.getMotifArchivage(), pi.getMotifRejet());
-    }
-
-    public static PartieInteresseeDto deMasque(PartieInteressee pi) {
-        return new PartieInteresseeDto(
-                pi.getId(), pi.getReference(), pi.getDenomination(), pi.getAcronyme(),
-                pi.getNature(), pi.getSecteurActivite(), pi.getPays(), pi.getSiteWeb(),
-                null, null, pi.isConfidentiel(),
                 pi.getPouvoir(), pi.getInteret(), pi.getScore(), pi.getPertinence(),
                 pi.getStrategieRelation(), pi.getPriorite(), pi.getStatut(),
                 pi.getDateProchainerRevue(), pi.isArchive(), pi.getObservations(), pi.getCreatedAt(),

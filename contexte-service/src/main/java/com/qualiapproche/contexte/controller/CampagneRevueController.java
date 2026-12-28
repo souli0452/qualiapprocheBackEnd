@@ -5,7 +5,7 @@ import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.contexte.dto.CampagneRevueDto;
 import com.qualiapproche.contexte.dto.CampagneRevueSaisie;
 import com.qualiapproche.contexte.service.CampagneRevueService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,9 +25,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.CAMPAGNES)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_MONITOR},
-        update = {PermissionsPIP.PI_MONITOR},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.SUIVI},
+        update = {PermissionsPartiesInteressees.SUIVI},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class CampagneRevueController {
 

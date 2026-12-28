@@ -1,6 +1,6 @@
 package com.qualiapproche.contexte.dto;
 
-import com.qualiapproche.contexte.enumeration.PrioritePI;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import com.qualiapproche.contexte.enumeration.StrategieRelation;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -21,4 +21,4 @@ public record PIModificationSaisie(
         UUID responsableId,
         UUID responsableSurveillanceId,
         StrategieRelation strategieRelation,
-        PrioritePI priorite) { }
+        NiveauPriorite priorite) { }

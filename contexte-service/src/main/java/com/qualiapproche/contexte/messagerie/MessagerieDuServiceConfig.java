@@ -2,6 +2,7 @@ package com.qualiapproche.contexte.messagerie;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.qualiapproche.common.messagerie.BoiteDEnvoi;
+import com.qualiapproche.common.messagerie.Courriels;
 import com.qualiapproche.common.messagerie.Dedoublonnage;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -21,6 +22,11 @@ public class MessagerieDuServiceConfig {
                                                    ObjectProvider<JmsTemplate> courtier,
                                                    PlatformTransactionManager transactions) {
         return new BoiteDEnvoi<>(depot, MessageSortant::new, objectMapper, courtier, transactions);
+    }
+
+    @Bean
+    public Courriels courriels(BoiteDEnvoi<MessageSortant> boiteDEnvoi) {
+        return new Courriels(boiteDEnvoi);
     }
 
     @Bean

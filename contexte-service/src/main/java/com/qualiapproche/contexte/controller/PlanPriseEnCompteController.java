@@ -5,7 +5,7 @@ import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.contexte.dto.PlanPriseEnCompteDto;
 import com.qualiapproche.contexte.dto.PlanPriseEnCompteSaisie;
 import com.qualiapproche.contexte.service.PlanPriseEnCompteService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,9 +26,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.PLANS)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_MANAGE},
-        update = {PermissionsPIP.PI_MANAGE},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.GESTION},
+        update = {PermissionsPartiesInteressees.GESTION},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class PlanPriseEnCompteController {
 

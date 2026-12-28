@@ -1,7 +1,7 @@
 package com.qualiapproche.contexte.dto;
 
 import com.qualiapproche.contexte.entities.ExigencePI;
-import com.qualiapproche.contexte.enumeration.PrioriteExigence;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import com.qualiapproche.contexte.enumeration.StatutExigence;
 import com.qualiapproche.contexte.enumeration.TypeExigence;
 
@@ -14,7 +14,7 @@ public record ExigencePIResumeDto(
         String libelle,
         TypeExigence type,
         StatutExigence statut,
-        PrioriteExigence priorite,
+        NiveauPriorite priorite,
         LocalDate dateEcheance) {
 
     public static ExigencePIResumeDto de(ExigencePI e) {

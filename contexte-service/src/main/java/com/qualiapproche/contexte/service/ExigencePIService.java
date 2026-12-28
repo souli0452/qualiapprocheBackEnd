@@ -2,7 +2,10 @@ package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.messagerie.ExigencePIModifiee;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.common.spec.Filtres;
+import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.contexte.dto.ExigenceCreationSaisie;
 import com.qualiapproche.contexte.dto.ExigenceModificationSaisie;
 import com.qualiapproche.contexte.dto.ExigencePIDto;
@@ -12,15 +15,15 @@ import com.qualiapproche.contexte.entities.ExigencePI;
 import com.qualiapproche.contexte.entities.PartieInteressee;
 import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.enumeration.StatutExigence;
-import com.qualiapproche.contexte.messagerie.ExigencePIModifieeEvent;
+import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.ExigencePIRepository;
-import com.qualiapproche.contexte.repository.PartieInteresseeRepository;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.Saisie;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,8 +38,8 @@ public class ExigencePIService {
     private static final int MOTIF_MAX = 500;
 
     private final ExigencePIRepository exiRepo;
-    private final PartieInteresseeRepository piRepo;
-    private final NumerotationPI numerotation;
+    private final AccesAuxPartiesInteressees acces;
+    private final Numerotation numerotation;
     private final Journal journal;
     private final Organisme organisme;
     private final PermissionChecker perm;
@@ -45,7 +48,7 @@ public class ExigencePIService {
     @Transactional(readOnly = true)
     public Page<ExigencePIResumeDto> lister(Pageable pageable) {
         UUID dir = DirectionCourante.exiger();
-        return exiRepo.findByDirectionId(dir, pageable).map(ExigencePIResumeDto::de);
+        return exiRepo.findAll(Filtres.tous(Filtres.deLaDirection(dir), visibles()), pageable).map(ExigencePIResumeDto::de);
     }
 
     @Transactional(readOnly = true)
@@ -57,13 +60,11 @@ public class ExigencePIService {
     @Transactional
     public ExigencePIDto creer(ExigenceCreationSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = piRepo.findById(saisie.partieInteresseeId())
-                .filter(p -> dir.equals(p.getDirectionId()))
-                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
+        PartieInteressee pi = acces.exiger(saisie.partieInteresseeId());
         if (pi.isArchive()) {
             throw Saisie.conflit("Cette partie intéressée est archivée : elle ne reçoit plus d'exigence.");
         }
-        String ref = numerotation.prochainExigence(dir);
+        String ref = numerotation.exigence(dir);
         ExigencePI exi = ExigencePI.builder()
                 .reference(ref)
                 .partieInteresseeId(pi.getId())
@@ -84,7 +85,7 @@ public class ExigencePIService {
                 .build();
         ExigencePI saved = exiRepo.save(exi);
         journal.action(objet(saved), ActionJournal.CREATION, "statut", null, saved.getStatut());
-        eventPublisher.publishEvent(new ExigencePIModifieeEvent(
+        eventPublisher.publishEvent(new ExigencePIModifiee(
                 saved.getId(), pi.getId(), dir, saved.getReference(), saved.getStatut().name()));
         return ExigencePIDto.de(saved);
     }
@@ -107,7 +108,7 @@ public class ExigencePIService {
         exi.setResponsableExigenceId(organisme.personneRetenue(saisie.responsableExigenceId(), exi.getResponsableExigenceId()));
         ExigencePI saved = exiRepo.save(exi);
         journal.modifications(objet(saved), avant, saved.releve());
-        eventPublisher.publishEvent(new ExigencePIModifieeEvent(
+        eventPublisher.publishEvent(new ExigencePIModifiee(
                 saved.getId(), saved.getPartieInteresseeId(), dir, saved.getReference(), saved.getStatut().name()));
         return ExigencePIDto.de(saved);
     }
@@ -138,7 +139,7 @@ public class ExigencePIService {
         ExigencePI saved = exiRepo.save(exi);
         journal.action(objet(saved), ActionJournal.DECISION, "statut", ancienStatut,
                 Saisie.texte(saisie.motif()) == null ? saisie.statut() : saisie.statut() + " — " + saisie.motif().strip());
-        eventPublisher.publishEvent(new ExigencePIModifieeEvent(
+        eventPublisher.publishEvent(new ExigencePIModifiee(
                 saved.getId(), saved.getPartieInteresseeId(), dir, saved.getReference(), saved.getStatut().name()));
         return ExigencePIDto.de(saved);
     }
@@ -149,17 +150,31 @@ public class ExigencePIService {
      */
     private void exigerLaCompetence(ExigencePI exi, ExigenceStatutSaisie saisie) {
         boolean arbitrage = exi.isArbitrageDirectionRequis() && saisie.statut().ecartee();
-        if (arbitrage && !perm.detient(PermissionsPIP.PI_ARBITRATE)) {
+        if (arbitrage && !perm.detient(PermissionsPartiesInteressees.ARBITRAGE)) {
             throw new BusinessException("Écarter une exigence légale, réglementaire ou contractuelle demande"
                     + " l'arbitrage de la direction.", HttpStatus.FORBIDDEN);
         }
         if (arbitrage && Saisie.texte(saisie.motif()) == null) {
             throw Saisie.refus("L'arbitrage de la direction doit être motivé.");
         }
-        if (!arbitrage && !perm.detient(PermissionsPIP.PI_VALIDATE)) {
+        if (!arbitrage && !perm.detient(PermissionsPartiesInteressees.VALIDATION)) {
             throw new BusinessException("Statuer sur cette exigence demande la validation des parties intéressées.",
                     HttpStatus.FORBIDDEN);
         }
+    }
+
+    /** Une exigence se montre à qui voit sa partie intéressée, et à qui elle est confiée. */
+    private boolean visible(ExigencePI exi) {
+        UUID responsable = exi.getResponsableExigenceId();
+        return acces.voit(exi.getPartieInteresseeId())
+                || responsable != null && AccesAuxPartiesInteressees.estLui(responsable.toString());
+    }
+
+    private Specification<ExigencePI> visibles() {
+        Specification<ExigencePI> desFiches = acces.desFichesVisibles();
+        String moi = SecurityUtils.getCurrentUserId();
+        return desFiches == null || moi == null ? desFiches : desFiches.or((exigence, requete, cb) ->
+                cb.equal(exigence.get("responsableExigenceId").as(String.class), moi));
     }
 
     private static Journal.Objet objet(ExigencePI exi) {
@@ -168,7 +183,7 @@ public class ExigencePIService {
 
     private ExigencePI trouver(UUID id, UUID directionId) {
         return exiRepo.findById(id)
-                .filter(e -> directionId.equals(e.getDirectionId()))
+                .filter(e -> directionId.equals(e.getDirectionId())).filter(this::visible)
                 .orElseThrow(() -> new BusinessException("Exigence introuvable", HttpStatus.NOT_FOUND));
     }
 }

@@ -5,14 +5,13 @@ import com.qualiapproche.contexte.enumeration.StatutReleveEcoute;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface ReleveEcouteRepository extends JpaRepository<ReleveEcoute, UUID> {
-
-    Page<ReleveEcoute> findByDirectionId(UUID directionId, Pageable pageable);
+public interface ReleveEcouteRepository extends JpaRepository<ReleveEcoute, UUID>, JpaSpecificationExecutor<ReleveEcoute> {
 
     Page<ReleveEcoute> findByPartieInteresseeIdAndDirectionId(UUID partieInteresseeId, UUID directionId, Pageable pageable);
 

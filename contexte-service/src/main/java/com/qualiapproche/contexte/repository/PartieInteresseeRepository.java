@@ -2,18 +2,15 @@ package com.qualiapproche.contexte.repository;
 
 import com.qualiapproche.contexte.entities.PartieInteressee;
 import com.qualiapproche.contexte.enumeration.StatutPI;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface PartieInteresseeRepository extends JpaRepository<PartieInteressee, UUID> {
-
-    Page<PartieInteressee> findByDirectionIdAndArchive(UUID directionId, boolean archive, Pageable pageable);
+public interface PartieInteresseeRepository extends JpaRepository<PartieInteressee, UUID>, JpaSpecificationExecutor<PartieInteressee> {
 
     List<PartieInteressee> findByDirectionIdAndStatut(UUID directionId, StatutPI statut);
 

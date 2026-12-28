@@ -10,8 +10,9 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Les références du module — {@code ENJ-AAAA-NNN}, {@code ANC-AAAA-NNN}, {@code A-AAAA-NNN},
- * {@code REV-ENJ-AAAA-NNN}, {@code CLIM-AAAA-NN}, {@code SRD-AAAA-NN} —, sur une série annuelle propre
+ * Les références du service — enjeux et parties intéressées — {@code ENJ-AAAA-NNN}, {@code ANC-AAAA-NNN}, {@code A-AAAA-NNN},
+ * {@code REV-ENJ-AAAA-NNN}, {@code CLIM-AAAA-NN}, {@code SRD-AAAA-NN},
+ * {@code PI-AAAA-NNN}, {@code EXI-AAAA-NNN}… —, sur une série annuelle propre
  * à chaque direction (RG-ENJ-001, 002). Un numéro attribué ne revient jamais.
  */
 @Component
@@ -68,6 +69,34 @@ public class Numerotation {
 
     public String synthese(UUID directionId) {
         return attribuer("SRD", DEUX_CHIFFRES, directionId);
+    }
+
+    public String partieInteressee(UUID directionId) {
+        return attribuer("PI", TROIS_CHIFFRES, directionId);
+    }
+
+    public String exigence(UUID directionId) {
+        return attribuer("EXI", TROIS_CHIFFRES, directionId);
+    }
+
+    public String revuePartieInteressee(UUID directionId) {
+        return attribuer("REV-PI", TROIS_CHIFFRES, directionId);
+    }
+
+    public String conflit(UUID directionId) {
+        return attribuer("CONF", TROIS_CHIFFRES, directionId);
+    }
+
+    public String releveEcoute(UUID directionId) {
+        return attribuer("REL-PI", TROIS_CHIFFRES, directionId);
+    }
+
+    public String campagneDeRevue(UUID directionId) {
+        return attribuer("CAMP-PI", TROIS_CHIFFRES, directionId);
+    }
+
+    public String actionProposee(UUID directionId) {
+        return attribuer("ACT-PI", TROIS_CHIFFRES, directionId);
     }
 
     /** Rien à sauter : ces références ne se saisissent ni ne s'importent, la série seule les donne. */

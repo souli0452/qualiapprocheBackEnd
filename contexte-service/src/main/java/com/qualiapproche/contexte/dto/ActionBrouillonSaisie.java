@@ -1,6 +1,6 @@
 package com.qualiapproche.contexte.dto;
 
-import com.qualiapproche.contexte.enumeration.PrioritePI;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import com.qualiapproche.contexte.enumeration.TypeActionPI;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -17,6 +17,6 @@ public record ActionBrouillonSaisie(
         String description,
         @NotNull UUID responsableId,
         LocalDate dateEcheance,
-        @NotNull PrioritePI priorite,
+        @NotNull NiveauPriorite priorite,
         String observations) {
 }

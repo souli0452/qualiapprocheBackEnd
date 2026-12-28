@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 public class StatistiquesPI {
 
     private final PartieInteresseeRepository piRepo;
+    private final AccesAuxPartiesInteressees acces;
     private final ExigencePIRepository exiRepo;
     private final ReleveEcouteRepository releveRepo;
 
@@ -98,7 +99,7 @@ public class StatistiquesPI {
         UUID dir = DirectionCourante.exiger();
         return piRepo.findByDirectionIdAndStatutOrderByScoreDesc(dir, StatutPI.PERTINENTE)
                 .stream()
-                .filter(p -> !p.isArchive())
+                .filter(p -> !p.isArchive() && acces.visible(p))
                 .limit(limit)
                 .map(p -> new StatPertinenceDto(
                         p.getId(), p.getDenomination(), p.getScore(),
@@ -116,7 +117,7 @@ public class StatistiquesPI {
         liste.addAll(piRepo.findByDirectionIdAndStatut(dir, StatutPI.A_REEXAMINER));
         return liste.stream()
                 .distinct()
-                .filter(p -> !p.isArchive())
+                .filter(p -> !p.isArchive() && acces.visible(p))
                 .map(p -> new StatPertinenceDto(
                         p.getId(), p.getDenomination(), p.getScore(),
                         p.getPertinence() != null ? p.getPertinence().name() : null,

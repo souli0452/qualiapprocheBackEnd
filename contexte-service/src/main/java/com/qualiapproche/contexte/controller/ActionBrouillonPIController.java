@@ -5,7 +5,7 @@ import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.contexte.dto.ActionBrouillonDto;
 import com.qualiapproche.contexte.dto.ActionBrouillonSaisie;
 import com.qualiapproche.contexte.service.ActionBrouillonPIService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,9 +27,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.ACTIONS)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_SUBMIT},
-        update = {PermissionsPIP.PI_SUBMIT, PermissionsPIP.PI_MANAGE},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.SOUMISSION},
+        update = {PermissionsPartiesInteressees.SOUMISSION, PermissionsPartiesInteressees.GESTION},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class ActionBrouillonPIController {
 

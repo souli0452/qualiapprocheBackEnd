@@ -6,7 +6,7 @@ import com.qualiapproche.contexte.enumeration.StatutExigence;
 import com.qualiapproche.contexte.enumeration.StatutPI;
 import com.qualiapproche.contexte.repository.ExigencePIRepository;
 import com.qualiapproche.contexte.repository.PartieInteresseeRepository;
-import com.qualiapproche.contexte.service.NotificationPIService;
+import com.qualiapproche.contexte.service.CourrielsDesPartiesInteressees;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -30,7 +30,7 @@ public class RelancePIPScheduler {
 
     private final PartieInteresseeRepository piRepo;
     private final ExigencePIRepository exiRepo;
-    private final NotificationPIService notificationService;
+    private final CourrielsDesPartiesInteressees notificationService;
     private final TransactionTemplate transactions;
 
     @Scheduled(cron = "${qualisira.pip.revues-cron:0 0 7 * * MON-FRI}")
@@ -42,14 +42,14 @@ public class RelancePIPScheduler {
     void relancerRevuesPeriodiques(LocalDate jour) {
         for (PartieInteressee pi : piRepo.findByStatutAndArchiveFalseAndDateProchainerRevueLessThanEqual(StatutPI.PERTINENTE, jour)) {
             try {
-                transactions.executeWithoutResult(t -> notificationService.notifierRevueEchue(pi));
+                transactions.executeWithoutResult(t -> notificationService.rappelerLaRevue(pi));
             } catch (RuntimeException e) {
                 log.error("Rappel de revue PI {} impossible : {}", pi.getId(), e.getMessage());
             }
         }
         for (PartieInteressee pi : piRepo.findByStatutAndArchiveFalse(StatutPI.A_REEXAMINER)) {
             try {
-                transactions.executeWithoutResult(t -> notificationService.notifierRevueEchue(pi));
+                transactions.executeWithoutResult(t -> notificationService.rappelerLaRevue(pi));
             } catch (RuntimeException e) {
                 log.error("Rappel reexamen PI {} impossible : {}", pi.getId(), e.getMessage());
             }
@@ -67,7 +67,7 @@ public class RelancePIPScheduler {
         List<ExigencePI> exigences = exiRepo.aRelancer(StatutExigence.RETENUE, horizon);
         for (ExigencePI exigence : exigences) {
             try {
-                transactions.executeWithoutResult(t -> notificationService.notifierEcheanceExigence(exigence));
+                transactions.executeWithoutResult(t -> notificationService.rappelerLEcheance(exigence));
             } catch (RuntimeException e) {
                 log.error("Rappel echeance exigence {} impossible : {}", exigence.getId(), e.getMessage());
             }

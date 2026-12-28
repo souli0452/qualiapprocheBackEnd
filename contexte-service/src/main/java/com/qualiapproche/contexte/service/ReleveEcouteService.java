@@ -2,12 +2,13 @@ package com.qualiapproche.contexte.service;
 
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.contexte.dto.ReleveEcouteDto;
 import com.qualiapproche.contexte.dto.ReleveEcouteSaisie;
 import com.qualiapproche.contexte.entities.PartieInteressee;
 import com.qualiapproche.contexte.entities.ReleveEcoute;
 import com.qualiapproche.contexte.enumeration.StatutReleveEcoute;
-import com.qualiapproche.contexte.repository.PartieInteresseeRepository;
+import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.ReleveEcouteRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -23,18 +24,19 @@ import java.util.UUID;
 public class ReleveEcouteService {
 
     private final ReleveEcouteRepository repo;
-    private final PartieInteresseeRepository piRepo;
-    private final NumerotationPI numerotation;
+    private final AccesAuxPartiesInteressees acces;
+    private final Numerotation numerotation;
 
     @Transactional(readOnly = true)
     public Page<ReleveEcouteDto> lister(Pageable pageable) {
         UUID dir = DirectionCourante.exiger();
-        return repo.findByDirectionId(dir, pageable).map(ReleveEcouteDto::de);
+        return repo.findAll(Filtres.tous(Filtres.deLaDirection(dir), acces.desFichesVisibles()), pageable).map(ReleveEcouteDto::de);
     }
 
     @Transactional(readOnly = true)
     public Page<ReleveEcouteDto> listerParPI(UUID partieInteresseeId, Pageable pageable) {
         UUID dir = DirectionCourante.exiger();
+        acces.exiger(partieInteresseeId);
         return repo.findByPartieInteresseeIdAndDirectionId(partieInteresseeId, dir, pageable)
                 .map(ReleveEcouteDto::de);
     }
@@ -48,11 +50,9 @@ public class ReleveEcouteService {
     @Transactional
     public ReleveEcouteDto creer(ReleveEcouteSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        PartieInteressee pi = piRepo.findById(saisie.partieInteresseeId())
-                .filter(p -> dir.equals(p.getDirectionId()))
-                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
+        PartieInteressee pi = acces.exiger(saisie.partieInteresseeId());
         ReleveEcoute releve = ReleveEcoute.builder()
-                .reference(numerotation.prochainReleve(dir))
+                .reference(numerotation.releveEcoute(dir))
                 .partieInteresseeId(pi.getId())
                 .partieInteresseeDenomination(pi.getDenomination())
                 .dateReleve(saisie.dateReleve())
@@ -94,7 +94,7 @@ public class ReleveEcouteService {
 
     private ReleveEcoute trouver(UUID id, UUID directionId) {
         return repo.findById(id)
-                .filter(r -> directionId.equals(r.getDirectionId()))
+                .filter(r -> directionId.equals(r.getDirectionId())).filter(r -> acces.voit(r.getPartieInteresseeId()))
                 .orElseThrow(() -> new BusinessException("Relevé d'écoute introuvable", HttpStatus.NOT_FOUND));
     }
 }

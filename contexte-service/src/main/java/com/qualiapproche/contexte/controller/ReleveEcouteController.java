@@ -5,7 +5,7 @@ import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.contexte.dto.ReleveEcouteDto;
 import com.qualiapproche.contexte.dto.ReleveEcouteSaisie;
 import com.qualiapproche.contexte.service.ReleveEcouteService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,9 +27,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.RELEVES)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_MONITOR},
-        update = {PermissionsPIP.PI_MONITOR},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.SUIVI},
+        update = {PermissionsPartiesInteressees.SUIVI},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class ReleveEcouteController {
 

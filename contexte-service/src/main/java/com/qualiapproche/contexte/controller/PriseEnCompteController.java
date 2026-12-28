@@ -6,7 +6,7 @@ import com.qualiapproche.contexte.dto.PriseEnCompteDto;
 import com.qualiapproche.contexte.dto.PriseEnCompteSaisie;
 import com.qualiapproche.contexte.enumeration.NiveauSatisfaction;
 import com.qualiapproche.contexte.service.PriseEnCompteService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,9 +29,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.PRISES_EN_COMPTE)
 @RequirePermissions(
-        create = {PermissionsPIP.PI_SUBMIT},
-        update = {PermissionsPIP.PI_SUBMIT, PermissionsPIP.PI_VALIDATE},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.SOUMISSION},
+        update = {PermissionsPartiesInteressees.SOUMISSION, PermissionsPartiesInteressees.VALIDATION},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class PriseEnCompteController {
 

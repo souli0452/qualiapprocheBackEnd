@@ -7,7 +7,6 @@ import com.qualiapproche.contexte.dto.PriseEnCompteSaisie;
 import com.qualiapproche.contexte.entities.PriseEnCompte;
 import com.qualiapproche.contexte.enumeration.NiveauSatisfaction;
 import com.qualiapproche.contexte.enumeration.StatutPriseEnCompte;
-import com.qualiapproche.contexte.repository.PartieInteresseeRepository;
 import com.qualiapproche.contexte.repository.PriseEnCompteRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -24,11 +23,12 @@ import java.util.UUID;
 public class PriseEnCompteService {
 
     private final PriseEnCompteRepository repo;
-    private final PartieInteresseeRepository piRepo;
+    private final AccesAuxPartiesInteressees acces;
 
     @Transactional(readOnly = true)
     public Page<PriseEnCompteDto> listerParPI(UUID partieInteresseeId, Pageable pageable) {
         UUID dir = DirectionCourante.exiger();
+        acces.exiger(partieInteresseeId);
         return repo.findByPartieInteresseeIdAndDirectionId(partieInteresseeId, dir, pageable)
                 .map(PriseEnCompteDto::de);
     }
@@ -42,10 +42,7 @@ public class PriseEnCompteService {
     @Transactional
     public PriseEnCompteDto creer(PriseEnCompteSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        // Vérifier que la PI appartient bien à la direction courante
-        piRepo.findById(saisie.partieInteresseeId())
-                .filter(p -> dir.equals(p.getDirectionId()))
-                .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
+        acces.exiger(saisie.partieInteresseeId());
         if (repo.existsByExigenceIdAndDirectionId(saisie.exigenceId(), dir)) {
             throw new BusinessException("Une prise en compte existe déjà pour cette exigence", HttpStatus.CONFLICT);
         }
@@ -80,7 +77,7 @@ public class PriseEnCompteService {
 
     private PriseEnCompte trouver(UUID id, UUID directionId) {
         return repo.findById(id)
-                .filter(p -> directionId.equals(p.getDirectionId()))
+                .filter(p -> directionId.equals(p.getDirectionId())).filter(p -> acces.voit(p.getPartieInteresseeId()))
                 .orElseThrow(() -> new BusinessException("Prise en compte introuvable", HttpStatus.NOT_FOUND));
     }
 }

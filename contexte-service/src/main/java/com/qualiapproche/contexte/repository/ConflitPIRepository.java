@@ -1,17 +1,14 @@
 package com.qualiapproche.contexte.repository;
 
 import com.qualiapproche.contexte.entities.ConflitPI;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface ConflitPIRepository extends JpaRepository<ConflitPI, UUID> {
-
-    Page<ConflitPI> findByDirectionId(UUID directionId, Pageable pageable);
+public interface ConflitPIRepository extends JpaRepository<ConflitPI, UUID>, JpaSpecificationExecutor<ConflitPI> {
 
     List<ConflitPI> findByPartieInteresseeIdAndDirectionId(UUID piId, UUID directionId);
 

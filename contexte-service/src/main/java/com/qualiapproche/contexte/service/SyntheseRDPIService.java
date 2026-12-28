@@ -57,7 +57,7 @@ public class SyntheseRDPIService {
                 .annee(saisie.annee())
                 .cycle(saisie.cycle())
                 .dateRDPI(saisie.dateRDPI())
-                .redacteurId(saisie.redacteurId() == null ? utilisateur() : saisie.redacteurId())
+                .redacteurId(saisie.redacteurId() == null ? SecurityUtils.getAuteurUuid() : saisie.redacteurId())
                 .totalPartiesActives((int) parties.countByDirectionIdAndArchiveFalse(dir))
                 .totalPertinentes(fiches(dir, StatutPI.PERTINENTE))
                 .totalAExaminer(fiches(dir, StatutPI.A_REEXAMINER))
@@ -84,7 +84,7 @@ public class SyntheseRDPIService {
         if (synthese.isValide()) {
             throw new BusinessException("La synthèse est déjà validée", HttpStatus.UNPROCESSABLE_ENTITY);
         }
-        synthese.valider(utilisateur());
+        synthese.valider(SecurityUtils.getAuteurUuid());
         return SyntheseRDPIDto.de(repo.save(synthese));
     }
 
@@ -97,14 +97,6 @@ public class SyntheseRDPIService {
         return repo.findByDirectionIdOrderByAnneeDescCycleDesc(direction).stream().map(SyntheseRDPI::getDateRDPI)
                 .filter(date -> date.isBefore(saisie.dateRDPI())).max(LocalDate::compareTo)
                 .map(date -> date.plusDays(1)).orElse(LocalDate.of(saisie.dateRDPI().getYear(), 1, 1));
-    }
-
-    private static UUID utilisateur() {
-        try {
-            return UUID.fromString(String.valueOf(SecurityUtils.getAuteurId()));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
 
     private SyntheseRDPI trouver(UUID id, UUID directionId) {

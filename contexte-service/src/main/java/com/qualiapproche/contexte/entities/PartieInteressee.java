@@ -5,8 +5,8 @@ import com.qualiapproche.contexte.enumeration.Attitude;
 import com.qualiapproche.contexte.enumeration.FrequenceEchange;
 import com.qualiapproche.contexte.enumeration.MethodePertinence;
 import com.qualiapproche.contexte.enumeration.NaturePI;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import com.qualiapproche.contexte.enumeration.Pertinence;
-import com.qualiapproche.contexte.enumeration.PrioritePI;
 import com.qualiapproche.contexte.enumeration.ResultatProposePI;
 import com.qualiapproche.contexte.enumeration.StatutPI;
 import com.qualiapproche.contexte.enumeration.StrategieRelation;
@@ -135,7 +135,7 @@ public class PartieInteressee extends AuditEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "priorite", length = 10)
-    private PrioritePI priorite;
+    private NiveauPriorite priorite;
 
     @Column(name = "confidentiel", nullable = false)
     private boolean confidentiel;
@@ -176,8 +176,8 @@ public class PartieInteressee extends AuditEntity {
         if (strategieRelation == null || dejaSituee && strategieRelation == StrategieRelation.proposee(pouvoir, interet)) {
             strategieRelation = StrategieRelation.proposee(nouveauPouvoir, nouvelInteret);
         }
-        if (priorite == null || dejaSituee && priorite == PrioritePI.proposee(pouvoir, interet)) {
-            priorite = PrioritePI.proposee(nouveauPouvoir, nouvelInteret);
+        if (priorite == null || dejaSituee && priorite == NiveauPriorite.proposee(pouvoir, interet)) {
+            priorite = NiveauPriorite.proposee(nouveauPouvoir, nouvelInteret);
         }
         this.pouvoir = nouveauPouvoir;
         this.interet = nouvelInteret;

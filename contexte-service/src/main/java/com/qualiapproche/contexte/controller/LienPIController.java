@@ -7,7 +7,7 @@ import com.qualiapproche.contexte.dto.LienEnjeuSaisie;
 import com.qualiapproche.contexte.dto.LienRODto;
 import com.qualiapproche.contexte.dto.LienROSaisie;
 import com.qualiapproche.contexte.service.LienPIService;
-import com.qualiapproche.contexte.utils.PermissionsPIP;
+import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,9 +29,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.BASE + "/liens")
 @RequirePermissions(
-        create = {PermissionsPIP.PI_SUBMIT},
-        update = {PermissionsPIP.PI_SUBMIT},
-        read   = {PermissionsPIP.PI_READ})
+        create = {PermissionsPartiesInteressees.SOUMISSION},
+        update = {PermissionsPartiesInteressees.SOUMISSION},
+        read   = {PermissionsPartiesInteressees.LECTURE})
 @RequiredArgsConstructor
 public class LienPIController {
 

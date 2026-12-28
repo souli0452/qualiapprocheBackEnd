@@ -6,6 +6,7 @@ import com.qualiapproche.contexte.dto.CampagneRevueDto;
 import com.qualiapproche.contexte.dto.CampagneRevueSaisie;
 import com.qualiapproche.contexte.entities.CampagneRevue;
 import com.qualiapproche.contexte.enumeration.StatutCampagneRevue;
+import com.qualiapproche.contexte.numerotation.Numerotation;
 import com.qualiapproche.contexte.repository.CampagneRevueRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,7 +23,7 @@ import java.util.UUID;
 public class CampagneRevueService {
 
     private final CampagneRevueRepository repo;
-    private final NumerotationPI numerotation;
+    private final Numerotation numerotation;
 
     @Transactional(readOnly = true)
     public List<CampagneRevueDto> lister() {
@@ -47,7 +48,7 @@ public class CampagneRevueService {
         int totalParties = partiesIds.isBlank() ? 0
                 : (int) Arrays.stream(partiesIds.split(",")).filter(s -> !s.isBlank()).count();
         CampagneRevue campagne = CampagneRevue.builder()
-                .reference(numerotation.prochainCampagne(dir))
+                .reference(numerotation.campagneDeRevue(dir))
                 .annee(saisie.annee())
                 .cycle(saisie.cycle())
                 .dateDebut(saisie.dateDebut())

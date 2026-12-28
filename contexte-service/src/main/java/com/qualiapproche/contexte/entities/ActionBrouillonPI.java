@@ -1,7 +1,7 @@
 package com.qualiapproche.contexte.entities;
 
 import com.qualiapproche.common.base.AuditEntity;
-import com.qualiapproche.contexte.enumeration.PrioritePI;
+import com.qualiapproche.contexte.enumeration.NiveauPriorite;
 import com.qualiapproche.contexte.enumeration.StatutActionPI;
 import com.qualiapproche.contexte.enumeration.TypeActionPI;
 import jakarta.persistence.Column;
@@ -58,7 +58,7 @@ public class ActionBrouillonPI extends AuditEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "priorite", length = 20, nullable = false)
-    private PrioritePI priorite;
+    private NiveauPriorite priorite;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", length = 30, nullable = false)
