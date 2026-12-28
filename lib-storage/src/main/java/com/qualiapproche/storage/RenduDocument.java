@@ -96,6 +96,11 @@ public class RenduDocument {
 
     /** Largeur utile d'une page A4 aux marges du document, en vingtièmes de point (twips). */
     private static final int LARGEUR_UTILE = 9_640;
+    /** Sur une page de garde, le blanc au-dessus du titre puis au-dessus du cartouche (twips). */
+    private static final int DESCENTE_DU_TITRE = 2_800;
+    private static final int DESCENTE_DU_CARTOUCHE = 1_700;
+    /** Le côté de l'anneau, en points ; le même dans le gabarit du PDF. */
+    private static final int COTE_DU_GRAPHIQUE = 120;
     private static final String BLEU = "1F4E79";
     private static final String GRIS_BORDURE = "C8D3DF";
     private static final String FOND_ENTETE = "E8EEF5";
@@ -103,12 +108,13 @@ public class RenduDocument {
     private byte[] word(ModeleDeDocument document) {
         try (XWPFDocument docx = new XWPFDocument(); ByteArrayOutputStream sortie = new ByteArrayOutputStream()) {
             enTete(docx, document.enTete());
-            XWPFParagraph titre = paragraphe(docx, document.titre(), 18, true, ParagraphAlignment.CENTER);
-            titre.setSpacingBefore(120);
+            boolean garde = document.pageDeGarde();
+            XWPFParagraph titre = paragraphe(docx, document.titre(), garde ? 26 : 18, true, ParagraphAlignment.CENTER);
+            titre.setSpacingBefore(garde ? DESCENTE_DU_TITRE : 120);
             titre.getRuns().forEach(r -> r.setColor(BLEU));
             paragraphe(docx, document.sousTitre(), 12, false, ParagraphAlignment.CENTER);
             paragraphe(docx, "Réf. " + document.reference(), 9, false, ParagraphAlignment.CENTER)
-                    .setSpacingAfter(200);
+                    .setSpacingAfter(garde ? DESCENTE_DU_CARTOUCHE : 200);
             piedDePage(docx, document);
             if (document.cartouche() != null) {
                 XWPFParagraph intitule = paragraphe(docx, document.cartouche().titre(), 9, true, ParagraphAlignment.LEFT);
@@ -120,11 +126,16 @@ public class RenduDocument {
             for (ModeleDeDocument.Section section : document.sections()) {
                 XWPFParagraph intitule = paragraphe(docx, numero++ + ". " + section.titre(), 12, true, ParagraphAlignment.LEFT);
                 intitule.setKeepNext(true);
+                // La page de garde reste seule : la première section ouvre la page suivante.
+                intitule.setPageBreak(garde && numero == 2);
                 intitule.setSpacingBefore(240);
                 intitule.setSpacingAfter(80);
                 intitule.setBorderBottom(org.apache.poi.xwpf.usermodel.Borders.SINGLE);
                 intitule.getRuns().forEach(r -> r.setColor(BLEU));
                 section.paragraphes().forEach(p -> paragraphe(docx, p, 10, false, ParagraphAlignment.LEFT));
+                if (section.graphique() != null) {
+                    graphique(docx, section.graphique());
+                }
                 if (section.tableau() != null) {
                     tableau(docx, section.tableau());
                 }
@@ -135,6 +146,30 @@ public class RenduDocument {
             log.error("Rendu Word de « {} » impossible", document.titre(), e);
             throw new RenduDocumentException("Le document n'a pas pu être mis en page.", e);
         }
+    }
+
+    /** L'anneau centré, puis sa légende : une ligne par part, précédée de sa couleur. */
+    private static void graphique(XWPFDocument docx, Graphique graphique) throws Exception {
+        XWPFParagraph dessin = docx.createParagraph();
+        dessin.setAlignment(ParagraphAlignment.CENTER);
+        dessin.setKeepNext(true);
+        int cote = org.apache.poi.util.Units.toEMU(COTE_DU_GRAPHIQUE);
+        dessin.createRun().addPicture(new java.io.ByteArrayInputStream(graphique.png()),
+                XWPFDocument.PICTURE_TYPE_PNG, "graphique.png", cote, cote);
+        for (Graphique.Legende l : graphique.legendes()) {
+            XWPFParagraph p = docx.createParagraph();
+            p.setAlignment(ParagraphAlignment.CENTER);
+            p.setKeepNext(true);
+            p.setSpacingAfter(20);
+            XWPFRun puce = p.createRun();
+            puce.setFontSize(10);
+            puce.setColor(l.couleur().substring(1));
+            puce.setText("■ ");
+            XWPFRun texte = p.createRun();
+            texte.setFontSize(9);
+            texte.setText(l.texte());
+        }
+        docx.createParagraph().setSpacingAfter(40);
     }
 
     /** Logo, nom et coordonnées de l'organisme, en tête de la première page. */

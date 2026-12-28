@@ -59,6 +59,22 @@ class PaliersDuConstatTest {
     }
 
     @Test
+    @DisplayName("Une non-conformité à peine décrite ne se verse ni ne se publie ; un point fort, si")
+    void une_non_conformite_se_decrit() {
+        Constat ecart = brouillon(nc());
+        ecart.setObservation("  OK  ");
+        assertThatThrownBy(ecart::publier).isInstanceOf(BusinessException.class).hasMessageContaining("« OK »");
+        assertThat(ecart.getStatut()).isEqualTo(StatutConstat.BROUILLON);
+
+        Constat pointFort = brouillon(TypeConstat.builder().libelle("Point fort").build());
+        pointFort.setObservation("OK");
+        pointFort.publier();
+        // Requalifié en écart par l'équipe : la validation le rattrape.
+        pointFort.setNature(nc());
+        assertThatThrownBy(pointFort::valider).isInstanceOf(BusinessException.class).hasMessageContaining("décrite");
+    }
+
+    @Test
     @DisplayName("C'est la nature qui fait la non-conformité")
     void c_est_la_nature_qui_fait_la_non_conformite() {
         assertThat(brouillon(nc()).estNonConformite()).isTrue();

@@ -289,6 +289,8 @@ public class RoleInitializer implements CommandLineRunner {
         completer("SUPER_ADMIN",
                 "sans elles, le module d'audit restait fermé au super administrateur",
                 "audit-read", "audit-write", "audit-conduct", "audit-validate", "audit-config");
+        completer("DIRECTION", "sans elle, la direction ne pouvait pas lire le programme et les rapports d'audit"
+                + " qu'elle approuve", "audit-read");
     }
 
     /**

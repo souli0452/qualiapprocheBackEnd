@@ -6,6 +6,7 @@ import com.qualiapproche.evaluation.dto.PlanAuditDto;
 import com.qualiapproche.evaluation.entities.ActivitePlan;
 import com.qualiapproche.evaluation.entities.Audit;
 import com.qualiapproche.evaluation.entities.PlanAudit;
+import com.qualiapproche.evaluation.enumeration.ActionJournal;
 import com.qualiapproche.evaluation.enumeration.OrigineDocument;
 import com.qualiapproche.evaluation.enumeration.StatutPlanAudit;
 import com.qualiapproche.evaluation.repository.PlanAuditRepository;
@@ -36,6 +37,8 @@ public class PlanAuditService {
     private final FichiersAudit fichiers;
     private final org.springframework.context.ApplicationEventPublisher evenements;
     private final AnnoncesDeLAudit annonces;
+    private final JournalDeLAudit journal;
+    private final MotifDeModification motifs;
 
     @Transactional(readOnly = true)
     public PlanAuditDto lire(UUID auditId) {
@@ -54,8 +57,10 @@ public class PlanAuditService {
             throw new BusinessException("Le plan d'un audit externe n'est pas élaboré dans le système :"
                     + " il est transmis par l'organisme auditeur, puis chargé.", HttpStatus.CONFLICT);
         }
-        PlanAudit plan = depot.findByAuditId(audit.getId()).orElseGet(() -> amorcer(audit));
+        java.util.Optional<PlanAudit> existant = depot.findByAuditId(audit.getId());
+        PlanAudit plan = existant.orElseGet(() -> amorcer(audit));
         plan.exigerModifiable();
+        java.util.Map<String, String> avant = JournalDeLAudit.releveDuPlan(plan);
         plan.setObjectifs(saisie.getObjectifs());
         plan.setPortee(saisie.getPortee());
         plan.setCriteres(saisie.getCriteres());
@@ -76,11 +81,23 @@ public class PlanAuditService {
                     .processusConcerne(a.getProcessusConcerne())
                     .auditeur(a.getAuditeur())
                     .personnesAuditees(a.getPersonnesAuditees())
+                    .auditeurIds(identifiants(a.getAuditeurIds()))
+                    .personnesAuditeesIds(identifiants(a.getPersonnesAuditeesIds()))
                     .build());
         }
+        CumulsDeRoles.refuserDansLePlan(audit, activites);
         plan.getActivites().clear();
         plan.getActivites().addAll(activites);
+        if (existant.isEmpty()) {
+            journal.acte(audit, JournalDeLAudit.PLAN, ActionJournal.CREATION);
+        } else {
+            journal.modifications(audit, JournalDeLAudit.PLAN, avant, JournalDeLAudit.releveDuPlan(plan), null);
+        }
         return versDto(depot.save(plan));
+    }
+
+    private static List<String> identifiants(List<String> ids) {
+        return ids == null ? List.of() : ids.stream().filter(i -> i != null && !i.isBlank()).map(String::strip).distinct().toList();
     }
 
     /**
@@ -123,6 +140,13 @@ public class PlanAuditService {
         }
     }
 
+    /**
+     * Valide le plan et, dans le même geste, le partage avec l'audité : validé, il restait « non
+     * partagé » faute d'une seconde action (rapport d'observations, point 6).
+     *
+     * <p>Sans pilote joignable, le plan reste validé, et la réponse dit pourquoi il n'est pas
+     * parti : le partage se refait à la main une fois le pilote désigné.</p>
+     */
     @Transactional
     public PlanAuditDto valider(UUID auditId) {
         PlanAudit plan = sienOuRien(auditId);
@@ -132,32 +156,57 @@ public class PlanAuditService {
             throw new BusinessException("Validez d'abord l'audit " + plan.getAudit().getReference()
                     + " : son plan se valide ensuite.", HttpStatus.CONFLICT);
         }
+        // Un brouillon d'avant ce contrôle peut encore porter un cumul.
+        CumulsDeRoles.refuserDansLePlan(plan.getAudit(), plan.getActivites());
         plan.valider();
-        return versDto(depot.save(plan));
+        journal.acte(plan.getAudit(), JournalDeLAudit.PLAN, ActionJournal.VALIDATION);
+        if (annonces.unPiloteEstJoignable(plan.getAudit())) {
+            return partager(plan);
+        }
+        PlanAuditDto valide = versDto(depot.save(plan));
+        valide.setAvertissement("Le plan est validé mais n'a pas été envoyé : aucun pilote du processus audité n'a"
+                + " d'adresse connue. Désignez-le ou complétez son adresse, puis partagez le plan.");
+        return valide;
     }
 
-    /** Rouvre le plan en brouillon, dans une nouvelle version, tant que l'audit n'est pas terminé. */
+    /**
+     * Rouvre le plan en brouillon, dans une nouvelle version, tant que l'audit n'est pas terminé.
+     *
+     * @param motif pourquoi le plan validé est repris ; retenu dans l'historique
+     */
     @Transactional
-    public PlanAuditDto reviser(UUID auditId) {
+    public PlanAuditDto reviser(UUID auditId, String motif) {
         PlanAudit plan = sienOuRien(auditId);
         if (plan.getAudit().getStatut() != null && plan.getAudit().getStatut().estTermine()) {
             throw new BusinessException("L'audit est terminé : son plan ne se révise plus.", HttpStatus.CONFLICT);
         }
+        motifs.exiger(motif, "Le plan de l'audit " + plan.getAudit().getReference());
         plan.reviser(com.qualiapproche.common.utils.SecurityUtils.getAuteurNom());
+        journal.acte(plan.getAudit(), JournalDeLAudit.PLAN, ActionJournal.REVISION, motif);
         return versDto(depot.save(plan));
     }
 
     @Transactional
     public PlanAuditDto partagerAvecAudite(UUID auditId) {
         PlanAudit plan = sienOuRien(auditId);
-        plan.partagerAvecAudite();
+        // La validation l'a déjà partagé : un écran qui enchaîne les deux gestes ne doit ni échouer,
+        // ni faire partir un second courriel.
+        if (plan.getStatut() == StatutPlanAudit.PARTAGE) {
+            return versDto(plan);
+        }
+        plan.exigerPartageable();
         // Partager sans que personne ne reçoive le plan laisserait croire l'audité prévenu.
-        if (annonces.destinataires(plan.getAudit(), AnnoncesDeLAudit.Geste.PARTAGE_PLAN).stream()
-                .noneMatch(d -> d.email() != null)) {
+        if (!annonces.unPiloteEstJoignable(plan.getAudit())) {
             throw new BusinessException("Personne ne recevrait le plan de " + plan.getAudit().getReference()
                     + " : aucun pilote du processus audité n'a d'adresse connue. Désignez le pilote du"
                     + " processus, ou complétez son adresse, avant de partager.", HttpStatus.CONFLICT);
         }
+        return partager(plan);
+    }
+
+    private PlanAuditDto partager(PlanAudit plan) {
+        plan.partagerAvecAudite();
+        journal.acte(plan.getAudit(), JournalDeLAudit.PLAN, ActionJournal.PARTAGE);
         PlanAuditDto partage = versDto(depot.save(plan));
         evenements.publishEvent(new AnnoncesDeLAudit.Annonce(plan.getAudit().getId(), AnnoncesDeLAudit.Geste.PARTAGE_PLAN));
         return partage;
@@ -185,7 +234,9 @@ public class PlanAuditService {
         PlanAudit plan = depot.findByAuditId(audit.getId()).orElseGet(() -> amorcerRecu(audit));
         plan.exigerModifiable();
         plan.setFichierRecu(fichiers.deposer(fichier, audit.getId().toString(), "plan"));
+        String ancien = plan.getNomFichierRecu();
         plan.setNomFichierRecu(FichiersAudit.nomDOrigine(fichier));
+        journal.fichier(audit, JournalDeLAudit.PLAN, ancien, plan.getNomFichierRecu());
         plan.setOrigine(OrigineDocument.CHARGE);
         return versDto(depot.save(plan));
     }
@@ -261,6 +312,8 @@ public class PlanAuditService {
                         .processusConcerne(a.getProcessusConcerne())
                         .auditeur(a.getAuditeur())
                         .personnesAuditees(a.getPersonnesAuditees())
+                        .auditeurIds(a.getAuditeurIds())
+                        .personnesAuditeesIds(a.getPersonnesAuditeesIds())
                         .build()).toList())
                 .build();
     }

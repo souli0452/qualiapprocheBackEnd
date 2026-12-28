@@ -37,6 +37,7 @@ final class CourrielsDAudit {
         List<EmailMetaItem> lignes = new ArrayList<>();
         ajouter(lignes, "Processus", processus);
         ajouter(lignes, "Période", debut == null ? null : periode(debut, fin));
+        ajouter(lignes, "Votre rôle", titre);
         if (!validation) {
             ajouter(lignes, "Plan d'audit", referencePlan);
         }
@@ -148,6 +149,36 @@ final class CourrielsDAudit {
                 .cta(bouton("Consulter l'audit", lien))
                 .reason("Vous recevez ce message en tant que pilote du processus audité.")
                 .build();
+    }
+
+    /** Une information simple, avec ses lignes de détail : programme modifié, rapport diffusé. */
+    static EmailTemplatePayload information(String nomComplet, String titreDuLecteur, String titre, String paragraphe,
+                                            java.util.Map<String, String> details, String lien) {
+        List<EmailMetaItem> lignes = new ArrayList<>();
+        details.forEach((libelle, valeur) -> ajouter(lignes, libelle, valeur));
+        return EmailTemplatePayload.builder()
+                .tone(EmailTone.INFO)
+                .module(MODULE)
+                .kicker("Information")
+                .title(titre)
+                .preheader(paragraphe)
+                .recipientName(nomComplet == null ? "Madame, Monsieur" : nomComplet)
+                .paragraphs(List.of(paragraphe))
+                .metadata(lignes)
+                .cta(bouton("Consulter l'audit", lien))
+                .reason(motif(titreDuLecteur))
+                .build();
+    }
+
+    /** Les variables d'un dossier pour les courriels du circuit : nom, valeur, nom, valeur... Une valeur absente est omise. */
+    static java.util.Map<String, String> description(String... nomsEtValeurs) {
+        java.util.Map<String, String> valeurs = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < nomsEtValeurs.length; i += 2) {
+            if (nomsEtValeurs[i + 1] != null) {
+                valeurs.put(nomsEtValeurs[i], nomsEtValeurs[i + 1]);
+            }
+        }
+        return valeurs;
     }
 
     private static String periode(String debut, String fin) {

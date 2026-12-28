@@ -72,6 +72,7 @@ public class NotificationsAuditService {
     private final ChecklistAuditRepository checklists;
     private final NotationCritereRepository notations;
     private final RegleEcartRQAPBFService regles;
+    private final VisibiliteDesAudits visibilite;
 
     @Transactional(readOnly = true)
     public List<NotificationDto> pourLAppelant() {
@@ -137,8 +138,8 @@ public class NotificationsAuditService {
         LocalDate aujourdHui = LocalDate.now();
         Etat e = new Etat();
 
-        List<Audit> ouverts = audits.findAll(SpecificationsAudit.du(directionId, FiltreProgramme.builder().build(),
-                        null, aujourdHui)).stream()
+        List<Audit> ouverts = audits.findAll(visibilite.restreindre(SpecificationsAudit.du(directionId, FiltreProgramme.builder().build(),
+                        null, aujourdHui))).stream()
                 .filter(a -> !a.getStatut().estTermine())
                 .toList();
         e.aValider = ouverts.stream().filter(a -> a.getStatut() == StatutAudit.PLANIFIE).count();

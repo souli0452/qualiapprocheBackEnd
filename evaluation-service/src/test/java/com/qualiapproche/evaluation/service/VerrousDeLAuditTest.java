@@ -93,6 +93,11 @@ class VerrousDeLAuditTest {
         @Mock private SignatureRepository signatures;
         @Mock private Parametrage parametrage;
         @Mock private Annuaire annuaire;
+        @Mock private JournalDeLAudit journal;
+        @Mock private MotifDeModification motifs;
+        @Mock private AnnoncesDeLAudit annonces;
+        @Mock private VisibiliteDesAudits visibilite;
+        @Mock private com.qualiapproche.evaluation.repository.LigneDeModificationRepository demandes;
 
         @InjectMocks private AuditService service;
 

@@ -2,7 +2,9 @@ package com.qualiapproche.evaluation.entities;
 
 import com.qualiapproche.common.base.AuditEntity;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import java.time.LocalDate;
+import java.util.List;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
@@ -50,4 +52,13 @@ public class ActivitePlan extends AuditEntity {
 
     @Column(name = "personnes_auditees", columnDefinition = "TEXT")
     private String personnesAuditees;
+
+    /** Les comptes des auditeurs nommés ci-dessus, quand l'écran les transmet. */
+    @Convert(converter = IdentifiantsEnTexte.class)
+    @Column(name = "auditeur_ids", columnDefinition = "TEXT")
+    private List<String> auditeurIds;
+
+    @Convert(converter = IdentifiantsEnTexte.class)
+    @Column(name = "personnes_auditees_ids", columnDefinition = "TEXT")
+    private List<String> personnesAuditeesIds;
 }

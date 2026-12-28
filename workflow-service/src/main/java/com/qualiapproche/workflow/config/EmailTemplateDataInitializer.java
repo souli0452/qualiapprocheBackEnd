@@ -137,6 +137,28 @@ public class EmailTemplateDataInitializer implements CommandLineRunner {
             new TemplateDef("resultatAValider", "Résultat de mesure à valider – {reference}",
                     "Pilotage des processus — résultat d'indicateur soumis, au pilote du processus"),
 
+            // Le module Audit : programme annuel, demandes de modification, rapports.
+            new TemplateDef("programmeAuditAApprouver", "[QualiSira] Programme d'audit à approuver – {reference}",
+                    "Programme annuel soumis, à qui l'approuve"),
+            new TemplateDef("programmeAuditApprouve", "[QualiSira] Programme d'audit approuvé – {reference}",
+                    "Programme approuvé, à qui l'a soumis"),
+            new TemplateDef("programmeAuditRenvoye", "[QualiSira] Programme d'audit à reprendre – {reference}",
+                    "Programme renvoyé avec observations, à qui l'a soumis"),
+            new TemplateDef("modificationProgrammeAApprouver", "[QualiSira] Modification du programme d'audit à approuver – {reference}",
+                    "Demande de modification, à qui l'approuve"),
+            new TemplateDef("modificationProgrammeApprouvee", "[QualiSira] Modification du programme d'audit approuvée – {reference}",
+                    "Modification approuvée, à qui l'a demandée"),
+            new TemplateDef("modificationProgrammeRefusee", "[QualiSira] Modification du programme d'audit refusée – {reference}",
+                    "Modification refusée, à qui l'a demandée"),
+            new TemplateDef("rapportAuditAVerifier", "[QualiSira] Rapport d'audit à vérifier – {reference}",
+                    "Rapport soumis, à qui le vérifie"),
+            new TemplateDef("rapportAuditAApprouver", "[QualiSira] Rapport d'audit à approuver – {reference}",
+                    "Rapport vérifié, à qui l'approuve"),
+            new TemplateDef("rapportAuditApprouve", "[QualiSira] Rapport d'audit approuvé et diffusé – {reference}",
+                    "Rapport approuvé, à qui l'a soumis"),
+            new TemplateDef("rapportAuditRenvoye", "[QualiSira] Rapport d'audit à corriger – {reference}",
+                    "Rapport renvoyé, à qui l'a soumis"),
+
             // Un gabarit par étape du circuit par défaut d'un risque (module Risques et opportunités).
             new TemplateDef("risqueAIdentifier", "[QualiSira] Risque à compléter et soumettre – {reference} : {intitule}",
                     "M0 — brouillon à compléter, au déclarant"),

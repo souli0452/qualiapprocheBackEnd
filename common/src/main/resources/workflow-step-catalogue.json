@@ -178,5 +178,29 @@
     "nomEtape": "Surveillance PI",
     "responsableRole": "@RESPONSABLE_SURVEILLANCE",
     "description": "Surveillance continue de la partie pertinente entre deux revues formelles"
+  },
+  {
+    "code": "PROGRAMME_AUDIT_APPROBATION",
+    "nomEtape": "Approbation du programme d'audit",
+    "responsableRole": "DIRECTION",
+    "description": "La direction approuve le programme d'audit ou le renvoie avec ses observations"
+  },
+  {
+    "code": "MODIFICATION_PROGRAMME_APPROBATION",
+    "nomEtape": "Approbation de la modification",
+    "responsableRole": "DIRECTION",
+    "description": "La direction approuve ou refuse la modification ; le programme en vigueur ne change pas d'ici là"
+  },
+  {
+    "code": "RAPPORT_AUDIT_VERIFICATION",
+    "nomEtape": "Vérification du rapport",
+    "responsableRole": "RESPONSABLE_QUALITE",
+    "description": "Le responsable qualité vérifie le rapport ou le renvoie à l'équipe d'audit"
+  },
+  {
+    "code": "RAPPORT_AUDIT_APPROBATION",
+    "nomEtape": "Approbation du rapport",
+    "responsableRole": "DIRECTION",
+    "description": "La direction approuve le rapport, ce qui le diffuse, ou le renvoie à l'équipe d'audit"
   }
 ]

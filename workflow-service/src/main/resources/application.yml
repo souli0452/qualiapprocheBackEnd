@@ -140,6 +140,9 @@ workflow:
       ACTION_RISQUE: /risques/actions?actionId={resourceId}
       ACTION_OPPORTUNITE: /opportunites/actions?actionId={resourceId}
       PROPOSITION_REMONTEE: /risques?propositionId={resourceId}
+      PROGRAMME_AUDIT: /gestion-audit/programme?programmeId={resourceId}
+      MODIFICATION_PROGRAMME: /gestion-audit/programme?demandeId={resourceId}
+      RAPPORT_AUDIT: /gestion-audit/programme?rapportId={resourceId}
     # Ancien motif unique, conservé en repli pour un type absent de la table.
     motif-lien: ${WORKFLOW_LIEN_MOTIF:}
 

@@ -1,0 +1,32 @@
+{
+  "ton": "INFO",
+  "module": "Audit",
+  "kicker": "Approbation attendue",
+  "titre": "Une modification du programme d'audit attend votre décision",
+  "paragraphes": [
+    "Une modification du programme d'audit vous est soumise[ par {createur}].",
+    "Le programme approuvé reste en vigueur, inchangé, jusqu'à votre décision."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du programme",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Programme",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Motif",
+      "valeur": "{motif}"
+    },
+    {
+      "libelle": "Changements demandés",
+      "valeur": "{changements}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Examiner la demande",
+  "motif": "Vous recevez ce message parce que cette étape du circuit vous revient."
+}

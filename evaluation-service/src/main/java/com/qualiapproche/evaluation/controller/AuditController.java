@@ -64,6 +64,7 @@ public class AuditController {
     private final TransmissionVersM05 transmission;
     private final com.qualiapproche.evaluation.service.AnnoncesDeLAudit annonces;
     private final DocumentsAuditService documents;
+    private final com.qualiapproche.evaluation.service.JournalDeLAudit journal;
 
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping
@@ -173,7 +174,8 @@ public class AuditController {
     /** Les conclusions et recommandations du rapport, tant qu'aucun visa n'est donné. */
     @PreAuthorize("@perm.canRead(this) and @perm.detient('audit-conduct', 'audit-write')")
     @PutMapping("/{id}/rapport/redaction")
-    public ResponseEntity<AuditDto> rediger(@PathVariable("id") UUID id, @RequestBody RedactionRapportDto redaction) {
+    public ResponseEntity<AuditDto> rediger(@PathVariable("id") UUID id,
+                                            @jakarta.validation.Valid @RequestBody RedactionRapportDto redaction) {
         return ResponseEntity.ok(service.rediger(id, redaction));
     }
 
@@ -192,6 +194,13 @@ public class AuditController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, EnTeteFichier.attachement(nom))
                 .contentType(EnTeteFichier.typeDe(nom))
                 .body(new InputStreamResource(service.contenuDuRapport(id)));
+    }
+
+    /** Qui a changé quoi sur l'audit, son plan et son rapport, le plus récent d'abord. */
+    @PreAuthorize("@perm.canRead(this)")
+    @GetMapping("/{id}/historique")
+    public ResponseEntity<List<com.qualiapproche.evaluation.dto.LigneDeJournalDto>> historique(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok(journal.de(service.sienOuRien(id).getId()));
     }
 
     /** Qui un geste préviendra par courriel (VALIDATION, PARTAGE_PLAN) : la confirmation le montre avant. */

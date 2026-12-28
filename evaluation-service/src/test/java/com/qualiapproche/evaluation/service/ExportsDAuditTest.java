@@ -63,6 +63,7 @@ class ExportsDAuditTest {
                 .dateDebutPrevue(LocalDate.of(2026, 11, 2)).dateFinPrevue(LocalDate.of(2026, 11, 3)).build();
         audit.setId(UUID.randomUUID());
         when(audits.sienOuRien(audit.getId())).thenReturn(audit);
+        when(audits.exigerRapportLisible(audit.getId())).thenReturn(audit);
         when(audits.lire(audit.getId())).thenReturn(AuditDto.builder().id(audit.getId()).reference("AUD-2026-040")
                 .referentiels(List.of("ISO 9001")).build());
 
@@ -106,6 +107,35 @@ class ExportsDAuditTest {
         assertThat(texte).contains("Personnes auditées : Pilote achats, Acheteur senior, Magasinier");
         assertThat(texte).contains("Agence Burkinabè de Normalisation", "Tél. +226 25 00 00 00",
                 "Approbation du rapport — circuit en cours", "Non encore envoyé en signature");
+    }
+
+    @Test
+    @DisplayName("Rapport : page de garde seule, et recommandations avant les conclusions")
+    void le_rapport_s_ouvre_sur_sa_page_de_garde() throws Exception {
+        String word = texte(documents.rapportEnDocument(audit.getId(), RenduDocument.Format.WORD).contenu());
+        assertThat(word.indexOf(". Recommandations")).isPositive().isLessThan(word.indexOf(". Conclusions"));
+
+        byte[] pdf = documents.rapportEnDocument(audit.getId(), RenduDocument.Format.PDF).contenu();
+        try (org.apache.pdfbox.pdmodel.PDDocument lu = org.apache.pdfbox.pdmodel.PDDocument.load(pdf)) {
+            org.apache.pdfbox.text.PDFTextStripper lecteur = new org.apache.pdfbox.text.PDFTextStripper();
+            lecteur.setEndPage(1);
+            assertThat(lecteur.getText(lu)).contains("AUD-2026-040").doesNotContain("1. Contexte");
+            lecteur.setStartPage(2);
+            lecteur.setEndPage(2);
+            assertThat(lecteur.getText(lu)).contains("1. Contexte");
+        }
+    }
+
+    @Test
+    @DisplayName("Rapport : une rubrique ajoutée s'imprime à sa place, avant les recommandations")
+    void le_rapport_porte_les_rubriques_ajoutees() throws Exception {
+        audits.lire(audit.getId()).setRubriquesRapport(List.of(
+                new com.qualiapproche.evaluation.dto.RubriqueRapportDto("Points faibles globaux", "Archivage tardif.")));
+
+        String word = texte(documents.rapportEnDocument(audit.getId(), RenduDocument.Format.WORD).contenu());
+
+        assertThat(word).contains("Archivage tardif.");
+        assertThat(word.indexOf(". Points faibles globaux")).isPositive().isLessThan(word.indexOf(". Recommandations"));
     }
 
     @Test

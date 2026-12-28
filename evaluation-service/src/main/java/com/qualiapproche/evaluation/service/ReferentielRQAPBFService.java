@@ -272,7 +272,9 @@ public class ReferentielRQAPBFService {
     }
 
     private EvaluationRQAPBF evaluation(UUID id) {
-        return Perimetre.sienneOuRien(evaluations, id, "évaluation RQAPBF");
+        EvaluationRQAPBF evaluation = Perimetre.sienneOuRien(evaluations, id, "évaluation RQAPBF");
+        audits.exigerVisible(evaluation.getAudit());
+        return evaluation;
     }
 
     private EvaluationRQAPBF brouillon(UUID id) {

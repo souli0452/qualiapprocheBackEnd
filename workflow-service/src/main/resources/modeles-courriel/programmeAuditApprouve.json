@@ -1,0 +1,27 @@
+{
+  "ton": "SUCCESS",
+  "module": "Audit",
+  "kicker": "Programme approuvé",
+  "titre": "Le programme d'audit est approuvé",
+  "paragraphes": [
+    "Votre programme d'audit est approuvé[ par {auteur}]. Les audits qu'il porte sont validés."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du programme",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Programme",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Observation",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter le programme",
+  "motif": "Vous recevez ce message parce que vous avez soumis ce dossier."
+}

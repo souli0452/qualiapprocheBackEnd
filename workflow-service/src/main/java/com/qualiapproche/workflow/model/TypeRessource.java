@@ -64,7 +64,13 @@ public enum TypeRessource {
      */
     ACTION_ENJEU,
     ACTION_RISQUE,
-    ACTION_OPPORTUNITE;
+    ACTION_OPPORTUNITE,
+    /** Programme annuel d'audit (evaluation-service) : son approbation valide les audits qu'il porte. */
+    PROGRAMME_AUDIT,
+    /** Demande de modification d'un programme approuvé : il reste en vigueur, inchangé, jusqu'à la décision. */
+    MODIFICATION_PROGRAMME,
+    /** Rapport d'audit, d'un ou de plusieurs audits : vérifié, puis approuvé, avant sa diffusion aux audités. */
+    RAPPORT_AUDIT;
 
     /**
      * Rend la famille sous sa forme canonique, ou refuse la valeur en 400.

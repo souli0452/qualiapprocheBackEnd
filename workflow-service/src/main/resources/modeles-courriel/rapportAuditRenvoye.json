@@ -1,0 +1,28 @@
+{
+  "ton": "WARNING",
+  "module": "Audit",
+  "kicker": "Rapport à corriger",
+  "titre": "Le rapport d'audit vous est renvoyé",
+  "paragraphes": [
+    "[{auteur} vous demande de corriger ce rapport.]",
+    "Merci de le reprendre, puis de le soumettre à nouveau."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du rapport",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Rapport",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "À corriger",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre le rapport",
+  "motif": "Vous recevez ce message parce que vous avez soumis ce dossier."
+}

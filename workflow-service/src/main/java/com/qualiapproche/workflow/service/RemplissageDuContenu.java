@@ -42,7 +42,9 @@ public final class RemplissageDuContenu {
             "origine", "echeanceAction", "critereEfficacite", "constatEfficacite", "justificationCloture",
             // Les rubriques du récapitulatif des enjeux : celle qui est vide ne s'affiche pas.
             "aEvaluer", "aReexaminer", "plansAEvaluer", "revuesProches", "actionsEnRetard", "actionsProches",
-            "actionsAReattribuer", "aValider");
+            "actionsAReattribuer", "aValider",
+            // Propres au module Audit.
+            "motif", "changements", "audits", "nombreAudits");
 
     private static final Pattern VARIABLE = Pattern.compile("\\{([A-Za-z][A-Za-z0-9_]*)\\}");
     private static final Pattern FACULTATIF = Pattern.compile("\\[([^\\[\\]]*\\{[A-Za-z][A-Za-z0-9_]*\\}[^\\[\\]]*)\\]");

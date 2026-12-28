@@ -19,6 +19,10 @@ public interface AuditRepository extends JpaRepository<Audit, UUID>, JpaSpecific
     /** Les audits encore vivants, toutes directions confondues : la surveillance de nuit. */
     List<Audit> findAllByStatutIn(Collection<StatutAudit> statuts);
 
+    List<Audit> findAllByProgrammeIdOrderByDateDebutPrevueAsc(UUID programmeId);
+
+    List<Audit> findAllByRapportGlobalIdOrderByDateDebutPrevueAsc(UUID rapportGlobalId);
+
     /** Les audits d'un processus, du plus récent au plus ancien : pour le pilotage par processus. */
     List<Audit> findAllByProcessusIdOrderByDateDebutPrevueDesc(UUID processusId);
 

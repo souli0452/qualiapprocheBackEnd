@@ -82,10 +82,10 @@ public class AnnoncesDeLAudit {
     public List<Destinataire> destinataires(Audit audit, Geste geste) {
         List<Destinataire> liste = new ArrayList<>();
         if (geste == Geste.VALIDATION) {
-            Stream.concat(Stream.ofNullable(audit.getResponsableEquipe()), audit.getMembresEquipe().stream())
-                    .map(Auditeur::getUtilisateurId).distinct()
-                    .map(this::personne).filter(p -> p != null)
-                    .forEach(p -> liste.add(new Destinataire(p.nom(), p.email(), "Équipe d'audit")));
+            // Chacun à son titre : le courriel doit dire qui conduit l'audit et qui l'accompagne.
+            // Le responsable d'abord : cité aussi parmi les membres, il garde ce titre.
+            ajouter(liste, Stream.ofNullable(audit.getResponsableEquipe()), RESPONSABLE_EQUIPE);
+            ajouter(liste, audit.getMembresEquipe().stream(), AUDITEUR);
         }
         if (audit.getProcessusId() != null) {
             pilotes(audit.getProcessusId()).forEach(p -> liste.add(new Destinataire(p.nom(), p.email(), "Pilote du processus audité")));
@@ -95,6 +95,43 @@ public class AnnoncesDeLAudit {
         liste.forEach(d -> uniques.putIfAbsent(d.email() == null ? d.nom() : d.email().toLowerCase(), d));
         return new ArrayList<>(uniques.values());
     }
+
+    /** Le plan de cet audit trouverait-il un pilote à qui être envoyé ? */
+    public boolean unPiloteEstJoignable(Audit audit) {
+        return destinataires(audit, Geste.PARTAGE_PLAN).stream().anyMatch(d -> d.email() != null);
+    }
+
+    /** Les comptes des pilotes du processus audité ; vide si l'annuaire ne répond pas. */
+    public java.util.Set<String> idsDesPilotes(Audit audit) {
+        return audit.getProcessusId() == null ? java.util.Set.of() : pilotes(audit.getProcessusId()).stream()
+                .map(Personne::id).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** Ces comptes, tels que l'annuaire les connaît ; un compte introuvable est passé. */
+    public List<Destinataire> personnes(java.util.Collection<String> ids, String titre) {
+        return ids.stream().map(this::personne).filter(p -> p != null)
+                .map(p -> new Destinataire(p.nom(), p.email(), titre)).toList();
+    }
+
+    public List<Destinataire> pilotesDe(UUID processusId) {
+        return processusId == null ? List.of() : pilotes(processusId).stream()
+                .map(p -> new Destinataire(p.nom(), p.email(), PILOTE)).toList();
+    }
+
+    /** La direction générale, destinataire des rapports diffusés. */
+    public List<Destinataire> directionDe(UUID directionId) {
+        return directionId == null ? List.of() : porteurs("DIRECTION", directionId).stream()
+                .map(p -> new Destinataire(p.nom(), p.email(), "Direction")).toList();
+    }
+
+    private void ajouter(List<Destinataire> liste, Stream<Auditeur> auditeurs, String titre) {
+        auditeurs.map(Auditeur::getUtilisateurId).distinct()
+                .map(this::personne).filter(p -> p != null)
+                .forEach(p -> liste.add(new Destinataire(p.nom(), p.email(), titre)));
+    }
+
+    /** Le titre d'un membre de l'équipe qui n'en est pas le responsable. */
+    static final String AUDITEUR = "Auditeur associé";
 
     /** Les libellés de rôle que l'écran propose pour un rappel d'échéance (règles de notification). */
     static final String EQUIPE = "Équipe d'audit";
@@ -226,7 +263,7 @@ public class AnnoncesDeLAudit {
         }
     }
 
-    private record Personne(String nom, String email) {
+    private record Personne(String id, String nom, String email) {
     }
 
     private Personne personne(String utilisateurId) {
@@ -235,7 +272,7 @@ public class AnnoncesDeLAudit {
         }
         try {
             Map<String, Object> u = annuaire.utilisateur(utilisateurId);
-            return u == null ? null : new Personne(nom(u), texte(u.get("email")));
+            return u == null ? null : new Personne(utilisateurId, nom(u), texte(u.get("email")));
         } catch (Exception e) {
             log.warn("Annuaire injoignable pour l'utilisateur {} : {}", utilisateurId, e.getMessage());
             return null;
@@ -258,7 +295,8 @@ public class AnnoncesDeLAudit {
                 if (element instanceof Map<?, ?> p) {
                     @SuppressWarnings("unchecked")
                     Map<String, Object> personne = (Map<String, Object>) p;
-                    pilotes.add(new Personne(nom(personne), texte(personne.get("email"))));
+                    pilotes.add(new Personne(texte(personne.get("userId")), nom(personne),
+                            texte(personne.get("email"))));
                 }
             }
             return pilotes;

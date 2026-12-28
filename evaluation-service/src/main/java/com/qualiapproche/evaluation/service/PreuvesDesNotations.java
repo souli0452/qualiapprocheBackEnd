@@ -28,6 +28,7 @@ public class PreuvesDesNotations {
     private final NotationCritereRepository notations;
     private final PreuveNotationRepository preuves;
     private final FichiersAudit fichiers;
+    private final AuditService audits;
 
     @Transactional(readOnly = true)
     public List<PreuveDto> lister(UUID notationId) {
@@ -84,6 +85,7 @@ public class PreuvesDesNotations {
         if (!direction.equals(n.getEvaluation().getDirectionId())) {
             throw new BusinessException("Notation introuvable.", HttpStatus.NOT_FOUND);
         }
+        audits.exigerVisible(n.getEvaluation().getAudit());
         return n;
     }
 

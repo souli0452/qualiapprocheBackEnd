@@ -341,14 +341,17 @@ class SaisieEtPublicationDesConstatsTest {
     void publier_tous_mes_constats_ecarte_les_brouillons_sans_nature() {
         Constat pret = constat(moi, StatutConstat.BROUILLON, ecart);
         Constat inacheve = constat(moi, StatutConstat.BROUILLON, null);
+        Constat tropCourt = constat(moi, StatutConstat.BROUILLON, ecart);
+        tropCourt.setObservation("OK");
         when(depot.findAllByAuditIdAndRedacteurIdAndStatutOrderByDateSaisieAsc(audit.getId(), moi.getId(),
-                StatutConstat.BROUILLON)).thenReturn(List.of(pret, inacheve));
+                StatutConstat.BROUILLON)).thenReturn(List.of(pret, inacheve, tropCourt));
 
         List<ConstatDto> publies = service.publierTousMesConstats(audit.getId());
 
         assertThat(publies).extracting(ConstatDto::getId).containsExactly(pret.getId());
         assertThat(pret.getStatut()).isEqualTo(StatutConstat.COMPILE);
         assertThat(inacheve.getStatut()).isEqualTo(StatutConstat.BROUILLON);
+        assertThat(tropCourt.getStatut()).isEqualTo(StatutConstat.BROUILLON);
     }
 
     @Test

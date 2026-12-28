@@ -1,0 +1,27 @@
+{
+  "ton": "SUCCESS",
+  "module": "Audit",
+  "kicker": "Rapport approuvé",
+  "titre": "Le rapport d'audit est approuvé",
+  "paragraphes": [
+    "Votre rapport d'audit est approuvé[ par {auteur}] et diffusé aux pilotes des processus audités."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du rapport",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Rapport",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Audits couverts",
+      "valeur": "{audits}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter le rapport",
+  "motif": "Vous recevez ce message parce que vous avez soumis ce dossier."
+}

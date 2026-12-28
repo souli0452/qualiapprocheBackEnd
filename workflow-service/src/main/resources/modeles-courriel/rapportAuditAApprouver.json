@@ -1,0 +1,28 @@
+{
+  "ton": "INFO",
+  "module": "Audit",
+  "kicker": "Approbation attendue",
+  "titre": "Un rapport d'audit attend votre approbation",
+  "paragraphes": [
+    "Ce rapport d'audit a été vérifié[ par {auteur}].",
+    "Votre approbation le diffuse aux pilotes des processus audités ; un renvoi le rend à l'équipe d'audit."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du rapport",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Rapport",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Audits couverts",
+      "valeur": "{audits}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Examiner le rapport",
+  "motif": "Vous recevez ce message parce que cette étape du circuit vous revient."
+}

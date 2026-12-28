@@ -25,6 +25,7 @@ public class CodificationDocumentService extends ParametrageSimpleService<Codifi
     public static final String AUDIT = CodificationDocument.AUDIT;
     public static final String PLAN_AUDIT = "PLA";
     public static final String RAPPORT_AUDIT = "RAP";
+    public static final String PROGRAMME_AUDIT = "PRG";
 
     private static final String PREFIXE_PAR_DEFAUT = "QS";
 

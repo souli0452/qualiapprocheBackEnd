@@ -43,6 +43,13 @@
         .sous-titre { font-size: 11pt; margin-top: 3pt; }
         .reference { font-size: 8pt; color: #666666; margin-top: 2pt; }
 
+        /* Page de garde : le titre au milieu, le cartouche dessous, les sections à la page suivante. */
+        .garde .entete { margin-top: 55mm; margin-bottom: 30mm; padding: 16pt 0; }
+        .garde .titre { font-size: 26pt; }
+        .garde .sous-titre { font-size: 13pt; margin-top: 6pt; }
+        .garde .reference { font-size: 10pt; margin-top: 6pt; }
+        .nouvelle-page { page-break-before: always; }
+
         .cartouche { margin: 0 0 12pt 0; page-break-inside: avoid; }
         .cartouche-titre { font-size: 8.5pt; font-weight: bold; color: #1f4e79; text-transform: uppercase;
                            letter-spacing: 0.5pt; margin-bottom: 2pt; }
@@ -51,6 +58,13 @@
              page-break-after: avoid; -fs-page-break-min-height: 3cm; }
         /* Un titre ne reste pas seul en bas de page : il suit son contenu (recette Audit du 17 oct. 2026, obs. 24). */
         p { margin: 2pt 0 4pt 0; white-space: pre-wrap; orphans: 2; widows: 2; }
+
+        table.graphique { width: 100%; margin: 6pt 0 8pt 0; page-break-inside: avoid; }
+        table.graphique td { vertical-align: middle; }
+        table.graphique td.anneau { width: 40%; text-align: center; }
+        table.graphique img { width: 120pt; height: 120pt; }
+        table.graphique .legende { font-size: 9pt; margin: 4pt 0; }
+        table.graphique .pastille { display: inline-block; width: 8pt; height: 8pt; margin-right: 6pt; }
 
         /* Tableaux : en-têtes répétés à chaque page, aucune ligne coupée, colonnes à la largeur voulue. */
         table.donnees { width: 100%; border-collapse: collapse; margin-top: 4pt; table-layout: fixed;
@@ -64,7 +78,7 @@
         table.donnees tbody tr:nth-child(even) td { background-color: #f8fafc; }
     </style>
 </head>
-<body>
+<body th:classappend="${doc.pageDeGarde()} ? 'garde'">
 <div class="mentions" th:if="${doc.mentions() != null}" th:text="${doc.mentions()}">Version 1 · édité le 01/01/2026 · Confidentiel</div>
 <div class="rappel"
      th:text="${(doc.enTete() != null and doc.enTete().organisation() != null ? doc.enTete().organisation() + ' · ' : '') + doc.titre() + ' · Réf. ' + doc.reference()}">
@@ -102,9 +116,19 @@
     </table>
 </div>
 
-<div th:each="section, etat : ${doc.sections()}">
+<div th:each="section, etat : ${doc.sections()}" th:classappend="${doc.pageDeGarde() and etat.first} ? 'nouvelle-page'">
     <h2 th:text="${etat.count} + '. ' + ${section.titre()}">1. Contexte</h2>
     <p th:each="paragraphe : ${section.paragraphes()}" th:text="${paragraphe}">Texte</p>
+    <table class="graphique" th:if="${section.graphique() != null}">
+        <tr>
+            <td class="anneau"><img th:src="${section.graphique().dataUri()}" alt="Répartition"/></td>
+            <td>
+                <div class="legende" th:each="l : ${section.graphique().legendes()}">
+                    <span class="pastille" th:style="'background-color:' + ${l.couleur()}"></span><span th:text="${l.texte()}">Conformité : 1</span>
+                </div>
+            </td>
+        </tr>
+    </table>
     <table class="donnees" th:if="${section.tableau() != null}">
         <colgroup><col th:each="largeur : ${section.tableau().pourcentages()}" th:style="'width:' + ${largeur} + '%'"/></colgroup>
         <thead>

@@ -25,4 +25,7 @@ public class ActivitePlanDto {
     private String processusConcerne;
     private String auditeur;
     private String personnesAuditees;
+    /** Les comptes des personnes nommées : facultatifs, ils départagent deux homonymes. */
+    private java.util.List<String> auditeurIds;
+    private java.util.List<String> personnesAuditeesIds;
 }

@@ -1,0 +1,28 @@
+{
+  "ton": "WARNING",
+  "module": "Audit",
+  "kicker": "Modification refusée",
+  "titre": "La modification du programme d'audit est refusée",
+  "paragraphes": [
+    "[{auteur} a refusé votre demande.]",
+    "Le programme approuvé reste en vigueur, inchangé."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du programme",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Changements demandés",
+      "valeur": "{changements}"
+    },
+    {
+      "libelle": "Motif du refus",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter le programme",
+  "motif": "Vous recevez ce message parce que vous avez soumis ce dossier."
+}

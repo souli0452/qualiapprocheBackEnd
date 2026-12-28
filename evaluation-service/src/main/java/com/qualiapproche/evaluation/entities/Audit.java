@@ -18,6 +18,7 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -111,6 +112,13 @@ public class Audit extends AuditEntity {
     @Column(name = "recommandations_rapport", columnDefinition = "TEXT")
     private String recommandationsRapport;
 
+    /** Les rubriques propres à ce rapport, dans l'ordre où l'équipe les a rangées. */
+    @Builder.Default
+    @ElementCollection
+    @OrderColumn(name = "ordre")
+    @CollectionTable(name = "rubrique_rapport", joinColumns = @JoinColumn(name = "audit_id"))
+    private List<RubriqueRapport> rubriquesRapport = new ArrayList<>();
+
     /**
      * L'organisme qui mène un audit externe — « Bureau Veritas ». Le responsable d'équipe est
      * alors l'interlocuteur interne de l'organisme.
@@ -177,6 +185,16 @@ public class Audit extends AuditEntity {
             joinColumns = @JoinColumn(name = "audit_id"),
             inverseJoinColumns = @JoinColumn(name = "checklist_id"))
     private Set<ChecklistAudit> checklists = new LinkedHashSet<>();
+
+    /** Le programme annuel qui porte l'audit ; nul pour un audit hors programme, qui se valide seul. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "programme_id")
+    private ProgrammeAudit programme;
+
+    /** Le rapport qui couvre l'audit ; nul tant qu'il n'y est pas rattaché, ou s'il se signe à l'ancienne. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "rapport_global_id")
+    private RapportGlobal rapportGlobal;
 
     /** Le programme est arrêté : l'audit passe en préparation de son plan. */
     public void valider() {

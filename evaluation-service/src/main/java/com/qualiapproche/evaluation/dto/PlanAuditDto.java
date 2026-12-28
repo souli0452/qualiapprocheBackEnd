@@ -40,4 +40,6 @@ public class PlanAuditDto {
     private String revisePar;
     @Valid
     private List<ActivitePlanDto> activites;
+    /** En réponse à la validation : pourquoi le plan validé n'a pas pu partir chez l'audité. */
+    private String avertissement;
 }

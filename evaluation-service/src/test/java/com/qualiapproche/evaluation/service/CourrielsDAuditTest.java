@@ -15,13 +15,14 @@ class CourrielsDAuditTest {
     @DisplayName("Audit validé : période dans la phrase, titre du destinataire en motif")
     void auditValide() {
         EmailTemplatePayload c = CourrielsDAudit.annonce(AnnoncesDeLAudit.Geste.VALIDATION, "Awa Traoré",
-                "Équipe d'audit", "AUD-2026-012", "Achats", "01/02/2027", "03/02/2027", "PLA-01", "https://x/audit/1");
+                "Responsable d'équipe", "AUD-2026-012", "Achats", "01/02/2027", "03/02/2027", "PLA-01", "https://x/audit/1");
 
         assertThat(c.kicker()).isEqualTo("Audit validé");
         assertThat(c.paragraphs()).containsExactly(
                 "L'audit AUD-2026-012 du processus Achats est validé, prévu du 01/02/2027 au 03/02/2027.");
-        assertThat(c.metadata()).extracting(EmailMetaItem::label).containsExactly("Processus", "Période");
-        assertThat(c.reason()).isEqualTo("Vous recevez ce message en tant que : Équipe d'audit.");
+        assertThat(c.metadata()).extracting(EmailMetaItem::label).containsExactly("Processus", "Période", "Votre rôle");
+        assertThat(c.metadata()).contains(new EmailMetaItem("Votre rôle", "Responsable d'équipe"));
+        assertThat(c.reason()).isEqualTo("Vous recevez ce message en tant que : Responsable d'équipe.");
     }
 
     @Test

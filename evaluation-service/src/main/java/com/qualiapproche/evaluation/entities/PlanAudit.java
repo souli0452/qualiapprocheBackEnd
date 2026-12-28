@@ -123,11 +123,15 @@ public class PlanAudit extends AuditEntity {
         statut = StatutPlanAudit.VALIDE;
     }
 
-    public void partagerAvecAudite() {
+    public void exigerPartageable() {
         if (statut != StatutPlanAudit.VALIDE) {
             throw new BusinessException("Seul un plan validé se partage avec l'audité ; celui-ci est "
                     + statut + ".", HttpStatus.CONFLICT);
         }
+    }
+
+    public void partagerAvecAudite() {
+        exigerPartageable();
         statut = StatutPlanAudit.PARTAGE;
         datePartage = LocalDateTime.now();
     }

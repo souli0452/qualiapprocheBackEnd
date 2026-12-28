@@ -67,7 +67,9 @@ import com.qualiapproche.workflow.model.TypeRessource;
                 "demande-document-read", "demande-document-write",
                 "plan-action-read", "plan-action-write", "TRAITEMENT_PLAN",
                 // Les résultats du pilotage passent eux aussi par un circuit.
-                "pilotage-read", "pilotage-write", "pilotage-validate"}
+                "pilotage-read", "pilotage-write", "pilotage-validate",
+                // Le programme d'audit, ses modifications et les rapports aussi.
+                "audit-read", "audit-write", "audit-conduct", "audit-validate"}
 )
 public class WorkflowController {
 

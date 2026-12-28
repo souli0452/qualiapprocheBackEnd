@@ -45,10 +45,13 @@ class PilotageEcartsRqapbfTest {
     private static final UUID DIRECTION = UUID.randomUUID();
 
     private final NotationCritereRepository notations = mock(NotationCritereRepository.class);
+    private final ConstatRepository constats = mock(ConstatRepository.class);
+    private final VisibiliteDesAudits visibilite = mock(VisibiliteDesAudits.class);
     private final PilotageAuditService service = new PilotageAuditService(
             mock(AuditRepository.class), mock(AuditService.class), mock(EvaluationRQAPBFRepository.class),
-            mock(ConstatRepository.class), notations, mock(PlanAuditRepository.class),
-            mock(NoeudReferentielRepository.class), mock(RappelEcheanceRepository.class), regles());
+            constats, notations, mock(PlanAuditRepository.class),
+            mock(NoeudReferentielRepository.class), mock(RappelEcheanceRepository.class), regles(),
+            visibilite);
 
     private static RegleEcartRQAPBFService regles() {
         RegleEcartRQAPBFService regles = mock(RegleEcartRQAPBFService.class);
@@ -94,5 +97,23 @@ class PilotageEcartsRqapbfTest {
         assertThat(ecart.getPreuve()).isEqualTo("Affichage absent dans les services");
         assertThat(ecart.getCommentaire()).isEqualTo("Vu lors de la visite du 3 octobre");
         assertThat(ecart.getAuditReference()).isEqualTo("AUD-2026-004");
+    }
+
+    @Test
+    @DisplayName("La comparaison d'un pilote ne compte que les écarts de ses processus")
+    void comparaison_limitee_au_pilote() {
+        Audit sien = Audit.builder().reference("A").build();
+        Audit autre = Audit.builder().reference("B").build();
+        sien.setId(UUID.randomUUID());
+        autre.setId(UUID.randomUUID());
+        when(constats.ecartsPubliesEntre(any(), any(), any())).thenReturn(List.of(
+                com.qualiapproche.evaluation.entities.Constat.builder().audit(sien).build(),
+                com.qualiapproche.evaluation.entities.Constat.builder().audit(autre).build()));
+        java.time.LocalDate jour = java.time.LocalDate.of(2026, 1, 1);
+
+        assertThat(service.comparer(jour, jour, jour, jour).getEcartsParChapitre().get(0).getPeriode1()).isEqualTo(2);
+        when(visibilite.estRestreinte()).thenReturn(true);
+        when(visibilite.voit(sien)).thenReturn(true);
+        assertThat(service.comparer(jour, jour, jour, jour).getEcartsParChapitre().get(0).getPeriode1()).isEqualTo(1);
     }
 }

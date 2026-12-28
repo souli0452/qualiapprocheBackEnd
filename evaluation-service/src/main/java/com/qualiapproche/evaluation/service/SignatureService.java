@@ -13,6 +13,7 @@ import com.qualiapproche.evaluation.repository.AuditRepository;
 import com.qualiapproche.evaluation.repository.ConstatRepository;
 import com.qualiapproche.evaluation.repository.SignatureRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +47,11 @@ public class SignatureService {
     private final CodificationDocumentService codification;
     private final RelanceDeSignature relance;
     private final ConstatRepository constats;
+    private final CumulsDeRoles cumuls;
+
+    /** Désigner les signataires à la main, en fin d'audit : gardé le temps que l'écran suive le circuit réglé d'avance. */
+    @Value("${qualisira.audit.circuit-manuel:true}")
+    private boolean circuitManuel = true;
 
     @Transactional(readOnly = true)
     public List<SignatureDto> circuit(UUID auditId) {
@@ -55,6 +61,10 @@ public class SignatureService {
 
     @Transactional
     public List<SignatureDto> poserLeCircuit(UUID auditId, List<SignatureDto> signataires) {
+        if (!circuitManuel) {
+            throw new BusinessException("Les signataires ne se choisissent plus en fin d'audit : le rapport suit le circuit"
+                    + " réglé d'avance. Créez le rapport, puis soumettez-le.", HttpStatus.CONFLICT);
+        }
         Audit audit = audits.sienOuRien(auditId);
         if (audit.getStatut() != StatutAudit.EN_COURS) {
             throw new BusinessException("Le circuit se pose sur le rapport d'un audit en cours ; "
@@ -63,6 +73,10 @@ public class SignatureService {
         if (audit.getType() != null && audit.getType().isCircuitExterne()) {
             throw new BusinessException("Ce type d'audit fait signer son rapport hors de l'application :"
                     + " chargez le rapport signé.", HttpStatus.CONFLICT);
+        }
+        if (audit.getRapportGlobal() != null) {
+            throw new BusinessException("Le rapport de " + audit.getReference() + " suit le circuit de validation du rapport "
+                    + audit.getRapportGlobal().getReference() + " : aucun signataire n'est à désigner.", HttpStatus.CONFLICT);
         }
         if (signataires == null || signataires.isEmpty()) {
             throw new BusinessException("Un circuit compte au moins un signataire.", HttpStatus.BAD_REQUEST);
@@ -82,6 +96,11 @@ public class SignatureService {
         if (constats.countByAuditIdAndStatutIn(audit.getId(), List.of(StatutConstat.PUBLIE)) == 0) {
             throw new BusinessException("Aucun constat n'est publié sur " + audit.getReference()
                     + " : le rapport n'a encore rien à faire signer.", HttpStatus.CONFLICT);
+        }
+        // Le rapport se signait avec des conclusions vides (rapport d'observations, point 14).
+        if (audit.getConclusionsRapport() == null || audit.getConclusionsRapport().isBlank()) {
+            throw new BusinessException("Les conclusions du rapport de " + audit.getReference()
+                    + " sont vides : rédigez-les avant l'envoi en signature.", HttpStatus.CONFLICT);
         }
         if (signataires.stream().map(s -> s.getSignataireId().strip()).distinct().count() < signataires.size()) {
             throw new BusinessException("Une même personne figure deux fois dans le circuit.", HttpStatus.BAD_REQUEST);
@@ -104,7 +123,9 @@ public class SignatureService {
                     .statut(StatutSignature.EN_ATTENTE)
                     .build());
         }
-        return depot.saveAll(circuit).stream().map(this::versDto).toList();
+        List<SignatureDto> pose = depot.saveAll(circuit).stream().map(this::versDto).toList();
+        cumuls.signaler(audit, pose);
+        return pose;
     }
 
     @Transactional
@@ -152,7 +173,9 @@ public class SignatureService {
                 .ordre(ancien.getOrdre())
                 .statut(StatutSignature.EN_ATTENTE)
                 .build());
-        return circuit(auditId);
+        List<SignatureDto> repris = circuit(auditId);
+        cumuls.signaler(audit, repris.stream().filter(v -> v.getStatut() == StatutSignature.EN_ATTENTE).toList());
+        return repris;
     }
 
     /** Rappelle par courriel à un signataire que le rapport attend son visa. */

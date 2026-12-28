@@ -16,9 +16,15 @@ import java.util.List;
  * @param mentions   le pied de page : version, date d'édition, confidentialité ; nul s'il n'y en a pas
  * @param enTete     l'identité de l'organisme en tête du document ; nul s'il n'y en a pas
  * @param cartouche  le cartouche d'approbation, sous le titre ; nul s'il n'y en a pas
+ * @param pageDeGarde l'en-tête, le titre et le cartouche occupent-ils seuls la première page ?
  */
 public record ModeleDeDocument(String titre, String reference, String sousTitre, List<Section> sections, String mentions,
-                               EnTete enTete, Cartouche cartouche) {
+                               EnTete enTete, Cartouche cartouche, boolean pageDeGarde) {
+
+    public ModeleDeDocument(String titre, String reference, String sousTitre, List<Section> sections, String mentions,
+                            EnTete enTete, Cartouche cartouche) {
+        this(titre, reference, sousTitre, sections, mentions, enTete, cartouche, false);
+    }
 
     public ModeleDeDocument(String titre, String reference, String sousTitre, List<Section> sections, String mentions) {
         this(titre, reference, sousTitre, sections, mentions, null, null);
@@ -26,6 +32,11 @@ public record ModeleDeDocument(String titre, String reference, String sousTitre,
 
     public ModeleDeDocument(String titre, String reference, String sousTitre, List<Section> sections) {
         this(titre, reference, sousTitre, sections, null, null, null);
+    }
+
+    /** Le même document, ouvert par une page de garde ; ses sections commencent à la page suivante. */
+    public ModeleDeDocument avecPageDeGarde() {
+        return new ModeleDeDocument(titre, reference, sousTitre, sections, mentions, enTete, cartouche, true);
     }
 
     /**
@@ -94,8 +105,17 @@ public record ModeleDeDocument(String titre, String reference, String sousTitre,
     public record Cartouche(String titre, Tableau tableau) {
     }
 
-    /** Une section : des paragraphes, puis éventuellement un tableau. */
-    public record Section(String titre, List<String> paragraphes, Tableau tableau) {
+    /** Une section : des paragraphes, puis éventuellement un graphique et un tableau. */
+    public record Section(String titre, List<String> paragraphes, Tableau tableau, Graphique graphique) {
+
+        public Section(String titre, List<String> paragraphes, Tableau tableau) {
+            this(titre, paragraphes, tableau, null);
+        }
+
+        /** La même section, un graphique au-dessus de son tableau ; inchangée s'il n'a rien à montrer. */
+        public Section avecGraphique(Graphique dessin) {
+            return dessin == null || dessin.estVide() ? this : new Section(titre, paragraphes, tableau, dessin);
+        }
 
         public static Section texte(String titre, String... paragraphes) {
             List<String> retenus = new ArrayList<>();

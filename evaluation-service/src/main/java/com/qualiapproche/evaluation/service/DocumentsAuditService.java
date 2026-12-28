@@ -11,8 +11,10 @@ import com.qualiapproche.evaluation.entities.Auditeur;
 import com.qualiapproche.evaluation.entities.Constat;
 import com.qualiapproche.evaluation.entities.EvaluationRQAPBF;
 import com.qualiapproche.evaluation.entities.PlanAudit;
+import com.qualiapproche.evaluation.entities.RapportGlobal;
 import com.qualiapproche.evaluation.entities.Signature;
 import com.qualiapproche.evaluation.entities.TypeConstat;
+import com.qualiapproche.evaluation.enumeration.StatutRapportGlobal;
 import com.qualiapproche.evaluation.enumeration.StatutConstat;
 import com.qualiapproche.evaluation.enumeration.StatutEvaluation;
 import com.qualiapproche.evaluation.repository.ConstatRepository;
@@ -20,6 +22,7 @@ import com.qualiapproche.evaluation.repository.EvaluationRQAPBFRepository;
 import com.qualiapproche.evaluation.repository.PlanAuditRepository;
 import com.qualiapproche.evaluation.repository.SignatureRepository;
 import com.qualiapproche.evaluation.repository.TypeConstatRepository;
+import com.qualiapproche.storage.Graphique;
 import com.qualiapproche.storage.ModeleDeDocument;
 import com.qualiapproche.storage.RenduDocument;
 import com.qualiapproche.storage.RenduDocumentException;
@@ -61,7 +64,7 @@ public class DocumentsAuditService {
 
     @Transactional(readOnly = true)
     public RapportAuditDto rapport(java.util.UUID auditId) {
-        Audit audit = audits.sienOuRien(auditId);
+        Audit audit = audits.exigerRapportLisible(auditId);
         List<Constat> publies = constats.findAllByAuditIdAndStatutOrderByDateSaisieAsc(audit.getId(), StatutConstat.PUBLIE);
         List<RapportAuditDto.ConstatRapport> lignes = publies.stream().map(this::ligne).toList();
         EvaluationRQAPBF evaluation = evaluations.findAllByAuditIdOrderByDateEvaluationDesc(audit.getId()).stream()
@@ -107,14 +110,16 @@ public class DocumentsAuditService {
         sections.add(ModeleDeDocument.Section.tableau("Synthèse des constats publiés",
                 List.of("Nature du constat", "Nombre"),
                 r.getSyntheseParNature().stream().map(g -> List.of(g.getLibelle(), String.valueOf(g.getNombre()))).toList(),
-                "Aucun constat publié.", List.of(80, 20)));
+                "Aucun constat publié.", List.of(80, 20)).avecGraphique(new Graphique(r.getSyntheseParNature().stream()
+                        .map(g -> new Graphique.Part(g.getLibelle(), g.getNombre(), g.getCouleur())).toList())));
         sections.add(ModeleDeDocument.Section.tableau("Détail des constats publiés",
                 List.of("Point / critère", "Nature", "Observation", "Auditeur", "Date", "Fiche NC"),
                 r.getConstats().stream().map(c -> List.of(valeur(c.getPointControle() != null ? c.getPointControle() : c.getCritere()),
                         valeur(c.getNature()), valeur(c.getObservation()), valeur(c.getAuditeur()),
                         c.getDatePublication() == null ? "—" : c.getDatePublication().format(JOUR),
                         ficheNc(c, "—"))).toList(),
-                "Aucun constat publié.", List.of(17, 11, 32, 12, 11, 17)));
+                // La nature à 16 % : plus étroite, elle coupait « Observation » et « Opportunité ».
+                "Aucun constat publié.", List.of(16, 16, 29, 12, 11, 16)));
         if (r.getScoreRqapbf() != null) {
             sections.add(ModeleDeDocument.Section.texte("Mention RQAP-BF", lignesDeLaMention(r.getMentionRqapbf())));
             sections.add(ModeleDeDocument.Section.tableau("Évaluation RQAP-BF"
@@ -125,8 +130,13 @@ public class DocumentsAuditService {
                             .toList(),
                     "Aucun domaine évalué.", List.of(75, 25)));
         }
-        sections.add(ModeleDeDocument.Section.texte("Conclusions", a.getConclusionsRapport()));
+        if (a.getRubriquesRapport() != null) {
+            a.getRubriquesRapport().forEach(rubrique ->
+                    sections.add(ModeleDeDocument.Section.texte(rubrique.getTitre(), rubrique.getContenu())));
+        }
+        // Les recommandations d'abord : les conclusions ferment l'analyse (rapport d'observations, point 9).
         sections.add(ModeleDeDocument.Section.texte("Recommandations", a.getRecommandationsRapport()));
+        sections.add(ModeleDeDocument.Section.texte("Conclusions", a.getConclusionsRapport()));
         sections.add(ModeleDeDocument.Section.tableau("Écarts transmis au module Non-conformités",
                 List.of("Origine", "Type", "Fiche NC"),
                 r.getEcarts().stream().map(c -> List.of(valeur(c.getPointControle() != null ? c.getPointControle() : c.getCritere()),
@@ -134,31 +144,113 @@ public class DocumentsAuditService {
                         .toList(),
                 "Aucun écart à transmettre.", List.of(50, 25, 25)));
         sections.add(ModeleDeDocument.Section.texte("Annexes", annexes(audit, r)));
-        List<SignatureDto> visas = r.getSignatures().stream()
-                .filter(s -> s.getStatut() != com.qualiapproche.evaluation.enumeration.StatutSignature.REMPLACEE).toList();
-        List<List<String>> lignesDesVisas = visas.stream().map(s -> List.of(valeur(s.getRoleLibelle()),
-                annuaire.personne(s.getSignataireId()), valeur(s.getFonctionSignataire()), libelle(s),
-                s.getDateSignature() == null ? "—" : s.getDateSignature().format(HORODATAGE))).toList();
-        List<String> colonnesDesVisas = List.of("Titre", "Signataire", "Fonction", "Statut", "Date");
-        List<Integer> largeursDesVisas = List.of(15, 23, 24, 22, 16);
-        sections.add(ModeleDeDocument.Section.tableau("Signatures", colonnesDesVisas, lignesDesVisas,
-                "Le rapport n'a pas encore été envoyé en signature.", largeursDesVisas));
+        RapportGlobal porteur = audit.getRapportGlobal();
+        List<Visa> visas = porteur != null ? visas(porteur) : r.getSignatures().stream()
+                .filter(v -> v.getStatut() != com.qualiapproche.evaluation.enumeration.StatutSignature.REMPLACEE)
+                .map(v -> new Visa(valeur(v.getRoleLibelle()), annuaire.personne(v.getSignataireId()),
+                        valeur(v.getFonctionSignataire()), libelle(v), v.getDateSignature())).toList();
         // Tant que tout le circuit n'a pas signé, le document exporté le dit en tête (observation 25).
-        boolean signe = !visas.isEmpty() && visas.stream()
-                .allMatch(s -> s.getStatut() == com.qualiapproche.evaluation.enumeration.StatutSignature.SIGNEE);
-        // Le cartouche d'approbation, sous le titre : les mêmes visas que la section Signatures,
-        // lus d'un coup d'œil dès la première page (recette du 17 oct. 2026, obs. 17).
-        ModeleDeDocument.Cartouche cartouche = new ModeleDeDocument.Cartouche(
-                signe ? "Approbation du rapport" : "Approbation du rapport — circuit en cours",
-                new ModeleDeDocument.Tableau(colonnesDesVisas, lignesDesVisas.isEmpty()
-                        ? List.of(List.of("—", "Non encore envoyé en signature", "—", "—", "—")) : lignesDesVisas,
-                        largeursDesVisas));
+        boolean signe = porteur != null ? porteur.getStatut() == StatutRapportGlobal.DIFFUSE
+                : !visas.isEmpty() && r.getSignatures().stream()
+                        .filter(v -> v.getStatut() != com.qualiapproche.evaluation.enumeration.StatutSignature.REMPLACEE)
+                        .allMatch(v -> v.getStatut() == com.qualiapproche.evaluation.enumeration.StatutSignature.SIGNEE);
+        sections.add(ModeleDeDocument.Section.tableau("Signatures", COLONNES_DES_VISAS, lignes(visas),
+                "Le rapport n'a pas encore été envoyé en signature.", LARGEURS_DES_VISAS));
         ModeleDeDocument document = new ModeleDeDocument(signe ? "RAPPORT D'AUDIT" : "RAPPORT D'AUDIT — PROJET NON SIGNÉ",
                 a.getReferenceRapport() == null ? "à attribuer à l'envoi en signature" : a.getReferenceRapport(),
                 a.getReference() + " — " + processus + " · " + periode(audit), sections,
-                mentions(signe ? "Version signée" : "Projet — non signé"), organisme.enTete(), cartouche);
+                mentions(signe ? "Version signée" : "Projet — non signé"), organisme.enTete(), cartouche(visas, signe)).avecPageDeGarde();
         return new Fichier(rendre(document, format),
                 "Rapport_audit_" + a.getReference() + "." + format.extension(), format.typeMime());
+    }
+
+    private static final List<String> COLONNES_DES_VISAS = List.of("Titre", "Signataire", "Fonction", "Statut", "Date");
+    private static final List<Integer> LARGEURS_DES_VISAS = List.of(15, 23, 24, 22, 16);
+
+    /** Une ligne du cartouche, qu'elle vienne du circuit du moteur ou d'un circuit de signature à l'ancienne. */
+    private record Visa(String titre, String qui, String fonction, String statut, java.time.LocalDateTime date) {
+    }
+
+    private static List<Visa> visas(RapportGlobal rapport) {
+        List<Visa> visas = new ArrayList<>(rapport.getVisas().stream().map(v -> new Visa(v.getEtape(), valeur(v.getAuteurNom()), "—",
+                v.isFavorable() ? "Validé" : "Renvoyé : " + valeur(v.getCommentaire()), v.getViseLe())).toList());
+        if (rapport.getStatut() == StatutRapportGlobal.EN_VALIDATION) {
+            visas.add(new Visa(valeur(rapport.getEtape()), "—", "—", "En attente", null));
+        }
+        return visas;
+    }
+
+    private static List<List<String>> lignes(List<Visa> visas) {
+        return visas.stream().map(v -> List.of(v.titre(), v.qui(), v.fonction(), v.statut(),
+                v.date() == null ? "—" : v.date().format(HORODATAGE))).toList();
+    }
+
+    /**
+     * Le cartouche d'approbation, sous le titre : les mêmes visas que la section Signatures, lus
+     * d'un coup d'œil dès la première page (recette du 17 oct. 2026, obs. 17).
+     */
+    private static ModeleDeDocument.Cartouche cartouche(List<Visa> visas, boolean signe) {
+        return new ModeleDeDocument.Cartouche(signe ? "Approbation du rapport" : "Approbation du rapport — circuit en cours",
+                new ModeleDeDocument.Tableau(COLONNES_DES_VISAS, visas.isEmpty()
+                        ? List.of(List.of("—", "Non encore envoyé en signature", "—", "—", "—")) : lignes(visas), LARGEURS_DES_VISAS));
+    }
+
+    /**
+     * Le rapport global : la synthèse commune, un tableau des audits, puis le détail de chacun.
+     *
+     * @param lisibles les audits que le lecteur peut voir
+     * @param extrait  vrai s'il en manque : la synthèse commune, qui parle des autres, est alors omise
+     */
+    @Transactional(readOnly = true)
+    public Fichier rapportGlobalEnDocument(RapportGlobal rapport, List<Audit> lisibles, boolean extrait, RenduDocument.Format format) {
+        List<ModeleDeDocument.Section> sections = new ArrayList<>();
+        List<RapportAuditDto> contenus = lisibles.stream().map(a -> rapport(a.getId())).toList();
+        if (!extrait) {
+            sections.add(ModeleDeDocument.Section.texte("Synthèse commune", rapport.getSynthese()));
+        }
+        List<List<String>> couverts = new ArrayList<>();
+        for (int i = 0; i < lisibles.size(); i++) {
+            couverts.add(List.of(lisibles.get(i).getReference(), annuaire.structure(lisibles.get(i).getProcessusId()),
+                    periode(lisibles.get(i)), String.valueOf(contenus.get(i).getConstats().size()),
+                    String.valueOf(contenus.get(i).getEcarts().size())));
+        }
+        sections.add(ModeleDeDocument.Section.tableau("Audits couverts",
+                List.of("Audit", "Processus", "Période", "Constats", "Écarts"), couverts, "Aucun audit.", List.of(18, 32, 26, 12, 12)));
+        for (int i = 0; i < lisibles.size(); i++) {
+            sections.addAll(detail(lisibles.get(i), contenus.get(i)));
+        }
+        if (!extrait) {
+            sections.add(ModeleDeDocument.Section.texte("Recommandations communes", rapport.getRecommandations()));
+            sections.add(ModeleDeDocument.Section.texte("Conclusions communes", rapport.getConclusions()));
+        }
+        boolean diffuse = rapport.getStatut() == StatutRapportGlobal.DIFFUSE;
+        ModeleDeDocument document = new ModeleDeDocument((extrait ? "EXTRAIT DU RAPPORT D'AUDIT" : "RAPPORT D'AUDIT")
+                + (diffuse ? "" : " — PROJET NON SIGNÉ"), rapport.getReference(), rapport.getIntitule(), sections,
+                mentions(diffuse ? "Version signée" : "Projet — non signé"), organisme.enTete(),
+                cartouche(visas(rapport), diffuse)).avecPageDeGarde();
+        return new Fichier(rendre(document, format), (extrait ? "Extrait_rapport_audit_" : "Rapport_audit_") + rapport.getReference()
+                + "." + format.extension(), format.typeMime());
+    }
+
+    /** La part d'un audit dans le rapport global ; chaque titre le nomme, pour qu'on sache toujours de quoi il s'agit. */
+    private List<ModeleDeDocument.Section> detail(Audit audit, RapportAuditDto r) {
+        String suffixe = " — " + audit.getReference();
+        List<ModeleDeDocument.Section> sections = new ArrayList<>();
+        sections.add(ModeleDeDocument.Section.texte("Périmètre et équipe" + suffixe,
+                "Processus audité : " + annuaire.structure(audit.getProcessusId()),
+                "Période : " + periode(audit),
+                "Objectifs : " + valeur(audit.getObjectifsAudit()), equipe(audit), personnesAuditees(audit)));
+        sections.add(ModeleDeDocument.Section.tableau("Constats publiés" + suffixe,
+                List.of("Point / critère", "Nature", "Observation", "Date", "Fiche NC"),
+                r.getConstats().stream().map(c -> List.of(valeur(c.getPointControle() != null ? c.getPointControle() : c.getCritere()),
+                        valeur(c.getNature()), valeur(c.getObservation()),
+                        c.getDatePublication() == null ? "—" : c.getDatePublication().format(JOUR), ficheNc(c, "—"))).toList(),
+                "Aucun constat publié.", List.of(18, 17, 36, 12, 17)));
+        audit.getRubriquesRapport().forEach(rubrique ->
+                sections.add(ModeleDeDocument.Section.texte(rubrique.getTitre() + suffixe, rubrique.getContenu())));
+        sections.add(ModeleDeDocument.Section.texte("Recommandations" + suffixe, audit.getRecommandationsRapport()));
+        sections.add(ModeleDeDocument.Section.texte("Conclusions" + suffixe, audit.getConclusionsRapport()));
+        return sections;
     }
 
     @Transactional(readOnly = true)

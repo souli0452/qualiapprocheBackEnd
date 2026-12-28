@@ -48,8 +48,13 @@ public class AuditDto {
 
     /** En lecture : vrai dès qu'un visa est posé ; constats et rapport restent verrouillés jusqu'à ce que le circuit soit reposé. */
     private boolean rapportEnSignature;
+    /** Lecture seule : le programme annuel et le rapport global qui portent l'audit. */
+    private UUID programmeId;
+    private UUID rapportGlobalId;
     private String conclusionsRapport;
     private String recommandationsRapport;
+    /** Lecture seule ici : elles se rédigent avec les conclusions du rapport. */
+    private List<RubriqueRapportDto> rubriquesRapport;
     /** Pour un audit externe : l'organisme qui le mène. */
     private String organismeExterne;
     /** « ISO 9001 », « Grille RQAP-BF »... */
@@ -73,4 +78,8 @@ public class AuditDto {
     private List<UUID> checklistIds;
     @Valid
     private List<ActionMaitriseRisqueDto> actionsMaitriseRisques;
+    /** À la saisie : pourquoi l'audit est modifié. Retenu dans son historique, facultatif. */
+    private String motifModification;
+    /** En réponse à une création, une modification ou une validation : ce qui passe mais gênera plus tard. */
+    private List<String> avertissements;
 }

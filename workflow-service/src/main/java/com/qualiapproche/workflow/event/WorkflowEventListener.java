@@ -267,6 +267,8 @@ public class WorkflowEventListener {
         payload.put("comments", event.getCommentaire());
         payload.put("decision", transitionFranchie(event.getTransitionCode())
                 .map(WorkflowTransition::codeEffectif).orElse(event.getTransitionCode()));
+        // La nature, elle, ne dépend pas du code que l'administrateur a donné à l'action.
+        payload.put("natureDecision", decisionFranchie(event));
         payload.put("transitionId", event.getTransitionCode());
         payload.put("conditionFranchie", conditionDeLaTransition(event.getTransitionCode()));
         payload.put("fields", champsSaisis(instance));

@@ -19,6 +19,7 @@ public final class AdressesMessagerie {
     public static final String SERVICE_SUPPORT = "support-service";
     public static final String SERVICE_PLANIFICATION = "planification-service";
     public static final String SERVICE_CONTEXTE = "contexte-service";
+    public static final String SERVICE_EVALUATION = "evaluation-service";
 
     /** Les rappels du circuit adressés à amelioration-service (non-conformités, plans d'action). */
     public static final String RAPPELS_AMELIORATION = RAPPELS_DU_CIRCUIT + SERVICE_AMELIORATION;
@@ -32,6 +33,9 @@ public final class AdressesMessagerie {
 
     /** Les rappels du circuit adressés à contexte-service : les enjeux internes et externes. */
     public static final String RAPPELS_CONTEXTE = RAPPELS_DU_CIRCUIT + SERVICE_CONTEXTE;
+
+    /** Les rappels du circuit adressés à evaluation-service : programmes d'audit, leurs modifications, rapports. */
+    public static final String RAPPELS_EVALUATION = RAPPELS_DU_CIRCUIT + SERVICE_EVALUATION;
 
     /** Les écarts d'audit publiés, d'evaluation-service vers amelioration-service, qui en ouvre les dossiers. */
     public static final String ECARTS_D_AUDIT = "qualisira.audit.ecarts";
@@ -101,6 +105,7 @@ public final class AdressesMessagerie {
             case "NON_CONFORMITE", "PLAN_ACTION" -> RAPPELS_AMELIORATION;
             case "RESULTAT_MESURE", "RISQUE", "OPPORTUNITE", "ACTION_RISQUE", "ACTION_OPPORTUNITE" -> RAPPELS_PLANIFICATION;
             case "ENJEU", "ACTION_ENJEU" -> RAPPELS_CONTEXTE;
+            case "PROGRAMME_AUDIT", "MODIFICATION_PROGRAMME", "RAPPORT_AUDIT" -> RAPPELS_EVALUATION;
             default -> null;
         };
     }

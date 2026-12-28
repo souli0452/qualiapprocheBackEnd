@@ -249,7 +249,8 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         }
 
         for (Workflow circuit : List.of(circuitActionEnjeuParDefaut(), circuitActionRisqueParDefaut(),
-                circuitActionOpportuniteParDefaut())) {
+                circuitActionOpportuniteParDefaut(), circuitProgrammeAuditParDefaut(),
+                circuitModificationProgrammeParDefaut(), circuitRapportAuditParDefaut())) {
             if (workflowRepository.findByResourceType(circuit.getResourceType()).stream().noneMatch(Workflow::estLeCircuitParDefaut)) {
                 workflowRepository.save(circuit);
                 log.info("Default {} workflow created successfully.", circuit.getResourceType());
@@ -1094,6 +1095,91 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         return workflow;
     }
 
+    /**
+     * L'approbation du programme annuel d'audit : une étape, que la direction tranche.
+     *
+     * <p>Les deux issues terminent le circuit. Renvoyé, le programme se reprend dans le module, puis
+     * se soumet de nouveau, ce qui rouvre un circuit. Qui approuve se change ici, comme pour tout
+     * autre circuit : le module n'en sait rien.</p>
+     */
+    static Workflow circuitProgrammeAuditParDefaut() {
+        Workflow circuit = Workflow.builder().nom("Workflow Défaut Programme d'audit")
+                .description("Approbation du programme annuel d'audit").resourceType("PROGRAMME_AUDIT").build();
+        WorkflowStep approbation = etapeAudit("PROGRAMME_AUDIT_APPROBATION", "Approbation du programme d'audit", 1,
+                "A_APPROUVER", "DIRECTION", "programmeAuditAApprouver",
+                "La direction approuve le programme d'audit ou le renvoie avec ses observations");
+        approbation.getTransitions().add(decisionAudit(approbation, "APPROUVER_LE_PROGRAMME", StepDecision.APPROUVE,
+                "Approuver le programme", null, "programmeAuditApprouve"));
+        approbation.getTransitions().add(decisionAudit(approbation, "RENVOYER_LE_PROGRAMME", StepDecision.REJETE,
+                "Renvoyer pour reprise", null, "programmeAuditRenvoye"));
+        circuit.addStep(approbation);
+        return circuit;
+    }
+
+    /** La modification d'un programme déjà approuvé, tranchée comme le programme lui-même. */
+    static Workflow circuitModificationProgrammeParDefaut() {
+        Workflow circuit = Workflow.builder().nom("Workflow Défaut Modification du programme d'audit")
+                .description("Approbation des demandes de modification d'un programme d'audit approuvé")
+                .resourceType("MODIFICATION_PROGRAMME").build();
+        WorkflowStep approbation = etapeAudit("MODIFICATION_PROGRAMME_APPROBATION", "Approbation de la modification", 1,
+                "A_APPROUVER", "DIRECTION", "modificationProgrammeAApprouver",
+                "La direction approuve ou refuse la modification ; le programme en vigueur ne change pas d'ici là");
+        approbation.getTransitions().add(decisionAudit(approbation, "APPROUVER_LA_MODIFICATION", StepDecision.APPROUVE,
+                "Approuver la modification", null, "modificationProgrammeApprouvee"));
+        approbation.getTransitions().add(decisionAudit(approbation, "REFUSER_LA_MODIFICATION", StepDecision.REJETE,
+                "Refuser la modification", null, "modificationProgrammeRefusee"));
+        circuit.addStep(approbation);
+        return circuit;
+    }
+
+    /**
+     * Le rapport d'audit : vérifié par le responsable qualité, puis approuvé par la direction.
+     *
+     * <p>L'élaboration qui précède et la diffusion qui suit se font dans le module. Un renvoi, à
+     * l'une ou l'autre étape, rend le rapport à l'équipe d'audit et termine le circuit : corrigé, il
+     * le reprend depuis la vérification.</p>
+     */
+    static Workflow circuitRapportAuditParDefaut() {
+        Workflow circuit = Workflow.builder().nom("Workflow Défaut Rapport d'audit")
+                .description("Vérification puis approbation du rapport d'audit, avant sa diffusion")
+                .resourceType("RAPPORT_AUDIT").build();
+        WorkflowStep verification = etapeAudit("RAPPORT_AUDIT_VERIFICATION", "Vérification du rapport", 1, "A_VERIFIER",
+                "RESPONSABLE_QUALITE", "rapportAuditAVerifier",
+                "Le responsable qualité vérifie le rapport ou le renvoie à l'équipe d'audit");
+        WorkflowStep approbation = etapeAudit("RAPPORT_AUDIT_APPROBATION", "Approbation du rapport", 2, "A_APPROUVER",
+                "DIRECTION", "rapportAuditAApprouver",
+                "La direction approuve le rapport, ce qui le diffuse, ou le renvoie à l'équipe d'audit");
+        verification.getTransitions().add(decisionAudit(verification, "VERIFIER_LE_RAPPORT", StepDecision.APPROUVE,
+                "Valider la vérification", approbation, null));
+        verification.getTransitions().add(decisionAudit(verification, "RENVOYER_A_LA_VERIFICATION", StepDecision.REJETE,
+                "Renvoyer pour correction", null, "rapportAuditRenvoye"));
+        approbation.getTransitions().add(decisionAudit(approbation, "APPROUVER_LE_RAPPORT", StepDecision.APPROUVE,
+                "Approuver et diffuser", null, "rapportAuditApprouve"));
+        approbation.getTransitions().add(decisionAudit(approbation, "RENVOYER_A_L_APPROBATION", StepDecision.REJETE,
+                "Renvoyer pour correction", null, "rapportAuditRenvoye"));
+        circuit.addStep(verification);
+        circuit.addStep(approbation);
+        return circuit;
+    }
+
+    private static WorkflowStep etapeAudit(String code, String nom, int ordre, String etat, String role, String gabarit,
+                                           String description) {
+        return WorkflowStep.builder().code(code).nomEtape(nom).stepOrder(ordre).etatTraitement(etat)
+                .responsableRole(role).emailTemplateCode(gabarit).description(description).build();
+    }
+
+    /** Une décision d'un circuit du module Audit ; sans étape suivante, elle termine le circuit et prévient qui l'a ouvert. */
+    private static WorkflowTransition decisionAudit(WorkflowStep depuis, String code, StepDecision decision, String libelle,
+                                                    WorkflowStep vers, String gabarit) {
+        boolean approuve = decision == StepDecision.APPROUVE;
+        return WorkflowTransition.builder().fromStep(depuis).code(code).decision(decision).label(libelle)
+                .toStep(vers).terminal(vers == null).requiredRole(depuis.getResponsableRole())
+                .emailTemplateCode(gabarit)
+                .destinataireCourriel(vers == null ? RolesPlateforme.HABILITATION_CREATEUR : null)
+                .icon(approuve ? "pi pi-check-circle" : "pi pi-undo")
+                .severity(approuve ? SeveriteAction.SUCCESS : SeveriteAction.WARN).build();
+    }
+
     /** Faits que le module Risques déclare sur la fiche, et sur lesquels le circuit s'aiguille. */
     static final String FAIT_RISQUE_FICHE_COMPLETE = "RISQUE_FICHE_COMPLETE";
     static final String FAIT_RISQUE_ANALYSE_COMPLETE = "RISQUE_ANALYSE_COMPLETE";
@@ -1639,7 +1725,6 @@ public class WorkflowDataInitializer implements CommandLineRunner {
         };
     }
 
-<<<<<<< HEAD
     // Faits déclarés par contexte-service (FaitsDeLEnjeu).
     static final String FAIT_ENJEU_FICHE_COMPLETE = "ENJEU_FICHE_COMPLETE";
     static final String FAIT_ENJEU_EVALUATION_COMPLETE = "ENJEU_EVALUATION_COMPLETE";

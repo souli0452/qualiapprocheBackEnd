@@ -1,0 +1,28 @@
+{
+  "ton": "INFO",
+  "module": "Audit",
+  "kicker": "Vérification attendue",
+  "titre": "Un rapport d'audit attend votre vérification",
+  "paragraphes": [
+    "Un rapport d'audit vous est soumis[ par {createur}].",
+    "Merci de le vérifier, ou de le renvoyer à l'équipe d'audit en disant ce qui est à corriger."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du rapport",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Rapport",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Audits couverts",
+      "valeur": "{audits}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Vérifier le rapport",
+  "motif": "Vous recevez ce message parce que cette étape du circuit vous revient."
+}

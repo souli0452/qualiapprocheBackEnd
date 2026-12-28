@@ -1,0 +1,28 @@
+{
+  "ton": "INFO",
+  "module": "Audit",
+  "kicker": "Approbation attendue",
+  "titre": "Un programme d'audit attend votre approbation",
+  "paragraphes": [
+    "Le programme annuel d'audit vous est soumis[ par {createur}].",
+    "Merci de l'approuver, ou de le renvoyer en précisant les audits à revoir."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du programme",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Programme",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Audits prévus",
+      "valeur": "{nombreAudits}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Examiner le programme",
+  "motif": "Vous recevez ce message parce que cette étape du circuit vous revient."
+}

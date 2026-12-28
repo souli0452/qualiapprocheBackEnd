@@ -110,6 +110,9 @@ public class Constat extends AuditEntity {
     @Column(name = "numero_non_conformite", length = 100)
     private String numeroNonConformite;
 
+    /** En deçà, l'observation d'une non-conformité ne décrit rien : « OK » ouvrait un dossier NC. */
+    public static final int DESCRIPTION_MINIMALE = 20;
+
     /** Son auteur le verse à la compilation d'équipe. */
     public void publier() {
         exigerStatut(StatutConstat.BROUILLON, "versé à la compilation d'équipe");
@@ -117,6 +120,7 @@ public class Constat extends AuditEntity {
             throw new BusinessException("Un constat se verse à l'équipe avec sa nature : celle-ci"
                     + " décide s'il deviendra une non-conformité.", HttpStatus.CONFLICT);
         }
+        exigerDescription();
         statut = StatutConstat.COMPILE;
     }
 
@@ -137,12 +141,27 @@ public class Constat extends AuditEntity {
     /** Validé en réunion d'équipe : verrouillé, il alimente le rapport et la transmission. */
     public void valider() {
         exigerStatut(StatutConstat.COMPILE, "validé");
+        // Revérifié ici : l'équipe a pu requalifier le constat, ou en raccourcir l'observation.
+        exigerDescription();
         statut = StatutConstat.PUBLIE;
         datePublication = LocalDateTime.now();
     }
 
     public boolean estNonConformite() {
         return nature != null && nature.isGenereNonConformite();
+    }
+
+    /** L'écart est-il assez décrit pour être traité ? Toujours vrai d'un constat qui n'en est pas un. */
+    public boolean estAssezDecrit() {
+        return !estNonConformite() || observation != null && observation.strip().length() >= DESCRIPTION_MINIMALE;
+    }
+
+    private void exigerDescription() {
+        if (!estAssezDecrit()) {
+            throw new BusinessException("La non-conformité « " + (observation == null ? "" : observation.strip())
+                    + " » n'est pas assez décrite : précisez l'écart constaté en " + DESCRIPTION_MINIMALE
+                    + " caractères au moins.", HttpStatus.CONFLICT);
+        }
     }
 
     private void exigerStatut(StatutConstat attendu, String geste) {

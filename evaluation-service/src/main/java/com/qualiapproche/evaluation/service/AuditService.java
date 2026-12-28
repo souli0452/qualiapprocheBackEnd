@@ -8,19 +8,23 @@ import com.qualiapproche.evaluation.dto.ActionMaitriseRisqueDto;
 import com.qualiapproche.evaluation.dto.AuditDto;
 import com.qualiapproche.evaluation.dto.FiltreProgramme;
 import com.qualiapproche.evaluation.dto.RedactionRapportDto;
+import com.qualiapproche.evaluation.dto.RubriqueRapportDto;
 import com.qualiapproche.evaluation.entities.ActionMaitriseRisque;
 import com.qualiapproche.evaluation.entities.Audit;
 import com.qualiapproche.evaluation.entities.Auditeur;
 import com.qualiapproche.evaluation.entities.ChecklistAudit;
 import com.qualiapproche.evaluation.entities.EvaluationRQAPBF;
 import com.qualiapproche.evaluation.entities.NoeudReferentiel;
+import com.qualiapproche.evaluation.entities.RubriqueRapport;
 import com.qualiapproche.evaluation.entities.Signature;
+import com.qualiapproche.evaluation.enumeration.ActionJournal;
 import com.qualiapproche.evaluation.enumeration.NiveauEfficacite;
 import com.qualiapproche.evaluation.enumeration.OrigineDocument;
 import com.qualiapproche.evaluation.enumeration.StatutAudit;
 import com.qualiapproche.evaluation.enumeration.StatutChecklist;
 import com.qualiapproche.evaluation.enumeration.StatutConstat;
 import com.qualiapproche.evaluation.enumeration.StatutEvaluation;
+import com.qualiapproche.evaluation.enumeration.StatutRapportGlobal;
 import com.qualiapproche.evaluation.enumeration.StatutSignature;
 import com.qualiapproche.evaluation.repository.AuditRepository;
 import com.qualiapproche.evaluation.repository.ChecklistAuditRepository;
@@ -79,14 +83,19 @@ public class AuditService {
     private final Annuaire annuaire;
     private final org.springframework.context.ApplicationEventPublisher evenements;
     private final TransmissionVersM05 transmission;
+    private final JournalDeLAudit journal;
+    private final AnnoncesDeLAudit annonces;
+    private final MotifDeModification motifs;
+    private final VisibiliteDesAudits visibilite;
+    private final com.qualiapproche.evaluation.repository.LigneDeModificationRepository demandes;
 
     @Transactional(readOnly = true)
     public Page<AuditDto> rechercher(FiltreProgramme filtre, Pageable pageable) {
         UUID directionId = Perimetre.exigerUneDirection();
         Pageable range = pageable.getSort().isSorted() ? pageable
                 : PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ORDRE);
-        Page<Audit> page = depot.findAll(SpecificationsAudit.du(directionId, filtre,
-                SecurityUtils.getCurrentUserId(), LocalDate.now()), range);
+        Page<Audit> page = depot.findAll(visibilite.restreindre(SpecificationsAudit.du(directionId, filtre,
+                SecurityUtils.getCurrentUserId(), LocalDate.now())), range);
         Map<UUID, Double> scores = scoresDeMaturite(page.getContent().stream().map(Audit::getId).toList());
         return page.map(a -> {
             AuditDto dto = versDto(a);
@@ -143,13 +152,38 @@ public class AuditService {
                 .statut(StatutAudit.PLANIFIE)
                 .build();
         recopier(saisie, audit);
-        return versDto(depot.save(audit));
+        Audit cree = depot.save(audit);
+        journal.acte(cree, JournalDeLAudit.AUDIT, ActionJournal.CREATION);
+        return avecAvertissements(cree);
+    }
+
+    /**
+     * L'audit, et ce qui passera mais gênera plus tard : l'absence d'un pilote joignable ne se
+     * découvrait qu'au partage du plan (rapport d'observations, point 6). Elle n'empêche rien : un
+     * programme se compose souvent avant que les pilotes soient désignés.
+     */
+    private AuditDto avecAvertissements(Audit audit) {
+        AuditDto dto = versDto(audit);
+        List<String> avertissements = new ArrayList<>();
+        if (audit.getProcessusId() != null && !annonces.unPiloteEstJoignable(audit)) {
+            avertissements.add("Aucun pilote avec une adresse connue n'a été trouvé pour le processus"
+                    + " audité : le plan d'audit ne pourra pas lui être envoyé tant qu'il n'est pas désigné.");
+        }
+        // La validation le refusera : autant le savoir en composant l'équipe.
+        java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(audit.getResponsableEquipe()),
+                        audit.getMembresEquipe().stream()).distinct().filter(m -> m.aConflitInteret(audit))
+                .forEach(m -> avertissements.add(nomPourUnMessage(m) + " appartient au processus audité ou le pilote :"
+                        + " l'audit ne pourra pas être validé avec cette équipe."));
+        dto.setAvertissements(avertissements.isEmpty() ? null : avertissements);
+        return dto;
     }
 
     @Transactional
     public AuditDto modifier(UUID id, AuditDto saisie) {
         Audit audit = sienOuRien(id);
         audit.exigerModifiable();
+        exigerSansDecisionEnAttente(audit);
+        Map<String, String> avant = JournalDeLAudit.releve(audit);
         recopier(saisie, audit);
         // Validé, l'audit a passé les contrôles d'équipe : une retouche ne doit pas les contourner
         // en y glissant un auditeur en conflit d'intérêts, ou déjà pris sur les nouvelles dates.
@@ -157,7 +191,29 @@ public class AuditService {
             audit.exigerDatesEtResponsable();
             verifierLEquipe(audit);
         }
-        return versDto(depot.save(audit));
+        Map<String, String> apres = JournalDeLAudit.releve(audit);
+        if (audit.getStatut() != StatutAudit.PLANIFIE && !avant.equals(apres)) {
+            motifs.exiger(saisie.getMotifModification(), "L'audit " + audit.getReference());
+        }
+        journal.modifications(audit, JournalDeLAudit.AUDIT, avant, apres, saisie.getMotifModification());
+        return avecAvertissements(depot.save(audit));
+    }
+
+    /**
+     * Refuse de changer ce qu'un approbateur est en train de lire : un programme en approbation, ou
+     * un audit qu'une demande de modification propose déjà de changer.
+     */
+    private void exigerSansDecisionEnAttente(Audit audit) {
+        if (audit.getProgramme() != null
+                && audit.getProgramme().getStatut() == com.qualiapproche.evaluation.enumeration.StatutProgramme.EN_APPROBATION) {
+            throw new BusinessException("Le programme " + audit.getProgramme().getReference() + " attend son approbation :"
+                    + " l'audit " + audit.getReference() + " ne change pas d'ici là.", HttpStatus.CONFLICT);
+        }
+        if (demandes.existsByAuditIdAndDemandeStatut(audit.getId(),
+                com.qualiapproche.evaluation.enumeration.StatutDemande.EN_APPROBATION)) {
+            throw new BusinessException("Une demande de modification de l'audit " + audit.getReference()
+                    + " attend son approbation : il ne change pas d'ici là.", HttpStatus.CONFLICT);
+        }
     }
 
     /** Ne supprime qu'un audit encore planifié : au-delà, il a une histoire, et s'annule. */
@@ -168,15 +224,23 @@ public class AuditService {
             throw new BusinessException("L'audit " + audit.getReference() + " est " + audit.getStatut()
                     + " : il s'annule, il ne se supprime plus.", HttpStatus.CONFLICT);
         }
+        exigerSansDecisionEnAttente(audit);
+        journal.acte(audit, JournalDeLAudit.AUDIT, ActionJournal.SUPPRESSION);
         depot.delete(audit);
     }
 
     @Transactional
     public AuditDto valider(UUID id) {
         Audit audit = sienOuRien(id);
+        exigerSansDecisionEnAttente(audit);
+        if (audit.getProgramme() != null && audit.getStatut() == StatutAudit.PLANIFIE) {
+            throw new BusinessException("L'audit " + audit.getReference() + " se valide par l'approbation de son programme, "
+                    + audit.getProgramme().getReference() + ".", HttpStatus.CONFLICT);
+        }
         verifierLEquipe(audit);
         audit.valider();
-        AuditDto valide = versDto(depot.save(audit));
+        journal.acte(audit, JournalDeLAudit.AUDIT, ActionJournal.VALIDATION);
+        AuditDto valide = avecAvertissements(depot.save(audit));
         evenements.publishEvent(new AnnoncesDeLAudit.Annonce(audit.getId(), AnnoncesDeLAudit.Geste.VALIDATION));
         return valide;
     }
@@ -200,13 +264,17 @@ public class AuditService {
     public AuditDto demarrer(UUID id) {
         Audit audit = sienOuRien(id);
         audit.demarrer();
+        journal.acte(audit, JournalDeLAudit.AUDIT, ActionJournal.DEMARRAGE);
         return versDto(depot.save(audit));
     }
 
     @Transactional
     public AuditDto annuler(UUID id) {
         Audit audit = sienOuRien(id);
+        exigerSansDecisionEnAttente(audit);
+        exigerRapportHorsValidation(audit, "annuler l'audit");
         audit.annuler();
+        journal.acte(audit, JournalDeLAudit.AUDIT, ActionJournal.ANNULATION);
         return versDto(depot.save(audit));
     }
 
@@ -230,6 +298,7 @@ public class AuditService {
             throw new BusinessException(raisons.get(0), HttpStatus.CONFLICT);
         }
         audit.cloturer();
+        journal.acte(audit, JournalDeLAudit.AUDIT, ActionJournal.CLOTURE);
         return versDto(depot.save(audit));
     }
 
@@ -265,6 +334,11 @@ public class AuditService {
                 raisons.add("Ce type d'audit fait signer son rapport hors de l'application : chargez le"
                         + " rapport signé avant de clôturer.");
             }
+        } else if (audit.getRapportGlobal() != null) {
+            if (audit.getRapportGlobal().getStatut() != StatutRapportGlobal.DIFFUSE) {
+                raisons.add("Le rapport " + audit.getRapportGlobal().getReference() + ", qui couvre " + audit.getReference()
+                        + ", n'est pas encore approuvé.");
+            }
         } else {
             List<Signature> circuit = signatures.findAllByAuditIdOrderByOrdreAsc(audit.getId());
             if (circuit.isEmpty()) {
@@ -285,8 +359,16 @@ public class AuditService {
                     + " est " + audit.getStatut() + ".", HttpStatus.CONFLICT);
         }
         exigerRapportSansVisa(audit, "reprendre ses conclusions");
+        Map<String, String> avant = JournalDeLAudit.releveDuRapport(audit);
         audit.setConclusionsRapport(redaction.getConclusions());
         audit.setRecommandationsRapport(redaction.getRecommandations());
+        // Un écran qui ignore encore les rubriques ne les envoie pas : il ne doit pas les effacer.
+        if (redaction.getRubriques() != null) {
+            audit.getRubriquesRapport().clear();
+            redaction.getRubriques().forEach(r ->
+                    audit.getRubriquesRapport().add(new RubriqueRapport(r.getTitre().strip(), r.getContenu())));
+        }
+        journal.modifications(audit, JournalDeLAudit.RAPPORT, avant, JournalDeLAudit.releveDuRapport(audit), null);
         return versDto(depot.save(audit));
     }
 
@@ -297,8 +379,11 @@ public class AuditService {
             throw new BusinessException("L'audit " + audit.getReference() + " est " + audit.getStatut()
                     + " : son rapport ne se remplace plus.", HttpStatus.CONFLICT);
         }
+        exigerRapportHorsValidation(audit, "remplacer le rapport");
         audit.setFichierRapport(fichiers.deposer(fichier, audit.getId().toString(), "rapport"));
+        String ancien = audit.getNomFichierRapport();
         audit.setNomFichierRapport(FichiersAudit.nomDOrigine(fichier));
+        journal.fichier(audit, JournalDeLAudit.RAPPORT, ancien, audit.getNomFichierRapport());
         if (audit.getReferenceRapport() == null) {
             audit.setReferenceRapport(codification.genererReference(CodificationDocumentService.RAPPORT_AUDIT));
         }
@@ -308,13 +393,13 @@ public class AuditService {
 
     @Transactional(readOnly = true)
     public InputStream contenuDuRapport(UUID id) {
-        return fichiers.contenu(sienOuRien(id).getFichierRapport());
+        return fichiers.contenu(exigerRapportLisible(id).getFichierRapport());
     }
 
     /** Le nom sous lequel rendre le rapport chargé, extension comprise. */
     @Transactional(readOnly = true)
     public String nomDuRapport(UUID id) {
-        Audit audit = sienOuRien(id);
+        Audit audit = exigerRapportLisible(id);
         return audit.getNomFichierRapport() != null ? audit.getNomFichierRapport() : "rapport-audit";
     }
 
@@ -337,6 +422,10 @@ public class AuditService {
      * pourraient différer. Reposer le circuit efface les visas et rouvre le rapport.</p>
      */
     public void exigerRapportSansVisa(Audit audit, String geste) {
+        exigerRapportHorsValidation(audit, geste);
+        if (audit.getRapportGlobal() != null) {
+            return;
+        }
         if (signatures.existsByAuditIdAndStatut(audit.getId(), StatutSignature.SIGNEE)) {
             throw new BusinessException("Le rapport de " + audit.getReference() + " a déjà reçu un visa :"
                     + " " + geste + " changerait ce qui a été signé. Reposez le circuit de signature"
@@ -344,8 +433,46 @@ public class AuditService {
         }
     }
 
+    private static void exigerRapportHorsValidation(Audit audit, String geste) {
+        if (estVerrouille(audit)) {
+            throw new BusinessException("Le rapport " + audit.getRapportGlobal().getReference() + " est "
+                    + (audit.getRapportGlobal().getStatut() == StatutRapportGlobal.DIFFUSE ? "diffusé" : "en validation")
+                    + " : " + geste + " changerait ce qui a été soumis.", HttpStatus.CONFLICT);
+        }
+    }
+
+    private static boolean estVerrouille(Audit audit) {
+        return audit.getRapportGlobal() != null && !audit.getRapportGlobal().getStatut().estModifiable();
+    }
+
+    /** L'audit, s'il est de la direction de l'appelant et de ceux qu'il peut voir. */
+    @Transactional(readOnly = true)
     public Audit sienOuRien(UUID id) {
-        return Perimetre.sienneOuRien(depot, id, QUOI);
+        Audit audit = Perimetre.sienneOuRien(depot, id, QUOI);
+        exigerVisible(audit);
+        return audit;
+    }
+
+    /**
+     * Refuse l'audit que l'appelant ne peut pas voir. Un constat, une évaluation ou une preuve se
+     * lisent aussi par leur propre identifiant : ils passent par ici, sans quoi le filtre se
+     * contournerait.
+     */
+    public void exigerVisible(Audit audit) {
+        if (visibilite.estRestreinte() && !visibilite.voit(audit)) {
+            throw new BusinessException("Aucun(e) " + QUOI + " ne porte cet identifiant : " + audit.getId(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    /** L'audit, si l'appelant peut en lire le rapport : l'audité attend sa diffusion. */
+    @Transactional(readOnly = true)
+    public Audit exigerRapportLisible(UUID id) {
+        Audit audit = sienOuRien(id);
+        if (visibilite.estRestreinte() && !visibilite.voitLeRapport(audit)) {
+            throw new BusinessException("Le rapport de " + audit.getReference() + " vous sera ouvert à sa diffusion,"
+                    + " une fois approuvé.", HttpStatus.FORBIDDEN);
+        }
+        return audit;
     }
 
     /**
@@ -355,7 +482,7 @@ public class AuditService {
      * période. Vérifié à la validation, et non à chaque saisie : un programme se compose par
      * retouches, et refuser chaque brouillon incomplet le rendrait impossible à écrire.</p>
      */
-    void verifierLEquipe(Audit audit) {
+    public void verifierLEquipe(Audit audit) {
         Set<Auditeur> equipe = new LinkedHashSet<>(audit.getMembresEquipe());
         if (audit.getResponsableEquipe() != null) {
             equipe.add(audit.getResponsableEquipe());
@@ -491,6 +618,7 @@ public class AuditService {
     }
 
     AuditDto versDto(Audit audit) {
+        boolean rapportMasque = visibilite.estRestreinte() && !visibilite.voitLeRapport(audit);
         return AuditDto.builder()
                 .id(audit.getId())
                 .reference(audit.getReference())
@@ -510,10 +638,14 @@ public class AuditService {
                 .rapportCharge(audit.getFichierRapport() != null)
                 .nomFichierRapport(audit.getNomFichierRapport())
                 .referenceRapport(audit.getReferenceRapport())
-                .rapportEnSignature(audit.getId() != null
+                .rapportEnSignature(audit.getRapportGlobal() != null ? estVerrouille(audit) : audit.getId() != null
                         && signatures.existsByAuditIdAndStatut(audit.getId(), StatutSignature.SIGNEE))
-                .conclusionsRapport(audit.getConclusionsRapport())
-                .recommandationsRapport(audit.getRecommandationsRapport())
+                .programmeId(audit.getProgramme() == null ? null : audit.getProgramme().getId())
+                .rapportGlobalId(audit.getRapportGlobal() == null ? null : audit.getRapportGlobal().getId())
+                .conclusionsRapport(rapportMasque ? null : audit.getConclusionsRapport())
+                .recommandationsRapport(rapportMasque ? null : audit.getRecommandationsRapport())
+                .rubriquesRapport(rapportMasque ? List.of() : audit.getRubriquesRapport().stream()
+                        .map(r -> new RubriqueRapportDto(r.getTitre(), r.getContenu())).toList())
                 .organismeExterne(audit.getOrganismeExterne())
                 .referentiels(List.copyOf(audit.getReferentiels()))
                 .domaineRqapbfIds(audit.getDomainesRqapbf().stream().map(NoeudReferentiel::getId).toList())

@@ -207,7 +207,8 @@ public abstract class AbstractWorkflowService<D extends IWorkflowData> {
     }
 
     /** Les dossiers qui se valident sans commentaire, mais ne se retournent, ne se refusent ni ne se rejettent sans motif. */
-    private static final Set<String> MOTIF_AU_REFUS = Set.of("ENJEU", "ACTION_ENJEU", "ACTION_RISQUE", "ACTION_OPPORTUNITE");
+    private static final Set<String> MOTIF_AU_REFUS = Set.of("ENJEU", "ACTION_ENJEU", "ACTION_RISQUE", "ACTION_OPPORTUNITE",
+            "PROGRAMME_AUDIT", "MODIFICATION_PROGRAMME", "RAPPORT_AUDIT");
 
     private void verifierMotifDuRefus(D pData, TransitionPersistante pTransition) {
         if (pTransition.isRefus() && pData instanceof WorkflowValidationInstance instance

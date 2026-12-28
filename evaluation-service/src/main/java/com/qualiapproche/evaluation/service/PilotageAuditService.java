@@ -72,13 +72,14 @@ public class PilotageAuditService {
     private final NoeudReferentielRepository noeuds;
     private final RappelEcheanceRepository rappels;
     private final RegleEcartRQAPBFService regles;
+    private final VisibiliteDesAudits visibilite;
 
     @Transactional(readOnly = true)
     public TableauDeBordDto tableauDeBord(int annee) {
         UUID directionId = Perimetre.exigerUneDirection();
         LocalDate aujourdHui = LocalDate.now();
-        List<Audit> deLAnnee = audits.findAll(SpecificationsAudit.du(directionId,
-                        FiltreProgramme.builder().annee(annee).build(), null, aujourdHui)).stream()
+        List<Audit> deLAnnee = audits.findAll(visibilite.restreindre(SpecificationsAudit.du(directionId,
+                        FiltreProgramme.builder().annee(annee).build(), null, aujourdHui))).stream()
                 .filter(a -> a.getStatut() != StatutAudit.ANNULE)
                 .toList();
         List<UUID> ids = deLAnnee.stream().map(Audit::getId).toList();
@@ -202,6 +203,10 @@ public class PilotageAuditService {
     public Page<NotationCritereDto> ecartsRqapbf(UUID auditId, Pageable pageable) {
         UUID directionId = Perimetre.exigerUneDirection();
         Set<NiveauNotationRQAPBF> enEcart = regles.niveauxEnEcart(directionId);
+        // Une liste vide poserait « in () », que la base refuse : personne n'a cet identifiant.
+        List<UUID> visibles = !visibilite.estRestreinte() ? null : java.util.stream.Stream.concat(
+                java.util.stream.Stream.of(new UUID(0, 0)), audits.findAll(visibilite.restreindre(SpecificationsAudit.du(directionId,
+                        FiltreProgramme.builder().build(), null, LocalDate.now()))).stream().map(Audit::getId)).toList();
         Specification<NotationCritere> ecarts = (racine, requete, cb) -> {
             List<Predicate> conditions = new ArrayList<>();
             conditions.add(cb.equal(racine.get("evaluation").get("directionId"), directionId));
@@ -211,6 +216,9 @@ public class PilotageAuditService {
                     : cb.or(racine.get("niveau").in(enEcart), cb.isNotNull(racine.get("nonConformiteId"))));
             if (auditId != null) {
                 conditions.add(cb.equal(racine.get("evaluation").get("audit").get("id"), auditId));
+            }
+            if (visibles != null) {
+                conditions.add(racine.get("evaluation").get("audit").get("id").in(visibles));
             }
             return cb.and(conditions.toArray(new Predicate[0]));
         };
@@ -235,7 +243,8 @@ public class PilotageAuditService {
 
     private ComparaisonDto.Periode periode(UUID directionId, LocalDate debut, LocalDate fin) {
         List<EvaluationRQAPBF> validees = evaluations.findAllByDirectionIdAndDateEvaluationBetween(directionId, debut, fin)
-                .stream().filter(e -> e.getStatut() == StatutEvaluation.VALIDEE).toList();
+                .stream().filter(e -> e.getStatut() == StatutEvaluation.VALIDEE)
+                .filter(e -> !visibilite.estRestreinte() || visibilite.voit(e.getAudit())).toList();
         return ComparaisonDto.Periode.builder()
                 .debut(debut).fin(fin)
                 .evaluations(validees.size())
@@ -248,6 +257,7 @@ public class PilotageAuditService {
     private Map<String, Long> ecartsParChapitre(UUID directionId, LocalDate debut, LocalDate fin) {
         return constats.ecartsPubliesEntre(directionId, debut.atStartOfDay(), fin.plusDays(1).atStartOfDay().minusNanos(1))
                 .stream()
+                .filter(c -> !visibilite.estRestreinte() || visibilite.voit(c.getAudit()))
                 .collect(Collectors.groupingBy(c -> {
                     if (c.getPointControle() != null && c.getPointControle().getChapitreISO() != null) {
                         return c.getPointControle().getChapitreISO();

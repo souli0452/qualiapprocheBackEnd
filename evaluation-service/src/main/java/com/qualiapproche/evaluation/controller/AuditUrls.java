@@ -13,6 +13,10 @@ public final class AuditUrls {
     public static final String RACINE = "/api/v1";
 
     public static final String AUDITS = RACINE + "/audits";
+    /** Sous {@code /audits} : la passerelle route déjà ce préfixe, elle n'a pas à changer. */
+    public static final String PROGRAMMES = AUDITS + "/programmes";
+    public static final String DEMANDES_DE_MODIFICATION = AUDITS + "/demandes-modification";
+    public static final String RAPPORTS = AUDITS + "/rapports";
     public static final String AUDITEURS = RACINE + "/auditeurs";
     public static final String CONSTATS = RACINE + "/constats";
     public static final String CHECKLISTS = RACINE + "/checklists-audit";

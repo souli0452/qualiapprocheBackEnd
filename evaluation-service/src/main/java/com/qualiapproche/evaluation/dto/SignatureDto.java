@@ -33,4 +33,6 @@ public class SignatureDto {
     private String roleLibelle;
     private LocalDateTime remplaceLe;
     private String remplacePar;
+    /** En réponse à la pose du circuit ou à un remplacement : un cumul de rôles à signaler, sans le refuser. */
+    private String avertissement;
 }

@@ -96,6 +96,12 @@ qualisira:
     # Lien « Consulter l'audit » des courriels ; {id} y devient l'identifiant de l'audit. Vide,
     # le courriel part sans lien.
     lien-audit: ${FRONTEND_URL:http://localhost:4200}/gestion-audit/programme/{id}
+    # Exiger un motif pour modifier un audit ou réviser un plan déjà validés. À passer à true quand
+    # l'écran envoie ce motif : avant, toute modification serait refusée.
+    motif-obligatoire: ${AUDIT_MOTIF_OBLIGATOIRE:false}
+    # Choisir les signataires à la main en fin d'audit. À passer à false quand l'écran soumet le
+    # rapport au circuit réglé d'avance (/audits/rapports) : les circuits déjà posés vont à leur terme.
+    circuit-manuel: ${AUDIT_CIRCUIT_MANUEL:true}
 
 ---
 # Appels entre services (Feign) : des délais bornés. Il n'y en avait aucun — un service lent ou

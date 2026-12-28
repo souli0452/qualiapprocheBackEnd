@@ -88,6 +88,11 @@ class ProgrammeEtClotureDAuditTest {
     @Mock private org.springframework.context.ApplicationEventPublisher evenements;
     @Mock private Annuaire annuaire;
     @Mock private TransmissionVersM05 transmission;
+    @Mock private JournalDeLAudit journal;
+    @Mock private MotifDeModification motifs;
+    @Mock private AnnoncesDeLAudit annonces;
+    @Mock private VisibiliteDesAudits visibilite;
+    @Mock private com.qualiapproche.evaluation.repository.LigneDeModificationRepository demandes;
 
     @InjectMocks private AuditService service;
 
@@ -120,6 +125,47 @@ class ProgrammeEtClotureDAuditTest {
     @AfterEach
     void deconnecter() {
         SecurityContextHolder.clearContext();
+    }
+
+    // ------------------------------------------------------------------ Durée
+
+    @Test
+    @DisplayName("Sans durée saisie, elle se déduit des dates ; saisie, elle est gardée")
+    void la_duree_se_deduit_des_dates() {
+        com.qualiapproche.evaluation.dto.AuditDto saisie = com.qualiapproche.evaluation.dto.AuditDto.builder()
+                .dateDebutPrevue(LocalDate.of(2026, 12, 25)).dateFinPrevue(LocalDate.of(2026, 12, 27)).build();
+
+        assertThat(service.creer(saisie).getDureeEstimeeJours()).isEqualTo(3);
+        saisie.setDureeEstimeeJours(1);
+        assertThat(service.creer(saisie).getDureeEstimeeJours()).isEqualTo(1);
+    }
+
+    // ------------------------------------------------------------------ Avertissements et rubriques
+
+    @Test
+    @DisplayName("Un processus sans pilote joignable se signale dès la planification, sans la bloquer")
+    void sans_pilote_joignable_la_planification_avertit() {
+        com.qualiapproche.evaluation.dto.AuditDto saisie = com.qualiapproche.evaluation.dto.AuditDto.builder()
+                .processusId(UUID.randomUUID()).build();
+
+        assertThat(service.creer(saisie).getAvertissements()).singleElement().asString().contains("Aucun pilote");
+        when(annonces.unPiloteEstJoignable(any())).thenReturn(true);
+        assertThat(service.creer(saisie).getAvertissements()).isNull();
+    }
+
+    @Test
+    @DisplayName("Les rubriques ajoutées gardent leur ordre ; une requête qui les ignore ne les efface pas")
+    void les_rubriques_du_rapport() {
+        service.rediger(audit.getId(), com.qualiapproche.evaluation.dto.RedactionRapportDto.builder().rubriques(List.of(
+                new com.qualiapproche.evaluation.dto.RubriqueRapportDto(" Points faibles globaux ", "Archivage."),
+                new com.qualiapproche.evaluation.dto.RubriqueRapportDto("Bonnes pratiques", null))).build());
+
+        var relu = service.rediger(audit.getId(), com.qualiapproche.evaluation.dto.RedactionRapportDto.builder()
+                .conclusions("Maîtrisé.").build());
+
+        assertThat(relu.getRubriquesRapport()).extracting(com.qualiapproche.evaluation.dto.RubriqueRapportDto::getTitre)
+                .containsExactly("Points faibles globaux", "Bonnes pratiques");
+        assertThat(relu.getConclusionsRapport()).isEqualTo("Maîtrisé.");
     }
 
     // ------------------------------------------------------------------ Clôture
@@ -497,5 +543,58 @@ class ProgrammeEtClotureDAuditTest {
         when(evaluations.findAllByAuditIdIn(List.of(audit.getId()))).thenReturn(List.of(recente, validee));
 
         assertThat(service.scoresDeMaturite(List.of(audit.getId()))).containsEntry(audit.getId(), 2.5);
+    }
+
+    // ------------------------------------------------------------------ Programme, demandes, rapport global
+
+    private static com.qualiapproche.evaluation.entities.ProgrammeAudit programme(
+            com.qualiapproche.evaluation.enumeration.StatutProgramme statut) {
+        return com.qualiapproche.evaluation.entities.ProgrammeAudit.builder().reference("QS-PRG-1").annee(2026).statut(statut).build();
+    }
+
+    @Test
+    @DisplayName("Un programme en approbation fige ses audits ; un audit de programme ne se valide pas seul")
+    void programme_en_approbation() {
+        Audit a = audit(StatutAudit.PLANIFIE);
+        a.setProgramme(programme(com.qualiapproche.evaluation.enumeration.StatutProgramme.EN_APPROBATION));
+        assertThatThrownBy(() -> service.annuler(a.getId())).hasMessageContaining("QS-PRG-1");
+        assertThatThrownBy(() -> service.supprimer(a.getId())).hasMessageContaining("QS-PRG-1");
+
+        a.setProgramme(programme(com.qualiapproche.evaluation.enumeration.StatutProgramme.BROUILLON));
+        assertThatThrownBy(() -> service.valider(a.getId())).hasMessageContaining("approbation de son programme");
+        assertThat(a.getStatut()).isEqualTo(StatutAudit.PLANIFIE);
+    }
+
+    @Test
+    @DisplayName("Une demande de modification en attente bloque les gestes directs sur l'audit")
+    void demande_en_attente() {
+        when(demandes.existsByAuditIdAndDemandeStatut(audit.getId(),
+                com.qualiapproche.evaluation.enumeration.StatutDemande.EN_APPROBATION)).thenReturn(true);
+        assertThatThrownBy(() -> service.annuler(audit.getId())).hasMessageContaining("demande de modification");
+    }
+
+    @Test
+    @DisplayName("Couvert par un rapport global, l'audit attend sa diffusion pour se clore")
+    void cloture_attend_la_diffusion() {
+        com.qualiapproche.evaluation.entities.RapportGlobal rapport = com.qualiapproche.evaluation.entities.RapportGlobal.builder()
+                .reference("QS-RAP-1").statut(com.qualiapproche.evaluation.enumeration.StatutRapportGlobal.EN_VALIDATION).build();
+        audit.setRapportGlobal(rapport);
+        assertThat(service.raisonsDeNePasCloturer(audit)).anyMatch(r -> r.contains("QS-RAP-1"));
+        assertThatThrownBy(() -> service.exigerRapportSansVisa(audit, "un nouveau constat")).hasMessageContaining("en validation");
+
+        rapport.setStatut(com.qualiapproche.evaluation.enumeration.StatutRapportGlobal.DIFFUSE);
+        assertThat(service.raisonsDeNePasCloturer(audit)).noneMatch(r -> r.contains("QS-RAP-1"));
+    }
+
+    @Test
+    @DisplayName("Un audit hors de la vue de l'appelant est introuvable, même atteint par un de ses constats")
+    void audit_hors_de_vue() {
+        when(visibilite.estRestreinte()).thenReturn(true);
+        assertThatThrownBy(() -> service.sienOuRien(audit.getId())).hasMessageContaining("ne porte cet identifiant");
+        assertThatThrownBy(() -> service.exigerVisible(audit)).hasMessageContaining("ne porte cet identifiant");
+
+        when(visibilite.voit(audit)).thenReturn(true);
+        assertThat(service.sienOuRien(audit.getId())).isSameAs(audit);
+        assertThatThrownBy(() -> service.exigerRapportLisible(audit.getId())).hasMessageContaining("diffusion");
     }
 }

@@ -196,7 +196,8 @@ public class ConstatService {
                 audit.getId(), moi.getId(), StatutConstat.BROUILLON);
         // Un brouillon sans nature n'est pas fini : il reste à relire, et n'empêche pas les autres
         // de partir — la maquette ne les propose d'ailleurs pas à la publication.
-        List<Constat> prets = brouillons.stream().filter(c -> c.getNature() != null).toList();
+        // De même d'une non-conformité trop peu décrite.
+        List<Constat> prets = brouillons.stream().filter(c -> c.getNature() != null && c.estAssezDecrit()).toList();
         prets.forEach(Constat::publier);
         return depot.saveAll(prets).stream().map(this::versDto).toList();
     }
@@ -334,6 +335,7 @@ public class ConstatService {
         if (constat.getStatut() == StatutConstat.BROUILLON && !estDeMoi(constat)) {
             throw new BusinessException("Aucun(e) constat ne porte cet identifiant : " + id, HttpStatus.NOT_FOUND);
         }
+        audits.exigerVisible(constat.getAudit());
         return constat;
     }
 

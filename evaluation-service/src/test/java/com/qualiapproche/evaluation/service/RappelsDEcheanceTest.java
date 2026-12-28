@@ -72,6 +72,20 @@ class RappelsDEcheanceTest {
     }
 
     @Test
+    @DisplayName("Audit validé : le responsable, les auditeurs et le pilote sont prévenus, chacun à son titre")
+    void l_audit_valide_previent_chacun_a_son_titre() {
+        // Le responsable cité aussi parmi les membres n'est prévenu qu'une fois, comme responsable.
+        audit.getMembresEquipe().add(audit.getResponsableEquipe());
+
+        assertThat(annonces.destinataires(audit, AnnoncesDeLAudit.Geste.VALIDATION))
+                .extracting(AnnoncesDeLAudit.Destinataire::email, AnnoncesDeLAudit.Destinataire::titre)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("awa@exemple.bf", "Responsable d'équipe"),
+                        org.assertj.core.groups.Tuple.tuple("issa@exemple.bf", "Auditeur associé"),
+                        org.assertj.core.groups.Tuple.tuple("pilote@exemple.bf", "Pilote du processus audité"));
+    }
+
+    @Test
     @DisplayName("Chaque rôle de la règle devient ses porteurs pour cet audit ; une adresse reste telle quelle")
     void chaque_role_devient_ses_porteurs() {
         List<AnnoncesDeLAudit.Destinataire> destinataires = annonces.destinatairesDuRappel(audit,

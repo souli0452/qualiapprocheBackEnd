@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -60,8 +61,9 @@ public class PlanAuditController {
     /** Rouvre un plan validé ou partagé, dans une nouvelle version (observation 18). */
     @PreAuthorize("@perm.canValidate(this)")
     @PutMapping("/reviser")
-    public ResponseEntity<PlanAuditDto> reviser(@PathVariable("auditId") UUID auditId) {
-        return ResponseEntity.ok(service.reviser(auditId));
+    public ResponseEntity<PlanAuditDto> reviser(@PathVariable("auditId") UUID auditId,
+                                                @RequestParam(value = "motif", required = false) String motif) {
+        return ResponseEntity.ok(service.reviser(auditId, motif));
     }
 
     @PreAuthorize("@perm.canUpdate(this)")

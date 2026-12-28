@@ -1,0 +1,28 @@
+{
+  "ton": "WARNING",
+  "module": "Audit",
+  "kicker": "Programme à reprendre",
+  "titre": "Le programme d'audit vous est renvoyé",
+  "paragraphes": [
+    "[{auteur} vous demande de reprendre le programme d'audit.]",
+    "Merci de le corriger, puis de le soumettre à nouveau."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du programme",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Programme",
+      "valeur": "{intitule}"
+    },
+    {
+      "libelle": "Observations",
+      "valeur": "{observation}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Reprendre le programme",
+  "motif": "Vous recevez ce message parce que vous avez soumis ce dossier."
+}

@@ -76,6 +76,7 @@ class CircuitDeSignatureEtVivierTest {
         @Mock private CodificationDocumentService codification;
         @Mock private RelanceDeSignature relance;
         @Mock private com.qualiapproche.evaluation.repository.ConstatRepository constats;
+        @Mock private CumulsDeRoles cumuls;
 
         @InjectMocks private SignatureService service;
 
@@ -84,7 +85,8 @@ class CircuitDeSignatureEtVivierTest {
         @BeforeEach
         void preparer() {
             connecter("directeur-qualite");
-            audit = Audit.builder().reference("AUD-2026-020").statut(StatutAudit.EN_COURS).build();
+            audit = Audit.builder().reference("AUD-2026-020").statut(StatutAudit.EN_COURS)
+                    .conclusionsRapport("Le processus est maîtrisé.").build();
             audit.setId(UUID.randomUUID());
             audit.setDirectionId(DIRECTION);
             when(audits.sienOuRien(audit.getId())).thenReturn(audit);
@@ -221,8 +223,22 @@ class CircuitDeSignatureEtVivierTest {
         }
 
         @Test
+        @DisplayName("Sans conclusions, le rapport ne part pas en signature")
+        void sans_conclusions_pas_de_circuit() {
+            audit.setConclusionsRapport("   ");
+
+            assertThatThrownBy(() -> service.poserLeCircuit(audit.getId(), List.of(
+                    SignatureDto.builder().signataireId("dq").role(com.qualiapproche.evaluation.enumeration.RoleVisa.APPROUVE).build())))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("conclusions");
+            verify(depot, never()).deleteAllByAuditId(any());
+        }
+
+        @Test
         @DisplayName("Un circuit vide est refusé")
         void un_circuit_vide_est_refuse() {
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "circuitManuel", false);
+            assertThatThrownBy(() -> service.poserLeCircuit(audit.getId(), List.of())).hasMessageContaining("réglé d'avance");
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "circuitManuel", true);
             assertThatThrownBy(() -> service.poserLeCircuit(audit.getId(), List.of()))
                     .isInstanceOf(BusinessException.class).hasMessageContaining("au moins un signataire");
             verify(depot, never()).deleteAllByAuditId(any());

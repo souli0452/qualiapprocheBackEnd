@@ -1,0 +1,27 @@
+{
+  "ton": "SUCCESS",
+  "module": "Audit",
+  "kicker": "Modification approuvée",
+  "titre": "La modification du programme d'audit est approuvée",
+  "paragraphes": [
+    "Votre demande est approuvée[ par {auteur}] : le programme est à jour, et les personnes concernées sont prévenues."
+  ],
+  "encadre": {
+    "type": "REFERENCE",
+    "libelle": "Référence du programme",
+    "valeur": "{reference}"
+  },
+  "lignes": [
+    {
+      "libelle": "Motif",
+      "valeur": "{motif}"
+    },
+    {
+      "libelle": "Changements demandés",
+      "valeur": "{changements}"
+    }
+  ],
+  "actionProposee": null,
+  "libelleBouton": "Consulter le programme",
+  "motif": "Vous recevez ce message parce que vous avez soumis ce dossier."
+}
