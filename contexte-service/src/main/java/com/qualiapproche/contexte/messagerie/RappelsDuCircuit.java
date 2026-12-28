@@ -5,6 +5,7 @@ import com.qualiapproche.common.messagerie.Dedoublonnage;
 import com.qualiapproche.common.messagerie.LecteurDeMessages;
 import com.qualiapproche.common.messagerie.RappelDuCircuit;
 import com.qualiapproche.common.utils.AuteurDuGeste;
+import com.qualiapproche.contexte.pip.service.DecisionsDuCircuitPI;
 import com.qualiapproche.contexte.service.ActionEnjeuService;
 import com.qualiapproche.contexte.service.DecisionsDuCircuit;
 import jakarta.jms.Message;
@@ -27,10 +28,13 @@ import java.util.Map;
 public class RappelsDuCircuit {
 
     static final String ENJEU = "ENJEU";
-
     static final String ACTION_ENJEU = "ACTION_ENJEU";
+    static final String PI_QUALIFICATION = "PI_QUALIFICATION";
+    static final String PI_REVUE = "PI_REVUE";
+    static final String PI_CONFLIT = "PI_CONFLIT";
 
     private final DecisionsDuCircuit decisions;
+    private final DecisionsDuCircuitPI decisionsPI;
     private final ActionEnjeuService actions;
     private final Dedoublonnage<MessageTraite> dedoublonnage;
     private final LecteurDeMessages lecteur;
@@ -47,7 +51,11 @@ public class RappelsDuCircuit {
             return;
         }
         boolean surUneAction = ACTION_ENJEU.equalsIgnoreCase(rappel.getTypeRessource());
-        if (!surUneAction && !ENJEU.equalsIgnoreCase(rappel.getTypeRessource())) {
+        boolean surUnEnjeu = ENJEU.equalsIgnoreCase(rappel.getTypeRessource());
+        boolean surUnePI = PI_QUALIFICATION.equalsIgnoreCase(rappel.getTypeRessource())
+                || PI_REVUE.equalsIgnoreCase(rappel.getTypeRessource())
+                || PI_CONFLIT.equalsIgnoreCase(rappel.getTypeRessource());
+        if (!surUneAction && !surUnEnjeu && !surUnePI) {
             log.warn("Rappel ignoré : le type {} ne relève pas de contexte-service.", rappel.getTypeRessource());
             return;
         }
@@ -62,6 +70,9 @@ public class RappelsDuCircuit {
         AuteurDuGeste.pour(rappel.getAuteurId(), rappel.getAuteurNom(), () -> {
             if (surUneAction) {
                 actions.surDecision(rappel.getRessourceId(), etat, decision, commentaire, champs);
+            } else if (surUnePI) {
+                decisionsPI.appliquer(rappel.getRessourceId(), rappel.getTypeRessource(),
+                        etat, decision, commentaire, champs);
             } else {
                 decisions.appliquer(rappel.getRessourceId(), etat, decision, commentaire, champs);
             }

@@ -2,6 +2,7 @@ package com.qualiapproche.common.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
@@ -17,10 +18,9 @@ import java.util.List;
 
 
 @Data
+@EqualsAndHashCode(callSuper = false)
 @AllArgsConstructor
 @NoArgsConstructor
-
-
 @SuperBuilder
 @Schema(description = "Exigence à satisfaire, tirée d'un texte réglementaire, d'une norme ou "
         + "d'un contrat, avec son échéance et l'état de sa conformité.")

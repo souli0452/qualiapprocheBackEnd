@@ -5,6 +5,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.MappedSuperclass;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -175,6 +176,7 @@ public class NonConformiteDto extends AuditEntityDto {
     private String delaisMiseOeuvre;
 
     @Schema(description = "Agents associés au traitement, en plus de celui qui en répond.")
+    @Builder.Default
     private Set<String> participants = new HashSet<>();
 
     // ---------------------------------------------------------------- avis du pilote et du RS

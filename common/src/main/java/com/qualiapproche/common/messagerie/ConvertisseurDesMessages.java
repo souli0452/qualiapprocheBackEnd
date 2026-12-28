@@ -35,7 +35,9 @@ public class ConvertisseurDesMessages extends MappingJackson2MessageConverter {
             Map.entry(AdressesMessagerie.TYPE_REMONTEE_DECLAREE, RemonteeDeclaree.class),
             Map.entry(AdressesMessagerie.TYPE_REMONTEE_TRAITEE, RemonteeTraitee.class),
             Map.entry(AdressesMessagerie.TYPE_ENJEU_MODIFIE, EnjeuModifie.class),
-            Map.entry(AdressesMessagerie.TYPE_RISQUE_LIE_MODIFIE, RisqueLieModifie.class));
+            Map.entry(AdressesMessagerie.TYPE_RISQUE_LIE_MODIFIE, RisqueLieModifie.class),
+            Map.entry(AdressesMessagerie.TYPE_PI_MODIFIEE, PartieInteresseeModifiee.class),
+            Map.entry(AdressesMessagerie.TYPE_EXIGENCE_PI_MODIFIEE, ExigencePIModifiee.class));
 
     private final ObjectMapper json;
 

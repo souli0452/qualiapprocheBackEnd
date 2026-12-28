@@ -60,6 +60,12 @@ public final class AdressesMessagerie {
     /** Le registre validé des enjeux d'une direction a changé : de contexte-service vers planification-service. */
     public static final String ENJEUX_MODIFIES = "qualisira.enjeux.modifies";
 
+    /** Une fiche PI ou une exigence a changé d'état : de contexte-service vers les consommateurs. */
+    public static final String PI_MODIFIES = "qualisira.pip.modifies";
+
+    public static final String TYPE_PI_MODIFIEE = "pi-modifiee";
+    public static final String TYPE_EXIGENCE_PI_MODIFIEE = "exigence-pi-modifiee";
+
     /** Ce qui arrive aux risques et opportunités liés à un enjeu : de planification-service vers contexte-service. */
     public static final String RISQUES_LIES = "qualisira.risques.lies";
 
@@ -106,6 +112,7 @@ public final class AdressesMessagerie {
             case "RESULTAT_MESURE", "RISQUE", "OPPORTUNITE", "ACTION_RISQUE", "ACTION_OPPORTUNITE" -> RAPPELS_PLANIFICATION;
             case "ENJEU", "ACTION_ENJEU" -> RAPPELS_CONTEXTE;
             case "PROGRAMME_AUDIT", "MODIFICATION_PROGRAMME", "RAPPORT_AUDIT" -> RAPPELS_EVALUATION;
+            case "PI_QUALIFICATION", "PI_REVUE", "PI_CONFLIT" -> RAPPELS_CONTEXTE;
             default -> null;
         };
     }

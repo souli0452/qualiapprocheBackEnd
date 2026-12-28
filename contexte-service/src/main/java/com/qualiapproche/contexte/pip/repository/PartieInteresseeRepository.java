@@ -29,4 +29,19 @@ public interface PartieInteresseeRepository extends JpaRepository<PartieInteress
 
     List<PartieInteressee> findByDirectionIdAndStatutAndDateProchainerRevueLessThanEqual(
             UUID directionId, StatutPI statut, LocalDate date);
+
+    /** Toutes directions confondues : revues périodiques échues (C7). */
+    List<PartieInteressee> findByStatutAndDateProchainerRevueLessThanEqual(StatutPI statut, LocalDate date);
+
+    /** Toutes directions confondues : par statut seul (C7). */
+    List<PartieInteressee> findByStatut(StatutPI statut);
+
+    // L13 — tableaux de bord : exclure les fiches archivées des compteurs
+    long countByDirectionIdAndArchiveFalse(UUID directionId);
+
+    long countByDirectionIdAndStatutAndArchiveFalse(UUID directionId, StatutPI statut);
+
+    long countByDirectionIdAndConfidentielTrueAndArchiveFalse(UUID directionId);
+
+    List<PartieInteressee> findByDirectionIdAndArchiveFalse(UUID directionId);
 }

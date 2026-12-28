@@ -50,7 +50,7 @@ public class CampagneRevueService {
         int totalParties = partiesIds.isBlank() ? 0
                 : (int) Arrays.stream(partiesIds.split(",")).filter(s -> !s.isBlank()).count();
         CampagneRevue campagne = CampagneRevue.builder()
-                .reference(numerotation.prochainCampagne())
+                .reference(numerotation.prochainCampagne(dir))
                 .annee(saisie.annee())
                 .cycle(saisie.cycle())
                 .dateDebut(saisie.dateDebut())

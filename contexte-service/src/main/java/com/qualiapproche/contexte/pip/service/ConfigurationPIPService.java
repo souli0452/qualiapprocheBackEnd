@@ -21,6 +21,10 @@ import java.util.stream.Collectors;
 @Service
 public class ConfigurationPIPService {
 
+    /** Seuils et fréquences de révision pour une direction (L2, L3). Valeurs ISO 9001 par défaut. */
+    public record Reglages(int seuilPertinente, int seuilAReexaminer,
+                           int freqHauteMois, int freqStandardMois, int freqNonPertinenteMois) { }
+
     private final ConfigurationPIPRepository configRepo;
     private final CriterePertinenceRepository critereRepo;
     private final CritereParDefaut critereParDefaut;
@@ -31,6 +35,14 @@ public class ConfigurationPIPService {
         this.configRepo = configRepo;
         this.critereRepo = critereRepo;
         this.critereParDefaut = critereParDefaut;
+    }
+
+    /** Retourne les réglages de la direction, ou les valeurs ISO 9001 par défaut. */
+    public Reglages reglages(UUID directionId) {
+        return configRepo.findByDirectionId(directionId)
+                .map(c -> new Reglages(c.getSeuilPertinente(), c.getSeuilAReexaminer(),
+                        c.getFreqHauteMois(), c.getFreqStandardMois(), c.getFreqNonPertinenteMois()))
+                .orElse(new Reglages(60, 40, 6, 12, 24));
     }
 
     @Transactional(readOnly = true)

@@ -10,7 +10,7 @@ spring:
   datasource:
     url: ${DB_URL_WORKFLOW:jdbc:postgresql://localhost:5432/bd_quali_sira_workflow}
     username: ${DB_USERNAME:postgres}
-    password: root
+    password: ${DB_PASSWORD}
     # Sous spring.datasource, où Hikari la lit : écrite sous spring.jpa, elle était ignorée, et chaque
     # service ouvrait 10 connexions — 70 pour la pile, contre max_connections = 100 sur PostgreSQL.
     hikari:
@@ -54,7 +54,7 @@ spring:
         registration:
           keycloak:
             client-id: ${KC_CLIENT_ID:quali-sira}
-            client-secret: dNQJQsoKafAvG5XvqPgFKY9DGG3lPhRT7P0XhKzQW0DBWa987FaJWmKW3tjpnrt7MzWZ5sLAC7cuWTMHhuHHfM
+            client-secret: ${KC_CLIENT_SECRET}
             authorization-grant-type: client_credentials
         provider:
           keycloak:

@@ -2,6 +2,7 @@ package com.qualiapproche.common.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
@@ -16,10 +17,9 @@ import java.util.List;
 
 
 @Data
+@EqualsAndHashCode(callSuper = false)
 @AllArgsConstructor
 @NoArgsConstructor
-
-
 @SuperBuilder
 @Schema(description = "Entité soumise à un audit — service, processus ou fournisseur — avec "
         + "l'objet du contrôle et ce qu'il a établi.")
