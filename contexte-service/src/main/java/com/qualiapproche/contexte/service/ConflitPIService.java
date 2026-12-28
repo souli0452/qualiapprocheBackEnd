@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Les conflits avec une partie intéressée ; celui qui requiert la direction ne se clôt pas sans sa décision. */
 @Service
 @RequiredArgsConstructor
 public class ConflitPIService {

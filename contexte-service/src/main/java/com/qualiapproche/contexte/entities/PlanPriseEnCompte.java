@@ -14,6 +14,7 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Une ligne du plan qui répond à une exigence. */
 @Entity
 @Table(name = "pip_plan_prise_en_compte",
         indexes = {

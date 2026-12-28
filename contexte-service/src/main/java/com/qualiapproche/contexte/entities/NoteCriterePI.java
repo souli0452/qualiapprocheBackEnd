@@ -11,6 +11,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.UUID;
 
+/** La note d'un critère dans une évaluation, avec le poids qu'il avait alors. */
 @Entity
 @Table(name = "pip_note_critere",
         indexes = {
@@ -38,7 +39,7 @@ public class NoteCriterePI extends AuditEntity {
     @Column(name = "poids", nullable = false)
     private int poids;
 
-    /** Note 1..5 */
+    /** Note de 1 à 4 */
     @Column(name = "note", nullable = false)
     private int note;
 

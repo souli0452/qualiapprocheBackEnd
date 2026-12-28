@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.UUID;
 
+/** Les critères posés à une direction qui n'a encore rien réglé ; ceux qu'elle a déjà restent tels quels. */
 @Component
 @RequiredArgsConstructor
 public class CritereParDefaut {

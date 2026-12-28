@@ -22,6 +22,7 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Ce que l'organisme décide pour une exigence, et ce qu'il en a réalisé. */
 @Entity
 @Table(name = "pip_prise_en_compte",
         uniqueConstraints = @UniqueConstraint(columnNames = {"direction_id", "exigence_id"}),

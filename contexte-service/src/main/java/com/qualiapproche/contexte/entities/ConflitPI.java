@@ -14,6 +14,7 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Un conflit avec une partie intéressée, tranché par la direction quand il le requiert. */
 @Entity
 @Table(name = "pip_conflit",
         indexes = {

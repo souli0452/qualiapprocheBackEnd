@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+/** Les liens d'une partie intéressée avec les enjeux, les risques et les opportunités, vérifiés à leur registre. */
 @Service
 @RequiredArgsConstructor
 public class LienPIService {

@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/** L'état du registre figé pour la revue de direction ; une synthèse par année et par cycle. */
 @Entity
 @Table(name = "pip_synthese_rdp",
         uniqueConstraints = @UniqueConstraint(columnNames = {"direction_id", "annee", "cycle"}),

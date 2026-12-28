@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/** Le registre des parties intéressées et la vie d'une fiche hors du circuit. */
 @Service
 @RequiredArgsConstructor
 public class PartieInteresseeService {

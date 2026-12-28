@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/** Les chiffres du registre ; les compteurs portent sur toute la direction, les listes sur les seules fiches visibles. */
 @Service
 @RequiredArgsConstructor
 public class StatistiquesPI {

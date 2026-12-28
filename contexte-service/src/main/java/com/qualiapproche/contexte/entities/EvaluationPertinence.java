@@ -13,6 +13,7 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Une évaluation de pertinence, gardée telle qu'elle a été rendue. */
 @Entity
 @Table(name = "pip_evaluation_pertinence",
         indexes = {

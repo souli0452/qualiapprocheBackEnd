@@ -20,6 +20,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Le réexamen d'une partie intéressée, avec la situation avant et après. */
 @Entity
 @Table(name = "pip_revue",
         indexes = {

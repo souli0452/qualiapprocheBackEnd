@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/** Un besoin ou une attente d'une partie intéressée (ISO 9001 §4.2). */
 @Entity
 @Table(name = "pip_exigence",
         indexes = {

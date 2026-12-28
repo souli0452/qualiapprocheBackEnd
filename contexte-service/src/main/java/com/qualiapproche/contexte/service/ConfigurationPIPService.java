@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/** Les réglages et les critères de pertinence, propres à chaque direction. */
 @Service
 @RequiredArgsConstructor
 public class ConfigurationPIPService {

@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+/** Les synthèses figées pour la revue de direction. */
 @Service
 @RequiredArgsConstructor
 public class SyntheseRDPIService {

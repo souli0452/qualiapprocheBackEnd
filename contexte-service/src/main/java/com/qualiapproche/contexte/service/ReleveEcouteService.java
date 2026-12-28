@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+/** Les relevés des échanges avec les parties intéressées. */
 @Service
 @RequiredArgsConstructor
 public class ReleveEcouteService {

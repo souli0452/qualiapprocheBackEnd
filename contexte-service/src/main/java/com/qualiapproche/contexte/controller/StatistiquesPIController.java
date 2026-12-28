@@ -16,9 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/** Les chiffres du registre des parties intéressées. */
+@Tag(name = "Parties intéressées — tableau de bord")
 @RestController
 @RequestMapping(UrlsPIP.STATISTIQUES)
-@Tag(name = "PIP - Statistiques & tableau de bord")
 @RequiredArgsConstructor
 public class StatistiquesPIController {
 

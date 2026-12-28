@@ -19,6 +19,7 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Une action proposée pour une partie intéressée ; elle passe en cours quand une action réelle la porte. */
 @Entity
 @Table(name = "pip_action_brouillon",
         indexes = {

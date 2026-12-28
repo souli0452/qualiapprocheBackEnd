@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Ce qui est décidé pour chaque exigence, et sa réalisation. */
 @Service
 @RequiredArgsConstructor
 public class PriseEnCompteService {

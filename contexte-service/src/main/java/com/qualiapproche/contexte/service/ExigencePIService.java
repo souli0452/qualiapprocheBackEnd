@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Map;
 import java.util.UUID;
 
+/** Les exigences des parties intéressées, et qui peut statuer sur chacune. */
 @Service
 @RequiredArgsConstructor
 public class ExigencePIService {

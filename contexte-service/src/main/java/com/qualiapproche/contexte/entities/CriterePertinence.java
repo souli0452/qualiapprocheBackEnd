@@ -15,6 +15,7 @@ import lombok.experimental.SuperBuilder;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/** Un critère de la grille de pertinence ; les poids des critères actifs totalisent 100. */
 @Entity
 @Table(name = "pip_critere_pertinence",
         indexes = {

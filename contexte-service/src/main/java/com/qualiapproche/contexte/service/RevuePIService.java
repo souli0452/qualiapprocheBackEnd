@@ -33,6 +33,7 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
 
+/** Le réexamen d'une partie intéressée, dont la conclusion revient sur sa fiche. */
 @Service
 @RequiredArgsConstructor
 public class RevuePIService {

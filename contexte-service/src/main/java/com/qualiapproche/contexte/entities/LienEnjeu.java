@@ -16,6 +16,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.UUID;
 
+/** Le lien d'une partie intéressée vers un enjeu ; le libellé est celui du jour où le lien a été posé. */
 @Entity
 @Table(name = "pip_lien_enjeu",
         uniqueConstraints = @UniqueConstraint(columnNames = {"direction_id", "partie_interessee_id", "enjeu_id"}),

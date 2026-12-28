@@ -9,6 +9,8 @@ import com.qualiapproche.contexte.dto.LienROSaisie;
 import com.qualiapproche.contexte.service.LienPIService;
 import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,6 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+/** Ce qui relie une partie intéressée aux enjeux, aux risques et aux opportunités. */
+@Tag(name = "Parties intéressées — liens")
 @RestController
 @RequestMapping(UrlsPIP.BASE + "/liens")
 @RequirePermissions(
@@ -38,12 +42,14 @@ public class LienPIController {
     private final LienPIService service;
     private final PermissionChecker perm;
 
+    @Operation(summary = "Les enjeux liés à une partie intéressée")
     @GetMapping("/enjeux")
     @PreAuthorize("@perm.canRead(this)")
     public List<LienEnjeuDto> liensEnjeux(@RequestParam UUID partieInteresseeId) {
         return service.liensEnjeux(partieInteresseeId);
     }
 
+    @Operation(summary = "Lier un enjeu ; son libellé et sa catégorie sont repris du registre")
     @PostMapping("/enjeux")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@perm.canCreate(this)")
@@ -51,6 +57,7 @@ public class LienPIController {
         return service.lierEnjeu(saisie);
     }
 
+    @Operation(summary = "Retirer le lien vers un enjeu")
     @DeleteMapping("/enjeux/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("@perm.canUpdate(this)")
@@ -58,12 +65,14 @@ public class LienPIController {
         service.supprimerLienEnjeu(id);
     }
 
+    @Operation(summary = "Les risques et opportunités liés à une partie intéressée")
     @GetMapping("/risques")
     @PreAuthorize("@perm.canRead(this)")
     public List<LienRODto> liensRO(@RequestParam UUID partieInteresseeId) {
         return service.liensRO(partieInteresseeId);
     }
 
+    @Operation(summary = "Lier un risque ou une opportunité ; typeRO vaut RISQUE ou OPPORTUNITE")
     @PostMapping("/risques")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@perm.canCreate(this)")
@@ -71,6 +80,7 @@ public class LienPIController {
         return service.lierRO(saisie);
     }
 
+    @Operation(summary = "Retirer le lien vers un risque ou une opportunité")
     @DeleteMapping("/risques/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("@perm.canUpdate(this)")

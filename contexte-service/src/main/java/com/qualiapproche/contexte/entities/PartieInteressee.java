@@ -29,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/** Une partie intéressée de l'organisme (ISO 9001 §4.2). */
 @Entity
 @Table(name = "pip_partie_interessee",
         indexes = {

@@ -22,9 +22,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+/** Les circuits de qualification, de revue et de conflit, et les décisions qui y sont prises. */
+@Tag(name = "Parties intéressées — circuit")
 @RestController
 @RequestMapping(UrlsPIP.CIRCUIT)
-@Tag(name = "PIP - Circuit workflow")
 @RequiredArgsConstructor
 public class WorkflowPIController {
 

@@ -13,6 +13,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.UUID;
 
+/** Le lien d'une partie intéressée vers un risque ou une opportunité, que tient le module Risques. */
 @Entity
 @Table(name = "pip_lien_ro",
         uniqueConstraints = @UniqueConstraint(columnNames = {"direction_id", "partie_interessee_id", "risque_opportunite_id"}),

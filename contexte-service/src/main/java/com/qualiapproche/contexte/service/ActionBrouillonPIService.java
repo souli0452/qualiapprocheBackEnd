@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+/** Les actions proposées pour une partie intéressée, jusqu'à leur rattachement à une action réelle. */
 @Service
 @RequiredArgsConstructor
 public class ActionBrouillonPIService {

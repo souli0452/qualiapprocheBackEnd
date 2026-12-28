@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
+/** Les campagnes de revue ; la clôture d'une revue fait avancer celle qui est en cours. */
 @Service
 @RequiredArgsConstructor
 public class CampagneRevueService {

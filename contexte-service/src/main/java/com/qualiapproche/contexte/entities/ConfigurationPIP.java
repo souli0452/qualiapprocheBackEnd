@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/** Les réglages du module pour une direction ; une seule ligne par direction. */
 @Entity
 @Table(name = "pip_configuration",
         indexes = {

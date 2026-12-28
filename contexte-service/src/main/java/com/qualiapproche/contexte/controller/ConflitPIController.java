@@ -8,6 +8,8 @@ import com.qualiapproche.contexte.dto.ConflitSaisie;
 import com.qualiapproche.contexte.service.ConflitPIService;
 import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
+/** Les conflits avec une partie intéressée, de leur signalement à leur clôture. */
+@Tag(name = "Parties intéressées — conflits")
 @RestController
 @RequestMapping(UrlsPIP.CONFLITS)
 @RequirePermissions(
@@ -36,12 +40,14 @@ public class ConflitPIController {
     private final ConflitPIService service;
     private final PermissionChecker perm;
 
+    @Operation(summary = "Les conflits de la direction")
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")
     public Page<ConflitPIDto> lister(Pageable pageable) {
         return service.lister(pageable);
     }
 
+    @Operation(summary = "Signaler un conflit, en disant s'il demande l'arbitrage de la direction")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@perm.canCreate(this)")
@@ -49,12 +55,14 @@ public class ConflitPIController {
         return service.signaler(saisie);
     }
 
+    @Operation(summary = "Rendre l'arbitrage, au nom de la personne connectée")
     @PostMapping("/{id}/arbitrer")
     @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.ARBITRAGE + "')")
     public ConflitPIDto arbitrer(@PathVariable UUID id, @Valid @RequestBody ArbitrageSaisie saisie) {
         return service.arbitrer(id, saisie);
     }
 
+    @Operation(summary = "Clôturer un conflit, une fois arbitré s'il devait l'être")
     @PostMapping("/{id}/cloturer")
     // La clôture relève de la gestion : le service exige d'abord l'arbitrage quand il est requis.
     @PreAuthorize("@perm.detient('" + PermissionsPartiesInteressees.GESTION + "', '" + PermissionsPartiesInteressees.ARBITRAGE + "')")

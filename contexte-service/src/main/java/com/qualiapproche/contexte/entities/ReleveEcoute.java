@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/** Un échange avec une partie intéressée, et ce qui en ressort. */
 @Entity
 @Table(name = "pip_releve_ecoute",
         indexes = {

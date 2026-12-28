@@ -17,6 +17,7 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Une campagne de revue ; elle se termine d'elle-même quand toutes ses fiches sont revues. */
 @Entity
 @Table(name = "pip_campagne_revue",
         indexes = {

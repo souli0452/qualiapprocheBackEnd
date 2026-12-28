@@ -7,6 +7,8 @@ import com.qualiapproche.contexte.dto.ReleveEcouteSaisie;
 import com.qualiapproche.contexte.service.ReleveEcouteService;
 import com.qualiapproche.contexte.utils.PermissionsPartiesInteressees;
 import com.qualiapproche.contexte.utils.UrlsPIP;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
+/** Les échanges avec les parties intéressées, et ce qui en ressort. */
+@Tag(name = "Parties intéressées — relevés d'écoute")
 @RestController
 @RequestMapping(UrlsPIP.RELEVES)
 @RequirePermissions(
@@ -36,24 +40,28 @@ public class ReleveEcouteController {
     private final ReleveEcouteService service;
     private final PermissionChecker perm;
 
+    @Operation(summary = "Les relevés d'écoute de la direction")
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")
     public Page<ReleveEcouteDto> lister(Pageable pageable) {
         return service.lister(pageable);
     }
 
+    @Operation(summary = "Les relevés d'écoute d'une partie intéressée")
     @GetMapping("/par-pi")
     @PreAuthorize("@perm.canRead(this)")
     public Page<ReleveEcouteDto> listerParPI(@RequestParam UUID partieInteresseeId, Pageable pageable) {
         return service.listerParPI(partieInteresseeId, pageable);
     }
 
+    @Operation(summary = "Lire un relevé d'écoute")
     @GetMapping("/{id}")
     @PreAuthorize("@perm.canRead(this)")
     public ReleveEcouteDto lire(@PathVariable UUID id) {
         return service.lire(id);
     }
 
+    @Operation(summary = "Consigner un échange, en brouillon")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@perm.canCreate(this)")
@@ -61,12 +69,14 @@ public class ReleveEcouteController {
         return service.creer(saisie);
     }
 
+    @Operation(summary = "Valider un relevé en brouillon")
     @PostMapping("/{id}/valider")
     @PreAuthorize("@perm.canUpdate(this)")
     public ReleveEcouteDto valider(@PathVariable UUID id) {
         return service.valider(id);
     }
 
+    @Operation(summary = "Archiver un relevé")
     @PostMapping("/{id}/archiver")
     @PreAuthorize("@perm.canUpdate(this)")
     public ReleveEcouteDto archiver(@PathVariable UUID id) {

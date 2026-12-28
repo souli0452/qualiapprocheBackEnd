@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** Les lignes du plan qui répond aux exigences. */
 @Service
 @RequiredArgsConstructor
 public class PlanPriseEnCompteService {

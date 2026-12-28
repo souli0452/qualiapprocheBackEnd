@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/** Le score de pertinence d'une partie intéressée, d'après les notes données aux critères. */
 @Component
 public class CalculPertinence {
 
