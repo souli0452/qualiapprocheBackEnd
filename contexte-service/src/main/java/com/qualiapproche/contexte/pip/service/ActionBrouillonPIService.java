@@ -8,6 +8,7 @@ import com.qualiapproche.contexte.pip.entities.ActionBrouillonPI;
 import com.qualiapproche.contexte.pip.enumeration.StatutActionPI;
 import com.qualiapproche.contexte.pip.repository.ActionBrouillonPIRepository;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -17,18 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class ActionBrouillonPIService {
 
     private final ActionBrouillonPIRepository repo;
     private final NumerotationPI numerotation;
     private final PartieInteresseeRepository piRepo;
-
-    public ActionBrouillonPIService(ActionBrouillonPIRepository repo, NumerotationPI numerotation,
-                                    PartieInteresseeRepository piRepo) {
-        this.repo = repo;
-        this.numerotation = numerotation;
-        this.piRepo = piRepo;
-    }
 
     @Transactional(readOnly = true)
     public Page<ActionBrouillonDto> listerParPI(UUID partieInteresseeId, Pageable pageable) {
@@ -46,7 +41,7 @@ public class ActionBrouillonPIService {
     @Transactional
     public ActionBrouillonDto creer(ActionBrouillonSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        // L11 — vérifier que la PI appartient bien à la direction courante
+        // Vérifier que la PI appartient bien à la direction courante
         piRepo.findById(saisie.partieInteresseeId())
                 .filter(p -> dir.equals(p.getDirectionId()))
                 .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));

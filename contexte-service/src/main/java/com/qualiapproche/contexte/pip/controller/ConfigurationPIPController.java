@@ -8,6 +8,7 @@ import com.qualiapproche.contexte.pip.dto.CriterePertinenceDto;
 import com.qualiapproche.contexte.pip.dto.CriterePertinenceSaisie;
 import com.qualiapproche.contexte.pip.service.ConfigurationPIPService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,15 +25,11 @@ import java.util.List;
         create = {PermissionsPIP.PI_CONFIG},
         update = {PermissionsPIP.PI_CONFIG},
         read   = {PermissionsPIP.PI_READ})
+@RequiredArgsConstructor
 public class ConfigurationPIPController {
 
     private final ConfigurationPIPService service;
     private final PermissionChecker perm;
-
-    public ConfigurationPIPController(ConfigurationPIPService service, PermissionChecker perm) {
-        this.service = service;
-        this.perm = perm;
-    }
 
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")

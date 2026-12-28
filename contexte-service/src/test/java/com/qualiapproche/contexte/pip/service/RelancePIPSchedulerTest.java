@@ -27,7 +27,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * L4, C7 — Scheduler PIP : verrou, cron externalisé, dateEcheance.
+ * Scheduler PIP : verrou, cron externalisé, dateEcheance.
  */
 @ExtendWith(MockitoExtension.class)
 class RelancePIPSchedulerTest {
@@ -55,7 +55,7 @@ class RelancePIPSchedulerTest {
     }
 
     // -------------------------------------------------------------------------
-    // L4 — revues périodiques
+    // Revues périodiques
     // -------------------------------------------------------------------------
 
     @Test
@@ -64,9 +64,9 @@ class RelancePIPSchedulerTest {
         LocalDate hier = LocalDate.now().minusDays(1);
         PartieInteressee pi = piAvecStatut(StatutPI.PERTINENTE);
         pi.setDateProchainerRevue(hier);
-        when(piRepo.findByStatutAndDateProchainerRevueLessThanEqual(StatutPI.PERTINENTE, LocalDate.now()))
+        when(piRepo.findByStatutAndArchiveFalseAndDateProchainerRevueLessThanEqual(StatutPI.PERTINENTE, LocalDate.now()))
                 .thenReturn(List.of(pi));
-        when(piRepo.findByStatut(StatutPI.A_REEXAMINER)).thenReturn(List.of());
+        when(piRepo.findByStatutAndArchiveFalse(StatutPI.A_REEXAMINER)).thenReturn(List.of());
 
         scheduler.relancerRevuesPeriodiques(LocalDate.now());
 
@@ -77,8 +77,8 @@ class RelancePIPSchedulerTest {
     @DisplayName("PI A_REEXAMINER → rappel envoye")
     void piAReexaminer_rappelEnvoye() {
         PartieInteressee pi = piAvecStatut(StatutPI.A_REEXAMINER);
-        when(piRepo.findByStatutAndDateProchainerRevueLessThanEqual(any(), any())).thenReturn(List.of());
-        when(piRepo.findByStatut(StatutPI.A_REEXAMINER)).thenReturn(List.of(pi));
+        when(piRepo.findByStatutAndArchiveFalseAndDateProchainerRevueLessThanEqual(any(), any())).thenReturn(List.of());
+        when(piRepo.findByStatutAndArchiveFalse(StatutPI.A_REEXAMINER)).thenReturn(List.of(pi));
 
         scheduler.relancerRevuesPeriodiques(LocalDate.now());
 
@@ -86,7 +86,7 @@ class RelancePIPSchedulerTest {
     }
 
     // -------------------------------------------------------------------------
-    // L4 — echéances exigences via dateEcheance (non dateApplication)
+    // Echéances exigences via dateEcheance (non dateApplication)
     // -------------------------------------------------------------------------
 
     @Test
@@ -96,7 +96,7 @@ class RelancePIPSchedulerTest {
         LocalDate horizon = aujourd_hui.plusDays(7);
         ExigencePI e = exigenceAvecStatut(StatutExigence.RETENUE);
         e.setDateEcheance(aujourd_hui.plusDays(3));
-        when(exiRepo.findByStatutAndDateEcheanceLessThanEqual(StatutExigence.RETENUE, horizon))
+        when(exiRepo.aRelancer(StatutExigence.RETENUE, horizon))
                 .thenReturn(List.of(e));
 
         scheduler.relancerEcheancesExigences(aujourd_hui);

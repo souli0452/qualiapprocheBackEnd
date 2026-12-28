@@ -8,6 +8,7 @@ import com.qualiapproche.contexte.pip.dto.LienRODto;
 import com.qualiapproche.contexte.pip.dto.LienROSaisie;
 import com.qualiapproche.contexte.pip.service.LienPIService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,15 +30,11 @@ import java.util.UUID;
         create = {PermissionsPIP.PI_SUBMIT},
         update = {PermissionsPIP.PI_SUBMIT},
         read   = {PermissionsPIP.PI_READ})
+@RequiredArgsConstructor
 public class LienPIController {
 
     private final LienPIService service;
     private final PermissionChecker perm;
-
-    public LienPIController(LienPIService service, PermissionChecker perm) {
-        this.service = service;
-        this.perm = perm;
-    }
 
     @GetMapping("/enjeux")
     @PreAuthorize("@perm.canRead(this)")

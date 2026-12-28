@@ -9,6 +9,7 @@ import com.qualiapproche.contexte.pip.service.ConfigurationPIPService;
 import com.qualiapproche.contexte.pip.service.DecisionsDuCircuitPI;
 import com.qualiapproche.contexte.pip.service.NotificationPIService;
 import com.qualiapproche.contexte.pip.service.WorkflowPIFacade;
+import com.qualiapproche.contexte.service.Journal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,14 +30,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * C2, C3, L1, L6 — Circuit unique de validation des PI.
+ * Circuit unique de validation des PI.
  *
  * <p>Vérifie que :</p>
  * <ul>
- *   <li>WorkflowPIFacade utilise les types réels du moteur (C2)</li>
- *   <li>AdressesMessagerie route les types PI vers RAPPELS_CONTEXTE (C2)</li>
- *   <li>DecisionsDuCircuitPI applique les décisions du circuit (C3)</li>
- *   <li>L'évaluation de pertinence est refusée sur une fiche validée ou archivée (L6)</li>
+ *   <li>WorkflowPIFacade utilise les types réels du moteur</li>
+ *   <li>AdressesMessagerie route les types PI vers RAPPELS_CONTEXTE</li>
+ *   <li>DecisionsDuCircuitPI applique les décisions du circuit</li>
+ *   <li>L'évaluation de pertinence est refusée sur une fiche validée ou archivée</li>
  * </ul>
  */
 @ExtendWith(MockitoExtension.class)
@@ -50,17 +52,20 @@ class CircuitValidationPITest {
     @Mock
     ConfigurationPIPService configService;
 
+    @Mock
+    Journal journal;
+
     DecisionsDuCircuitPI service;
 
     @BeforeEach
     void setup() {
         lenient().when(configService.reglages(any()))
                  .thenReturn(new ConfigurationPIPService.Reglages(60, 40, 6, 12, 24));
-        service = new DecisionsDuCircuitPI(depot, notifications, configService);
+        service = new DecisionsDuCircuitPI(depot, notifications, configService, journal);
     }
 
     // -------------------------------------------------------------------------
-    // C2 — Types du circuit alignés sur le moteur
+    // Types du circuit alignés sur le moteur
     // -------------------------------------------------------------------------
 
     @Test
@@ -93,7 +98,7 @@ class CircuitValidationPITest {
     }
 
     // -------------------------------------------------------------------------
-    // C3 — Décisions du circuit appliquées à la fiche PI
+    // Décisions du circuit appliquées à la fiche PI
     // -------------------------------------------------------------------------
 
     @Test
@@ -155,6 +160,44 @@ class CircuitValidationPITest {
     }
 
     @Test
+    @DisplayName("Un refus qui achève le circuit rejette la fiche et garde le motif : il ne la valide pas")
+    void refusFinal_rejette() {
+        PartieInteressee pi = piAvecStatut(StatutPI.A_VALIDER);
+        pi.setPertinence(Pertinence.PERTINENTE);
+        when(depot.findById(pi.getId())).thenReturn(Optional.of(pi));
+
+        service.appliquer(pi.getId(), WorkflowPIFacade.TYPE_PI, null, "REJETE", "Doublon de PI-2026-003", Map.of());
+
+        assertThat(pi.getStatut()).isEqualTo(StatutPI.REJETEE);
+        assertThat(pi.getMotifRejet()).isEqualTo("Doublon de PI-2026-003");
+        assertThat(pi.getDateProchainerRevue()).isNull();
+    }
+
+    @Test
+    @DisplayName("Un circuit achevé sans évaluation rend la fiche à l'analyse au lieu de la bloquer")
+    void sansEvaluation_revientALAnalyse() {
+        PartieInteressee pi = piAvecStatut(StatutPI.A_VALIDER);
+        when(depot.findById(pi.getId())).thenReturn(Optional.of(pi));
+
+        service.appliquer(pi.getId(), WorkflowPIFacade.TYPE_PI, null, "APPROUVE", null, Map.of());
+
+        assertThat(pi.getStatut()).isEqualTo(StatutPI.EN_ANALYSE);
+    }
+
+    @Test
+    @DisplayName("Une revue qui confirme le statut repousse l'échéance, sans annoncer de changement")
+    void revueConfirmee_repousseLEcheance() {
+        PartieInteressee pi = piAvecStatut(StatutPI.A_REEXAMINER);
+        pi.setPertinence(Pertinence.A_REEXAMINER);
+        when(depot.findById(pi.getId())).thenReturn(Optional.of(pi));
+
+        service.appliquer(pi.getId(), WorkflowPIFacade.TYPE_PI_REVUE, null, "APPROUVE", null, Map.of());
+
+        assertThat(pi.getDateProchainerRevue()).isEqualTo(LocalDate.now().plusMonths(12));
+        verify(notifications, never()).notifierChangementStatut(any(), any());
+    }
+
+    @Test
     @DisplayName("PI inconnue en base → rappel ignoré sans exception")
     void rappelIgnoreSiPIInconnue() {
         UUID idInconnu = UUID.randomUUID();
@@ -181,7 +224,7 @@ class CircuitValidationPITest {
     }
 
     // -------------------------------------------------------------------------
-    // L6 — Transitions de statut : StatutPI.lire()
+    // Transitions de statut : StatutPI.lire()
     // -------------------------------------------------------------------------
 
     @Test

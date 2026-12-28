@@ -5,6 +5,7 @@ import com.qualiapproche.contexte.pip.dto.PartieInteresseeResumeDto;
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
 import com.qualiapproche.contexte.pip.repository.ExigencePIRepository;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,15 +15,11 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class FournisseurPI implements IFournisseurPI {
 
     private final PartieInteresseeRepository piRepo;
     private final ExigencePIRepository exiRepo;
-
-    public FournisseurPI(PartieInteresseeRepository piRepo, ExigencePIRepository exiRepo) {
-        this.piRepo = piRepo;
-        this.exiRepo = exiRepo;
-    }
 
     @Override
     @Transactional(readOnly = true)

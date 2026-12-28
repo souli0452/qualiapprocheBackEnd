@@ -2,6 +2,7 @@ package com.qualiapproche.contexte.pip.service;
 
 import com.qualiapproche.contexte.pip.entities.SerieNumero;
 import com.qualiapproche.contexte.pip.repository.SerieNumeroPIRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,13 +11,10 @@ import java.time.Year;
 import java.util.UUID;
 
 @Component
+@RequiredArgsConstructor
 public class NumerotationPI {
 
     private final SerieNumeroPIRepository serieRepo;
-
-    public NumerotationPI(SerieNumeroPIRepository serieRepo) {
-        this.serieRepo = serieRepo;
-    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public String prochainPI(UUID directionId) {

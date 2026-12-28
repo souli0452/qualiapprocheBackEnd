@@ -2,6 +2,7 @@ package com.qualiapproche.contexte.pip.service;
 
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.contexte.pip.dto.PlanPriseEnCompteDto;
 import com.qualiapproche.contexte.pip.dto.PlanSaisie;
 import com.qualiapproche.contexte.pip.entities.ExigencePI;
 import com.qualiapproche.contexte.pip.entities.PartieInteressee;
@@ -9,6 +10,7 @@ import com.qualiapproche.contexte.pip.entities.PlanPriseEnCompte;
 import com.qualiapproche.contexte.pip.repository.ExigencePIRepository;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
 import com.qualiapproche.contexte.pip.repository.PlanPriseEnCompteRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -19,28 +21,21 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class PlanPriseEnCompteService {
 
     private final PlanPriseEnCompteRepository planRepo;
     private final ExigencePIRepository exiRepo;
     private final PartieInteresseeRepository piRepo;
 
-    public PlanPriseEnCompteService(PlanPriseEnCompteRepository planRepo,
-                                    ExigencePIRepository exiRepo,
-                                    PartieInteresseeRepository piRepo) {
-        this.planRepo = planRepo;
-        this.exiRepo = exiRepo;
-        this.piRepo = piRepo;
-    }
-
     @Transactional(readOnly = true)
-    public Page<PlanPriseEnCompte> lister(Pageable pageable) {
+    public Page<PlanPriseEnCompteDto> lister(Pageable pageable) {
         UUID dir = DirectionCourante.exiger();
-        return planRepo.findByDirectionId(dir, pageable);
+        return planRepo.findByDirectionId(dir, pageable).map(PlanPriseEnCompteDto::de);
     }
 
     @Transactional
-    public PlanPriseEnCompte creer(PlanSaisie saisie) {
+    public PlanPriseEnCompteDto creer(PlanSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
         ExigencePI exi = exiRepo.findById(saisie.exigenceId())
                 .filter(e -> dir.equals(e.getDirectionId()))
@@ -60,17 +55,17 @@ public class PlanPriseEnCompteService {
                 .realise(false)
                 .observations(saisie.observations())
                 .build();
-        return planRepo.save(plan);
+        return PlanPriseEnCompteDto.de(planRepo.save(plan));
     }
 
     @Transactional
-    public PlanPriseEnCompte marquerRealise(UUID id) {
+    public PlanPriseEnCompteDto marquerRealise(UUID id) {
         UUID dir = DirectionCourante.exiger();
         PlanPriseEnCompte plan = planRepo.findById(id)
                 .filter(p -> dir.equals(p.getDirectionId()))
                 .orElseThrow(() -> new BusinessException("Plan introuvable", HttpStatus.NOT_FOUND));
         plan.setRealise(true);
         plan.setDateRealisation(LocalDate.now());
-        return planRepo.save(plan);
+        return PlanPriseEnCompteDto.de(planRepo.save(plan));
     }
 }

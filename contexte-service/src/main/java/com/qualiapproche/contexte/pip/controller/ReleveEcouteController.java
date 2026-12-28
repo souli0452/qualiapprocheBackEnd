@@ -6,6 +6,7 @@ import com.qualiapproche.contexte.pip.dto.ReleveEcouteDto;
 import com.qualiapproche.contexte.pip.dto.ReleveEcouteSaisie;
 import com.qualiapproche.contexte.pip.service.ReleveEcouteService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -27,15 +28,11 @@ import java.util.UUID;
         create = {PermissionsPIP.PI_MONITOR},
         update = {PermissionsPIP.PI_MONITOR},
         read   = {PermissionsPIP.PI_READ})
+@RequiredArgsConstructor
 public class ReleveEcouteController {
 
     private final ReleveEcouteService service;
     private final PermissionChecker perm;
-
-    public ReleveEcouteController(ReleveEcouteService service, PermissionChecker perm) {
-        this.service = service;
-        this.perm = perm;
-    }
 
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")

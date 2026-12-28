@@ -50,6 +50,15 @@ public class Organisme {
         return nom(fiche);
     }
 
+    /** La personne retenue : celle qu'on demande, vérifiée auprès de l'annuaire ; sinon celle qui est en place. */
+    public UUID personneRetenue(UUID demandee, UUID enPlace) {
+        if (demandee == null || demandee.equals(enPlace)) {
+            return enPlace;
+        }
+        exigerPersonne(demandee.toString());
+        return demandee;
+    }
+
     /** Le nom d'une personne déjà désignée, ou {@code null} : il ne manquera que l'affichage. */
     public String nomOuRien(String utilisateurId) {
         try {

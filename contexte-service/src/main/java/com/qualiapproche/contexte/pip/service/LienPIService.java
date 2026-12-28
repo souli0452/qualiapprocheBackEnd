@@ -11,6 +11,7 @@ import com.qualiapproche.contexte.pip.entities.LienRO;
 import com.qualiapproche.contexte.pip.repository.LienEnjeuRepository;
 import com.qualiapproche.contexte.pip.repository.LienRORepository;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,18 +20,12 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class LienPIService {
 
     private final LienEnjeuRepository lienEnjeuRepo;
     private final LienRORepository lienRORepo;
     private final PartieInteresseeRepository piRepo;
-
-    public LienPIService(LienEnjeuRepository lienEnjeuRepo, LienRORepository lienRORepo,
-                         PartieInteresseeRepository piRepo) {
-        this.lienEnjeuRepo = lienEnjeuRepo;
-        this.lienRORepo = lienRORepo;
-        this.piRepo = piRepo;
-    }
 
     @Transactional(readOnly = true)
     public List<LienEnjeuDto> liensEnjeux(UUID partieInteresseeId) {
@@ -42,7 +37,7 @@ public class LienPIService {
     @Transactional
     public LienEnjeuDto lierEnjeu(LienEnjeuSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        // L11 — vérifier que la PI appartient bien à la direction courante
+        // Vérifier que la PI appartient bien à la direction courante
         piRepo.findById(saisie.partieInteresseeId())
                 .filter(p -> dir.equals(p.getDirectionId()))
                 .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));
@@ -81,7 +76,7 @@ public class LienPIService {
     @Transactional
     public LienRODto lierRO(LienROSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        // L11 — vérifier que la PI appartient bien à la direction courante
+        // Vérifier que la PI appartient bien à la direction courante
         piRepo.findById(saisie.partieInteresseeId())
                 .filter(p -> dir.equals(p.getDirectionId()))
                 .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));

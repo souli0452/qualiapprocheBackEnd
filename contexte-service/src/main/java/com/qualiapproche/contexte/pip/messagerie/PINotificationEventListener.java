@@ -9,11 +9,13 @@ import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
+/**
+ * Dépose les courriels du module dans la transaction du geste qui les motive : un geste annulé
+ * n'annonce rien, et la boîte d'envoi se charge du reste. Déposés après la validation, ils
+ * n'étaient jamais écrits en base.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -23,8 +25,7 @@ public class PINotificationEventListener {
     private final PartieInteresseeRepository piRepo;
     private final ExigencePIRepository exiRepo;
 
-    @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @EventListener
     public void surChangementStatut(PIStatutChangeEvent event) {
         piRepo.findById(event.piId()).ifPresentOrElse(pi -> {
             if (event.statut() == StatutPI.EN_ANALYSE) {
@@ -39,14 +40,12 @@ public class PINotificationEventListener {
         }, () -> log.warn("PI {} introuvable lors de la notification de statut.", event.piId()));
     }
 
-    @Async
     @EventListener
     public void surEcheanceExigence(ExigenceEcheanceEvent event) {
         exiRepo.findById(event.exigenceId()).ifPresent(exi ->
                 notifications.notifierEcheanceExigence(exi, event.joursRestants(), event.lien()));
     }
 
-    @Async
     @EventListener
     public void surRevue(PIRevueEvent event) {
         piRepo.findById(event.piId()).ifPresent(pi ->

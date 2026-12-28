@@ -19,4 +19,6 @@ public record ExigenceCreationSaisie(
         @Size(max = 300) String referenceTexte,
         LocalDate dateEcheance,
         PrioriteExigence priorite,
-        String observations) { }
+        String observations,
+        // La personne qui répond de l'exigence et reçoit ses rappels ; à défaut, celle de la partie intéressée.
+        UUID responsableExigenceId) { }

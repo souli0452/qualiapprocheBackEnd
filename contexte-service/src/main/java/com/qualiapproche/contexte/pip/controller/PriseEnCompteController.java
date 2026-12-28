@@ -7,6 +7,7 @@ import com.qualiapproche.contexte.pip.dto.PriseEnCompteSaisie;
 import com.qualiapproche.contexte.pip.enumeration.NiveauSatisfaction;
 import com.qualiapproche.contexte.pip.service.PriseEnCompteService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -29,15 +30,11 @@ import java.util.UUID;
         create = {PermissionsPIP.PI_SUBMIT},
         update = {PermissionsPIP.PI_SUBMIT, PermissionsPIP.PI_VALIDATE},
         read   = {PermissionsPIP.PI_READ})
+@RequiredArgsConstructor
 public class PriseEnCompteController {
 
     private final PriseEnCompteService service;
     private final PermissionChecker perm;
-
-    public PriseEnCompteController(PriseEnCompteService service, PermissionChecker perm) {
-        this.service = service;
-        this.perm = perm;
-    }
 
     @GetMapping("/par-pi")
     @PreAuthorize("@perm.canRead(this)")

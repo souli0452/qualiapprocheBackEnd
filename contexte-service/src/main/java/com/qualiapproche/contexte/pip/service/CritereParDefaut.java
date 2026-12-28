@@ -2,12 +2,14 @@ package com.qualiapproche.contexte.pip.service;
 
 import com.qualiapproche.contexte.pip.entities.CriterePertinence;
 import com.qualiapproche.contexte.pip.repository.CriterePertinenceRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.UUID;
 
 @Component
+@RequiredArgsConstructor
 public class CritereParDefaut {
 
     // code, libelle, aide, poids, determinant, ordre
@@ -31,10 +33,6 @@ public class CritereParDefaut {
     );
 
     private final CriterePertinenceRepository repo;
-
-    public CritereParDefaut(CriterePertinenceRepository repo) {
-        this.repo = repo;
-    }
 
     public void initialiserPourDirection(UUID directionId) {
         for (Object[] d : DEFAUTS) {

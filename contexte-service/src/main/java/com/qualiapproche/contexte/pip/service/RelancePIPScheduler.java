@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * Rappels périodiques des revues PI et des échéances d'exigences.
- * Modèle : {@link com.qualiapproche.contexte.job.RondeDesActions} (C7).
+ * Modèle : {@link com.qualiapproche.contexte.job.RondeDesActions}.
  */
 @Slf4j
 @Component
@@ -39,14 +39,14 @@ public class RelancePIPScheduler {
     }
 
     void relancerRevuesPeriodiques(LocalDate jour) {
-        for (PartieInteressee pi : piRepo.findByStatutAndDateProchainerRevueLessThanEqual(StatutPI.PERTINENTE, jour)) {
+        for (PartieInteressee pi : piRepo.findByStatutAndArchiveFalseAndDateProchainerRevueLessThanEqual(StatutPI.PERTINENTE, jour)) {
             try {
                 transactions.executeWithoutResult(t -> notificationService.notifierRevueEchue(pi));
             } catch (RuntimeException e) {
                 log.error("Rappel de revue PI {} impossible : {}", pi.getId(), e.getMessage());
             }
         }
-        for (PartieInteressee pi : piRepo.findByStatut(StatutPI.A_REEXAMINER)) {
+        for (PartieInteressee pi : piRepo.findByStatutAndArchiveFalse(StatutPI.A_REEXAMINER)) {
             try {
                 transactions.executeWithoutResult(t -> notificationService.notifierRevueEchue(pi));
             } catch (RuntimeException e) {
@@ -63,7 +63,7 @@ public class RelancePIPScheduler {
 
     void relancerEcheancesExigences(LocalDate jour) {
         LocalDate horizon = jour.plusDays(JOURS_AVANT_ECHEANCE);
-        List<ExigencePI> exigences = exiRepo.findByStatutAndDateEcheanceLessThanEqual(StatutExigence.RETENUE, horizon);
+        List<ExigencePI> exigences = exiRepo.aRelancer(StatutExigence.RETENUE, horizon);
         for (ExigencePI exigence : exigences) {
             try {
                 transactions.executeWithoutResult(t -> notificationService.notifierEcheanceExigence(exigence));

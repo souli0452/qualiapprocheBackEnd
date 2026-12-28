@@ -25,6 +25,8 @@ import lombok.experimental.SuperBuilder;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -168,9 +170,45 @@ public class PartieInteressee extends AuditEntity {
         return statut != null && statut.modifiable() && !archive;
     }
 
+    /** Le pouvoir et l'intérêt notés, et ce qu'ils proposent ; un choix fait à la main est conservé. */
+    public void situer(int nouveauPouvoir, int nouvelInteret) {
+        boolean dejaSituee = pouvoir != null && interet != null;
+        if (strategieRelation == null || dejaSituee && strategieRelation == StrategieRelation.proposee(pouvoir, interet)) {
+            strategieRelation = StrategieRelation.proposee(nouveauPouvoir, nouvelInteret);
+        }
+        if (priorite == null || dejaSituee && priorite == Priorite.proposee(pouvoir, interet)) {
+            priorite = Priorite.proposee(nouveauPouvoir, nouvelInteret);
+        }
+        this.pouvoir = nouveauPouvoir;
+        this.interet = nouvelInteret;
+    }
+
+    /** Ce que le journal compare d'une modification à l'autre. */
+    public Map<String, Object> releve() {
+        Map<String, Object> releve = new LinkedHashMap<>();
+        releve.put("denomination", denomination);
+        releve.put("acronyme", acronyme);
+        releve.put("secteurActivite", secteurActivite);
+        releve.put("pays", pays);
+        releve.put("siteWeb", siteWeb);
+        releve.put("coordonnees", coordonnees);
+        releve.put("interlocuteur", interlocuteur);
+        releve.put("confidentiel", confidentiel);
+        releve.put("responsableId", responsableId);
+        releve.put("responsableSurveillanceId", responsableSurveillanceId);
+        releve.put("strategieRelation", strategieRelation);
+        releve.put("priorite", priorite);
+        releve.put("score", score == null ? null : score.stripTrailingZeros().toPlainString());
+        releve.put("pertinence", pertinence);
+        releve.put("statut", statut);
+        releve.put("dateProchaineRevue", dateProchainerRevue);
+        releve.put("observations", observations);
+        return releve;
+    }
+
     /**
      * Applique le résultat d'une évaluation de pertinence.
-     * Seuils configurables (L2) : PERTINENTE ≥ seuilPertinente, A_REEXAMINER ≥ seuilAReexaminer.
+     * Seuils configurables : PERTINENTE ≥ seuilPertinente, A_REEXAMINER ≥ seuilAReexaminer.
      */
     public void qualifier(BigDecimal scoreCalcule, boolean pertinenteDeDroit,
                           int seuilPertinente, int seuilAReexaminer) {

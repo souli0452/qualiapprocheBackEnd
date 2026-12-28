@@ -71,8 +71,15 @@ public class RappelsDuCircuit {
             if (surUneAction) {
                 actions.surDecision(rappel.getRessourceId(), etat, decision, commentaire, champs);
             } else if (surUnePI) {
+                if (etat == null && "EN_COURS".equals(texte(contenu.get("status")))) {
+                    // Étape introuvable au moteur : sans état, on croirait à tort le circuit achevé.
+                    log.warn("Rappel {} écarté : l'étape atteinte par la fiche {} est inconnue.", identifiant, rappel.getRessourceId());
+                    return;
+                }
+                // La nature de la décision, non son code : l'administrateur renomme les actions à sa guise.
+                String nature = texte(contenu.get("natureDecision"));
                 decisionsPI.appliquer(rappel.getRessourceId(), rappel.getTypeRessource(),
-                        etat, decision, commentaire, champs);
+                        etat, nature == null ? decision : nature, commentaire, champs);
             } else {
                 decisions.appliquer(rappel.getRessourceId(), etat, decision, commentaire, champs);
             }

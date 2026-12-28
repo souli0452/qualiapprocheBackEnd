@@ -22,5 +22,7 @@ public interface ReleveEcouteRepository extends JpaRepository<ReleveEcoute, UUID
 
     long countByDirectionIdAndStatut(UUID directionId, StatutReleveEcoute statut);
 
+    long countByDirectionIdAndDateReleveBetween(UUID directionId, LocalDate du, LocalDate au);
+
     long countByDirectionIdAndDateReleveGreaterThanEqual(UUID directionId, LocalDate depuis);
 }

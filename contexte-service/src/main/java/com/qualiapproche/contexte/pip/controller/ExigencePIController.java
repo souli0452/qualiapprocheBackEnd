@@ -9,6 +9,7 @@ import com.qualiapproche.contexte.pip.dto.ExigencePIResumeDto;
 import com.qualiapproche.contexte.pip.dto.ExigenceStatutSaisie;
 import com.qualiapproche.contexte.pip.service.ExigencePIService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -31,15 +32,11 @@ import java.util.UUID;
         create = {PermissionsPIP.PI_SUBMIT},
         update = {PermissionsPIP.PI_MANAGE},
         read   = {PermissionsPIP.PI_READ})
+@RequiredArgsConstructor
 public class ExigencePIController {
 
     private final ExigencePIService service;
     private final PermissionChecker perm;
-
-    public ExigencePIController(ExigencePIService service, PermissionChecker perm) {
-        this.service = service;
-        this.perm = perm;
-    }
 
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")
@@ -67,7 +64,8 @@ public class ExigencePIController {
     }
 
     @PatchMapping("/{id}/statut")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_VALIDATE + "')")
+    // Le service départage : la direction seule écarte une exigence qui l'impose.
+    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_VALIDATE + "', '" + PermissionsPIP.PI_ARBITRATE + "')")
     public ExigencePIDto changerStatut(@PathVariable UUID id, @Valid @RequestBody ExigenceStatutSaisie saisie) {
         return service.changerStatut(id, saisie);
     }

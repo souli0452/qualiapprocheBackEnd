@@ -6,6 +6,7 @@ import com.qualiapproche.common.dto.WorkflowStateDto;
 import com.qualiapproche.contexte.pip.service.WorkflowPIFacade;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,13 +23,10 @@ import java.util.UUID;
 @RestController
 @RequestMapping(UrlsPIP.CIRCUIT)
 @Tag(name = "PIP - Circuit workflow")
+@RequiredArgsConstructor
 public class WorkflowPIController {
 
     private final WorkflowPIFacade workflowFacade;
-
-    public WorkflowPIController(WorkflowPIFacade workflowFacade) {
-        this.workflowFacade = workflowFacade;
-    }
 
     @GetMapping("/{id}/circuit/etat")
     @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_READ + "')")
@@ -63,7 +61,7 @@ public class WorkflowPIController {
     }
 
     @PostMapping("/{id}/circuit/conflit")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_ARBITRATE + "')")
+    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_MANAGE + "', '" + PermissionsPIP.PI_ARBITRATE + "')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Démarre le circuit de conflit/arbitrage (WORKFLOW_CONFLIT_PI)")
     public WorkflowInstanceDto demarrerCircuitConflit(@PathVariable UUID id,
@@ -72,7 +70,8 @@ public class WorkflowPIController {
     }
 
     @PostMapping("/{id}/circuit/valider")
-    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_VALIDATE + "')")
+    // L'analyste soumet, le valideur valide : à chaque étape, le moteur n'admet que son acteur.
+    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_ASSESS + "', '" + PermissionsPIP.PI_VALIDATE + "')")
     @Operation(summary = "Valide l'étape courante du circuit d'une PI")
     public void validerEtape(@PathVariable UUID id,
                              @RequestParam(required = false) String commentaire) {

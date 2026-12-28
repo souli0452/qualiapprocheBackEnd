@@ -9,6 +9,7 @@ import com.qualiapproche.contexte.pip.enumeration.NiveauSatisfaction;
 import com.qualiapproche.contexte.pip.enumeration.StatutPriseEnCompte;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
 import com.qualiapproche.contexte.pip.repository.PriseEnCompteRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -19,15 +20,11 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class PriseEnCompteService {
 
     private final PriseEnCompteRepository repo;
     private final PartieInteresseeRepository piRepo;
-
-    public PriseEnCompteService(PriseEnCompteRepository repo, PartieInteresseeRepository piRepo) {
-        this.repo = repo;
-        this.piRepo = piRepo;
-    }
 
     @Transactional(readOnly = true)
     public Page<PriseEnCompteDto> listerParPI(UUID partieInteresseeId, Pageable pageable) {
@@ -45,7 +42,7 @@ public class PriseEnCompteService {
     @Transactional
     public PriseEnCompteDto creer(PriseEnCompteSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
-        // L11 — vérifier que la PI appartient bien à la direction courante
+        // Vérifier que la PI appartient bien à la direction courante
         piRepo.findById(saisie.partieInteresseeId())
                 .filter(p -> dir.equals(p.getDirectionId()))
                 .orElseThrow(() -> new BusinessException("Partie intéressée introuvable", HttpStatus.NOT_FOUND));

@@ -1,21 +1,22 @@
 package com.qualiapproche.contexte.pip.service;
 
+import com.qualiapproche.contexte.enumeration.ActionJournal;
 import com.qualiapproche.contexte.pip.entities.PartieInteressee;
-import com.qualiapproche.contexte.pip.enumeration.Pertinence;
 import com.qualiapproche.contexte.pip.enumeration.StatutPI;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
+import com.qualiapproche.contexte.service.Journal;
+import com.qualiapproche.contexte.utils.Saisie;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
 /**
  * Ce qu'une décision du moteur change à la fiche PI : le statut.
- * Modèle : {@link com.qualiapproche.contexte.service.DecisionsDuCircuit} (C3).
+ * Modèle : {@link com.qualiapproche.contexte.service.DecisionsDuCircuit}.
  */
 @Slf4j
 @Service
@@ -26,12 +27,17 @@ public class DecisionsDuCircuitPI {
     static final String PI_ANALYSE = "PI_ANALYSE";
     static final String PI_VALIDATION = "PI_VALIDATION";
 
+    /** La nature d'une décision qui refuse, quel que soit le code donné à l'action. */
+    private static final String REFUS = "REJETE";
+
     private final PartieInteresseeRepository depot;
     private final NotificationPIService notifications;
     private final ConfigurationPIPService configService;
+    private final Journal journal;
 
     /**
-     * Applique une décision déjà prise au moteur. La PI inconnue ou l'état illisible sont
+     * Applique une décision déjà prise au moteur. {@code decision} en est la nature, {@code etat}
+     * l'étape atteinte, absente quand le circuit s'achève. La PI inconnue ou l'état illisible sont
      * signalés sans échouer : relivrer le message n'y changerait rien.
      */
     @Transactional
@@ -42,32 +48,41 @@ public class DecisionsDuCircuitPI {
             log.warn("Rappel du circuit pour une PI inconnue : {}.", piId);
             return;
         }
-        StatutPI suivant = statutSuivant(pi, typeRessource, etat);
+        boolean refus = etat == null && REFUS.equalsIgnoreCase(decision);
+        StatutPI suivant = statutSuivant(pi, typeRessource, etat, refus);
         if (suivant == null) {
             log.debug("PI {} : état « {} » (type {}) sans statut correspondant, fiche inchangée.",
                     pi.getReference(), etat, typeRessource);
             return;
         }
-        if (suivant == pi.getStatut()) {
+        StatutPI avant = pi.getStatut();
+        // Achevé sans changer le statut, un circuit de revue repousse quand même l'échéance.
+        if (suivant == avant && etat != null) {
             return;
         }
         pi.setStatut(suivant);
-        // L3 — date de prochaine revue à partir de la config lors de la validation finale
-        if (suivant == StatutPI.PERTINENTE || suivant == StatutPI.A_REEXAMINER
-                || suivant == StatutPI.NON_PERTINENTE) {
-            if (pi.getPertinence() != null) {
-                ConfigurationPIPService.Reglages r = configService.reglages(pi.getDirectionId());
-                pi.setDateProchainerRevue(prochainerRevue(pi.getPertinence(), r));
-            }
+        if (suivant == StatutPI.REJETEE) {
+            pi.setMotifRejet(PartieInteresseeService.motif(commentaire));
+        }
+        // Date de prochaine revue à partir de la config lors de la validation finale
+        if (etat == null && suivant.qualifie()) {
+            pi.setDateProchainerRevue(configService.reglages(pi.getDirectionId()).prochaineRevue(pi.getPertinence()));
         }
         depot.save(pi);
-        notifications.notifierChangementStatut(pi, suivant);
+        journal.action(PartieInteresseeService.objet(pi), ActionJournal.DECISION, "statut", avant,
+                Saisie.texte(commentaire) == null ? suivant : suivant + " — " + commentaire.strip());
+        if (suivant != avant) {
+            notifications.notifierChangementStatut(pi, suivant);
+        }
     }
 
-    private static StatutPI statutSuivant(PartieInteressee pi, String typeRessource, String etat) {
+    private static StatutPI statutSuivant(PartieInteressee pi, String typeRessource, String etat, boolean refus) {
         if (WorkflowPIFacade.TYPE_PI.equals(typeRessource)) {
+            if (refus) {
+                return StatutPI.REJETEE;
+            }
             if (etat == null) {
-                return statutFinalSelonPertinence(pi);
+                return qualification(pi);
             }
             if (PI_VALIDATION.equalsIgnoreCase(etat)) {
                 return StatutPI.A_VALIDER;
@@ -78,7 +93,7 @@ public class DecisionsDuCircuitPI {
         }
         if (WorkflowPIFacade.TYPE_PI_REVUE.equals(typeRessource)) {
             if (etat == null) {
-                return statutFinalSelonPertinence(pi);
+                return pi.getPertinence() == null ? null : StatutPI.selon(pi.getPertinence());
             }
             return StatutPI.A_REEXAMINER;
         }
@@ -86,23 +101,15 @@ public class DecisionsDuCircuitPI {
         return null;
     }
 
-    private static LocalDate prochainerRevue(Pertinence pertinence, ConfigurationPIPService.Reglages r) {
-        return LocalDate.now().plusMonths(switch (pertinence) {
-            case PERTINENTE -> r.freqHauteMois();
-            case A_REEXAMINER -> r.freqStandardMois();
-            case NON_PERTINENTE -> r.freqNonPertinenteMois();
-        });
-    }
-
-    private static StatutPI statutFinalSelonPertinence(PartieInteressee pi) {
-        Pertinence p = pi.getPertinence();
-        if (p == null) {
-            return null;
+    /**
+     * Le statut d'une fiche dont le circuit s'achève. Validée sans avoir été évaluée — un circuit
+     * recomposé peut le permettre —, elle revient à l'analyse au lieu de rester bloquée « à valider ».
+     */
+    private static StatutPI qualification(PartieInteressee pi) {
+        if (pi.getPertinence() == null) {
+            log.warn("PI {} : circuit achevé sans évaluation de pertinence, la fiche revient à l'analyse.", pi.getReference());
+            return StatutPI.EN_ANALYSE;
         }
-        return switch (p) {
-            case PERTINENTE -> StatutPI.PERTINENTE;
-            case A_REEXAMINER -> StatutPI.A_REEXAMINER;
-            case NON_PERTINENTE -> StatutPI.NON_PERTINENTE;
-        };
+        return StatutPI.selon(pi.getPertinence());
     }
 }

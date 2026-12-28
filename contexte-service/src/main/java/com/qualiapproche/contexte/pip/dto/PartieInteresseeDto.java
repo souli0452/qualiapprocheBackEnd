@@ -34,7 +34,11 @@ public record PartieInteresseeDto(
         LocalDate dateProchainerRevue,
         boolean archive,
         String observations,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        UUID responsableId,
+        UUID responsableSurveillanceId,
+        String motifArchivage,
+        String motifRejet) {
 
     public static PartieInteresseeDto de(PartieInteressee pi) {
         return new PartieInteresseeDto(
@@ -43,7 +47,8 @@ public record PartieInteresseeDto(
                 pi.getCoordonnees(), pi.getInterlocuteur(), pi.isConfidentiel(),
                 pi.getPouvoir(), pi.getInteret(), pi.getScore(), pi.getPertinence(),
                 pi.getStrategieRelation(), pi.getPriorite(), pi.getStatut(),
-                pi.getDateProchainerRevue(), pi.isArchive(), pi.getObservations(), pi.getCreatedAt());
+                pi.getDateProchainerRevue(), pi.isArchive(), pi.getObservations(), pi.getCreatedAt(),
+                pi.getResponsableId(), pi.getResponsableSurveillanceId(), pi.getMotifArchivage(), pi.getMotifRejet());
     }
 
     public static PartieInteresseeDto deMasque(PartieInteressee pi) {
@@ -53,6 +58,7 @@ public record PartieInteresseeDto(
                 null, null, pi.isConfidentiel(),
                 pi.getPouvoir(), pi.getInteret(), pi.getScore(), pi.getPertinence(),
                 pi.getStrategieRelation(), pi.getPriorite(), pi.getStatut(),
-                pi.getDateProchainerRevue(), pi.isArchive(), pi.getObservations(), pi.getCreatedAt());
+                pi.getDateProchainerRevue(), pi.isArchive(), pi.getObservations(), pi.getCreatedAt(),
+                pi.getResponsableId(), pi.getResponsableSurveillanceId(), pi.getMotifArchivage(), pi.getMotifRejet());
     }
 }

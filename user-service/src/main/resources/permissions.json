@@ -325,6 +325,56 @@
     "module": "Enjeux"
   },
   {
+    "label": "Consulter le registre des parties intéressées et leurs exigences",
+    "value": "PI_READ",
+    "module": "Parties intéressées"
+  },
+  {
+    "label": "Déclarer une partie intéressée ou une exigence et soumettre",
+    "value": "PI_SUBMIT",
+    "module": "Parties intéressées"
+  },
+  {
+    "label": "Évaluer la pertinence d'une partie intéressée",
+    "value": "PI_ASSESS",
+    "module": "Parties intéressées"
+  },
+  {
+    "label": "Valider une partie intéressée et statuer sur ses exigences",
+    "value": "PI_VALIDATE",
+    "module": "Parties intéressées"
+  },
+  {
+    "label": "Arbitrer les conflits et les exigences qui relèvent de la direction",
+    "value": "PI_ARBITRATE",
+    "module": "Parties intéressées"
+  },
+  {
+    "label": "Surveiller et réexaminer une partie intéressée",
+    "value": "PI_MONITOR",
+    "module": "Parties intéressées"
+  },
+  {
+    "label": "Gérer le registre des parties intéressées : modifier, archiver",
+    "value": "PI_MANAGE",
+    "module": "Parties intéressées"
+  },
+  {
+    "label": "Voir les coordonnées des parties intéressées confidentielles",
+    "value": "PI_CONFIDENTIAL",
+    "module": "Parties intéressées"
+  },
+  {
+    "label": "Éditer les synthèses sur les parties intéressées",
+    "value": "PI_REPORT",
+    "module": "Parties intéressées"
+  },
+  {
+    "label": "Paramétrer le module Parties intéressées : critères, seuils, fréquences",
+    "value": "PI_CONFIG",
+    "module": "Parties intéressées"
+  },
+  {
     "label": "Consulter les audits",
     "value": "AUDITE_READ",
     "module": "Qualité"

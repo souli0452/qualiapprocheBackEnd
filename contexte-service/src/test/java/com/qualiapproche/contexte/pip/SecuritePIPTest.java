@@ -14,13 +14,14 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * C1 — Securite commune active : PipSecurityConfig supprimee, SecurityConfig prend le relais.
+ * Securite commune active : PipSecurityConfig supprimee, SecurityConfig prend le relais.
  *
  * <p>Sans la correction (PipSecurityConfig presente) : la chaine personnalisee remplace la
  * commune ; les endpoints PIP acceptent les requetes non authentifiees et le mode
@@ -39,7 +40,7 @@ class SecuritePIPTest {
     PermissionChecker perm;
 
     // -------------------------------------------------------------------------
-    // La classe PipSecurityConfig ne doit plus exister (C1)
+    // La classe PipSecurityConfig ne doit plus exister
     // -------------------------------------------------------------------------
 
     @Test
@@ -81,7 +82,7 @@ class SecuritePIPTest {
     @Test
     @DisplayName("GET /api/v1/pip/parties avec jeton valide → 200 OK")
     void accesAvecJetonAccepteSurListePI() throws Exception {
-        when(service.lister(any())).thenReturn(Page.empty());
+        when(service.lister(anyBoolean(), any())).thenReturn(Page.empty());
         when(perm.canRead(any())).thenReturn(true);
 
         mvc.perform(get(UrlsPIP.PARTIES).with(jwt()))

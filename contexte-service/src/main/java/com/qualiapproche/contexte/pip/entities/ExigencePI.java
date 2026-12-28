@@ -22,6 +22,8 @@ import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -127,6 +129,18 @@ public class ExigencePI extends AuditEntity {
     @Version
     @Column(name = "version", nullable = false)
     private long version;
+
+    /** Ce que le journal compare d'une modification à l'autre. */
+    public Map<String, Object> releve() {
+        Map<String, Object> releve = new LinkedHashMap<>();
+        releve.put("libelle", libelle);
+        releve.put("description", description);
+        releve.put("dateEcheance", dateEcheance);
+        releve.put("priorite", priorite);
+        releve.put("responsableExigenceId", responsableExigenceId);
+        releve.put("observations", observations);
+        return releve;
+    }
 
     public boolean peutEtreModifiee() {
         return statut != null && statut.modifiable();

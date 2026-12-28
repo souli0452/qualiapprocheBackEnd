@@ -6,6 +6,7 @@ import com.qualiapproche.contexte.pip.dto.CampagneRevueDto;
 import com.qualiapproche.contexte.pip.dto.CampagneRevueSaisie;
 import com.qualiapproche.contexte.pip.service.CampagneRevueService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,15 +26,11 @@ import java.util.UUID;
         create = {PermissionsPIP.PI_MONITOR},
         update = {PermissionsPIP.PI_MONITOR},
         read   = {PermissionsPIP.PI_READ})
+@RequiredArgsConstructor
 public class CampagneRevueController {
 
     private final CampagneRevueService service;
     private final PermissionChecker perm;
-
-    public CampagneRevueController(CampagneRevueService service, PermissionChecker perm) {
-        this.service = service;
-        this.perm = perm;
-    }
 
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")

@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 /**
- * L2, L12 — Seuils de pertinence configurables ; incrément de campagne de revue.
+ * Seuils de pertinence configurables ; incrément de campagne de revue.
  */
 @ExtendWith(MockitoExtension.class)
 class Phase4PIPTest {
@@ -29,7 +29,7 @@ class Phase4PIPTest {
     ConfigurationPIPRepository configRepo;
 
     // -------------------------------------------------------------------------
-    // L2 — PartieInteressee.qualifier() avec seuils configurables
+    // PartieInteressee.qualifier() avec seuils configurables
     // -------------------------------------------------------------------------
 
     @Test
@@ -66,7 +66,7 @@ class Phase4PIPTest {
     }
 
     // -------------------------------------------------------------------------
-    // L2 — ConfigurationPIPService.reglages() valeurs par défaut
+    // ConfigurationPIPService.reglages() valeurs par défaut
     // -------------------------------------------------------------------------
 
     @Test
@@ -84,7 +84,7 @@ class Phase4PIPTest {
     }
 
     // -------------------------------------------------------------------------
-    // L12 — CampagneRevue.incrementerRevu()
+    // CampagneRevue.incrementerRevu()
     // -------------------------------------------------------------------------
 
     @Test

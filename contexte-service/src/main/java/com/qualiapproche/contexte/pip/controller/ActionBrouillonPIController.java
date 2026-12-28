@@ -6,6 +6,7 @@ import com.qualiapproche.contexte.pip.dto.ActionBrouillonDto;
 import com.qualiapproche.contexte.pip.dto.ActionBrouillonSaisie;
 import com.qualiapproche.contexte.pip.service.ActionBrouillonPIService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -27,15 +28,11 @@ import java.util.UUID;
         create = {PermissionsPIP.PI_SUBMIT},
         update = {PermissionsPIP.PI_SUBMIT, PermissionsPIP.PI_MANAGE},
         read   = {PermissionsPIP.PI_READ})
+@RequiredArgsConstructor
 public class ActionBrouillonPIController {
 
     private final ActionBrouillonPIService service;
     private final PermissionChecker perm;
-
-    public ActionBrouillonPIController(ActionBrouillonPIService service, PermissionChecker perm) {
-        this.service = service;
-        this.perm = perm;
-    }
 
     @GetMapping("/par-pi")
     @PreAuthorize("@perm.canRead(this)")

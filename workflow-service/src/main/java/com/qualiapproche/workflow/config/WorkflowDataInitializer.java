@@ -2153,7 +2153,7 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .icon("pi pi-replay").severity(SeveriteAction.WARN).build());
 
         validation.getTransitions().add(WorkflowTransition.builder()
-                .fromStep(validation).toStep(null)
+                .fromStep(validation).toStep(null).terminal(true)
                 .decision(StepDecision.APPROUVE).label("Valider la qualification")
                 .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
 
@@ -2212,7 +2212,7 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .icon("pi pi-replay").severity(SeveriteAction.WARN).build());
 
         cloture.getTransitions().add(WorkflowTransition.builder()
-                .fromStep(cloture).toStep(null)
+                .fromStep(cloture).toStep(null).terminal(true)
                 .decision(StepDecision.APPROUVE).label("Enregistrer et clore")
                 .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
 
@@ -2272,7 +2272,7 @@ public class WorkflowDataInitializer implements CommandLineRunner {
                 .icon("pi pi-replay").severity(SeveriteAction.WARN).build());
 
         notification.getTransitions().add(WorkflowTransition.builder()
-                .fromStep(notification).toStep(null)
+                .fromStep(notification).toStep(null).terminal(true)
                 .decision(StepDecision.APPROUVE).label("Clore le dossier")
                 .icon("pi pi-check-circle").severity(SeveriteAction.SUCCESS).build());
 

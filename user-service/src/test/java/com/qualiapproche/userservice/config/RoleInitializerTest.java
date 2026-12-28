@@ -70,6 +70,10 @@ class RoleInitializerTest {
     private static final String[] ENJEUX = {"ENJ_READ", "ENJ_SUBMIT", "ENJ_ASSESS", "ENJ_VALIDATE", "ENJ_ARBITRATE",
             "ENJ_MONITOR", "ENJ_MANAGE", "ENJ_CONFIDENTIAL", "ENJ_REPORT", "ENJ_CONFIG"};
 
+    /** Le module Parties intéressées, tous rôles confondus. */
+    private static final String[] PARTIES_INTERESSEES = {"PI_READ", "PI_SUBMIT", "PI_ASSESS", "PI_VALIDATE", "PI_ARBITRATE",
+            "PI_MONITOR", "PI_MANAGE", "PI_CONFIDENTIAL", "PI_REPORT", "PI_CONFIG"};
+
     private static final String[] PILOTAGE_VOISINS = {"audit-read", "nc-read", "nc-write", "SUBMIT_NC",
             "plan-action-read", "demande-document-read"};
 
@@ -90,6 +94,7 @@ class RoleInitializerTest {
         tout.addAll(List.of(PILOTAGE_VOISINS));
         tout.addAll(List.of(RISQUES));
         tout.addAll(List.of(ENJEUX));
+        tout.addAll(List.of(PARTIES_INTERESSEES));
         return tout;
     }
 
@@ -168,6 +173,7 @@ class RoleInitializerTest {
         pilote.getPermissions().addAll(List.of(TABLEAUX_DE_BORD));
         pilote.getPermissions().addAll(List.of(RISQUES));
         pilote.getPermissions().addAll(List.of(ENJEUX));
+        pilote.getPermissions().addAll(List.of(PARTIES_INTERESSEES));
 
         initialiseur.run();
 
@@ -196,6 +202,24 @@ class RoleInitializerTest {
                         "risque-accept", "risque-report")
                 .contains("RSK_READ", "RSK_SUBMIT", "RSK_ASSESS", "RSK_TREAT", "RSK_VALIDATE", "RSK_ACCEPT", "RSK_REPORT")
                 .doesNotContain("risque-accept-high", "risque-manage", "risque-config", "RSK_ACCEPT_HIGH", "RSK_MANAGE", "RSK_CONFIG");
+    }
+
+    @Test
+    @DisplayName("Le module Parties intéressées s'ouvre à chaque rôle, l'arbitrage restant à la direction")
+    void partiesInteressees_suiventLaMatriceDesRoles() {
+        List<String> dotation = new ArrayList<>(aJour());
+        dotation.removeAll(List.of(PARTIES_INTERESSEES));
+        AppRole agent = role("AGENT", dotation);
+        AppRole pilote = role("PILOTE", dotation);
+        AppRole qualite = role("RESPONSABLE_QUALITE", dotation);
+        AppRole direction = role("DIRECTION", dotation);
+
+        initialiseur.run();
+
+        assertThat(agent.getPermissions()).contains("PI_READ", "PI_SUBMIT").doesNotContain("PI_ASSESS", "PI_CONFIDENTIAL");
+        assertThat(pilote.getPermissions()).contains("PI_ASSESS", "PI_MONITOR").doesNotContain("PI_VALIDATE", "PI_MANAGE");
+        assertThat(qualite.getPermissions()).contains("PI_VALIDATE", "PI_MANAGE", "PI_CONFIG").doesNotContain("PI_ARBITRATE");
+        assertThat(direction.getPermissions()).contains("PI_ARBITRATE").doesNotContain("PI_VALIDATE");
     }
 
     @Test
@@ -290,7 +314,7 @@ class RoleInitializerTest {
         // L'agent à jour porte aussi ce que le module Risques lui ouvre.
         role("AGENT", List.of(PermissionsTableauDeBord.PERSONNEL,
                 "risque-read", "risque-submit", "risque-assess", "risque-treat",
-                "RSK_READ", "RSK_SUBMIT", "RSK_ASSESS", "RSK_TREAT", "ENJ_READ", "ENJ_SUBMIT"));
+                "RSK_READ", "RSK_SUBMIT", "RSK_ASSESS", "RSK_TREAT", "ENJ_READ", "ENJ_SUBMIT", "PI_READ", "PI_SUBMIT"));
 
         initialiseur.run();
 
@@ -315,6 +339,7 @@ class RoleInitializerTest {
                 .contains(TABLEAUX_DE_BORD);
         // Les services les exigent sous ce nom exact : absentes, un module entier répondait 403.
         assertThat(dictionnaire).extracting(entree -> entree.get("value")).contains(RISQUES).contains(ENJEUX)
+                .contains(PARTIES_INTERESSEES)
                 .doesNotHaveDuplicates();
     }
 }

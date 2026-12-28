@@ -6,6 +6,7 @@ import com.qualiapproche.contexte.pip.enumeration.StatutPI;
 import com.qualiapproche.contexte.pip.event.ExigenceEcheanceEvent;
 import com.qualiapproche.contexte.pip.event.PIRevueEvent;
 import com.qualiapproche.contexte.pip.event.PIStatutChangeEvent;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -13,13 +14,10 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 @Service
+@RequiredArgsConstructor
 public class NotificationPIService {
 
     private final ApplicationEventPublisher eventPublisher;
-
-    public NotificationPIService(ApplicationEventPublisher eventPublisher) {
-        this.eventPublisher = eventPublisher;
-    }
 
     public void notifierChangementStatut(PartieInteressee pi, StatutPI nouveauStatut) {
         eventPublisher.publishEvent(new PIStatutChangeEvent(

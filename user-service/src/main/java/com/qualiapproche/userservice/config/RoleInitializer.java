@@ -165,6 +165,7 @@ public class RoleInitializer implements CommandLineRunner {
         ouvrirLePilotageDesProcessus();
         ouvrirLeModuleRisques();
         ouvrirLeModuleEnjeux();
+        ouvrirLeModulePartiesInteressees();
 
         log.info("Rôles standards : traitement terminé.");
     }
@@ -365,6 +366,23 @@ public class RoleInitializer implements CommandLineRunner {
         completer("DIRECTION", raison, "ENJ_READ", "ENJ_SUBMIT", "ENJ_ARBITRATE", "ENJ_CONFIDENTIAL", "ENJ_REPORT");
         completer("SUPER_ADMIN", raison, "ENJ_READ", "ENJ_SUBMIT", "ENJ_ASSESS", "ENJ_VALIDATE", "ENJ_ARBITRATE",
                 "ENJ_MONITOR", "ENJ_MANAGE", "ENJ_CONFIDENTIAL", "ENJ_REPORT", "ENJ_CONFIG");
+    }
+
+    /**
+     * Ouvre le module Parties intéressées, sur la matrice des Enjeux dont il est le pendant (ISO 9001
+     * §4.1 et §4.2). Écarter une exigence légale et arbitrer un conflit restent à la direction.
+     */
+    private void ouvrirLeModulePartiesInteressees() {
+        String raison = "sans elles, le module Parties intéressées restait fermé à ce rôle";
+        completer("AGENT", raison, "PI_READ", "PI_SUBMIT");
+        completer("COPILOTE", raison, "PI_READ");
+        completer("PILOTE", raison, "PI_READ", "PI_SUBMIT", "PI_ASSESS", "PI_MONITOR", "PI_REPORT");
+        completer("RESPONSABLE_QUALITE", raison, "PI_READ", "PI_SUBMIT", "PI_ASSESS", "PI_VALIDATE", "PI_MONITOR",
+                "PI_MANAGE", "PI_CONFIDENTIAL", "PI_REPORT", "PI_CONFIG");
+        completer("RISK_MANAGER", raison, "PI_READ", "PI_SUBMIT", "PI_ASSESS", "PI_MONITOR", "PI_REPORT");
+        completer("DIRECTION", raison, "PI_READ", "PI_SUBMIT", "PI_ARBITRATE", "PI_CONFIDENTIAL", "PI_REPORT");
+        completer("SUPER_ADMIN", raison, "PI_READ", "PI_SUBMIT", "PI_ASSESS", "PI_VALIDATE", "PI_ARBITRATE",
+                "PI_MONITOR", "PI_MANAGE", "PI_CONFIDENTIAL", "PI_REPORT", "PI_CONFIG");
     }
 
     /**

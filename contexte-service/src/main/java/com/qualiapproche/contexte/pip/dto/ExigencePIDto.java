@@ -25,13 +25,17 @@ public record ExigencePIDto(
         boolean arbitrageDirectionRequis,
         String motifObsolescence,
         String observations,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        UUID responsableExigenceId,
+        String motifNonTraitement,
+        String motifNonPertinence) {
 
     public static ExigencePIDto de(ExigencePI e) {
         return new ExigencePIDto(
                 e.getId(), e.getReference(), e.getPartieInteresseeId(), e.getPartieInteresseeDenomination(),
                 e.getLibelle(), e.getDescription(), e.getType(), e.getDomaine(), e.getStatut(),
                 e.getDateEcheance(), e.getPriorite(), e.isArbitrageDirectionRequis(),
-                e.getMotifObsolescence(), e.getObservations(), e.getCreatedAt());
+                e.getMotifObsolescence(), e.getObservations(), e.getCreatedAt(),
+                e.getResponsableExigenceId(), e.getMotifNonTraitement(), e.getMotifNonPertinence());
     }
 }

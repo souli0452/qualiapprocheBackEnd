@@ -9,6 +9,7 @@ import com.qualiapproche.contexte.pip.entities.ReleveEcoute;
 import com.qualiapproche.contexte.pip.enumeration.StatutReleveEcoute;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
 import com.qualiapproche.contexte.pip.repository.ReleveEcouteRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -18,19 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class ReleveEcouteService {
 
     private final ReleveEcouteRepository repo;
     private final PartieInteresseeRepository piRepo;
     private final NumerotationPI numerotation;
-
-    public ReleveEcouteService(ReleveEcouteRepository repo,
-                               PartieInteresseeRepository piRepo,
-                               NumerotationPI numerotation) {
-        this.repo = repo;
-        this.piRepo = piRepo;
-        this.numerotation = numerotation;
-    }
 
     @Transactional(readOnly = true)
     public Page<ReleveEcouteDto> lister(Pageable pageable) {

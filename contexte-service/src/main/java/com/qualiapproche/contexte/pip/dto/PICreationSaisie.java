@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 public record PICreationSaisie(
         @NotBlank @Size(max = 200) String denomination,
         @Size(max = 20) String acronyme,
@@ -15,4 +17,7 @@ public record PICreationSaisie(
         @Size(max = 500) String coordonnees,
         @Size(max = 200) String interlocuteur,
         boolean confidentiel,
-        String observations) { }
+        String observations,
+        // La personne qui répond de la fiche et reçoit ses rappels ; à défaut, son déclarant.
+        UUID responsableId,
+        UUID responsableSurveillanceId) { }

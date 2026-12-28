@@ -8,34 +8,44 @@ import com.qualiapproche.contexte.pip.dto.CriterePertinenceDto;
 import com.qualiapproche.contexte.pip.dto.CriterePertinenceSaisie;
 import com.qualiapproche.contexte.pip.entities.ConfigurationPIP;
 import com.qualiapproche.contexte.pip.entities.CriterePertinence;
+import com.qualiapproche.contexte.pip.enumeration.Pertinence;
 import com.qualiapproche.contexte.pip.repository.ConfigurationPIPRepository;
 import com.qualiapproche.contexte.pip.repository.CriterePertinenceRepository;
+import com.qualiapproche.contexte.utils.Saisie;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class ConfigurationPIPService {
 
-    /** Seuils et fréquences de révision pour une direction (L2, L3). Valeurs ISO 9001 par défaut. */
+    /** Seuils et fréquences de révision pour une direction. Valeurs ISO 9001 par défaut. */
     public record Reglages(int seuilPertinente, int seuilAReexaminer,
-                           int freqHauteMois, int freqStandardMois, int freqNonPertinenteMois) { }
+                           int freqHauteMois, int freqStandardMois, int freqNonPertinenteMois) {
+
+        /** La prochaine revue se compte du jour, à la fréquence que commande la pertinence. */
+        public LocalDate prochaineRevue(Pertinence pertinence) {
+            return LocalDate.now().plusMonths(switch (pertinence) {
+                case PERTINENTE -> freqHauteMois;
+                case A_REEXAMINER -> freqStandardMois;
+                case NON_PERTINENTE -> freqNonPertinenteMois;
+            });
+        }
+    }
+
+    /** Ce que totalisent les poids des critères actifs : le score se lit sur cent. */
+    static final int POIDS_TOTAL = 100;
 
     private final ConfigurationPIPRepository configRepo;
     private final CriterePertinenceRepository critereRepo;
     private final CritereParDefaut critereParDefaut;
-
-    public ConfigurationPIPService(ConfigurationPIPRepository configRepo,
-                                   CriterePertinenceRepository critereRepo,
-                                   CritereParDefaut critereParDefaut) {
-        this.configRepo = configRepo;
-        this.critereRepo = critereRepo;
-        this.critereParDefaut = critereParDefaut;
-    }
 
     /** Retourne les réglages de la direction, ou les valeurs ISO 9001 par défaut. */
     public Reglages reglages(UUID directionId) {
@@ -56,6 +66,9 @@ public class ConfigurationPIPService {
     @Transactional
     public ConfigurationPIPDto enregistrer(ConfigurationPIPSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
+        if (saisie.seuilAReexaminer() >= saisie.seuilPertinente()) {
+            throw Saisie.refus("Le seuil « à réexaminer » doit être inférieur au seuil « pertinente ».");
+        }
         ConfigurationPIP config = configRepo.findByDirectionId(dir)
                 .orElseGet(() -> ConfigurationPIP.builder()
                         .seuilPertinente(60)
@@ -106,9 +119,19 @@ public class ConfigurationPIPService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Les critères s'enregistrent un par un : leur total peut rester sous 100 le temps d'une révision,
+     * jamais le dépasser. L'évaluation, elle, exige 100 exactement.
+     */
     @Transactional
     public CriterePertinenceDto enregistrerCritere(CriterePertinenceSaisie saisie) {
         UUID dir = DirectionCourante.exiger();
+        int autres = critereRepo.findByDirectionIdAndActifTrueOrderByOrdre(dir).stream()
+                .filter(c -> !c.getCode().equals(saisie.code())).mapToInt(CriterePertinence::getPoids).sum();
+        if (saisie.actif() && autres + saisie.poids() > POIDS_TOTAL) {
+            throw Saisie.refus("Les autres critères actifs pèsent déjà " + autres + " : ce critère ne peut pas dépasser "
+                    + Math.max(0, POIDS_TOTAL - autres) + ". Réduisez d'abord un autre poids.");
+        }
         CriterePertinence c = critereRepo.findByCodeAndDirectionId(saisie.code(), dir)
                 .orElseGet(CriterePertinence::new);
         c.setCode(saisie.code());

@@ -5,6 +5,7 @@ import com.qualiapproche.contexte.pip.dto.TableauBordPIDto;
 import com.qualiapproche.contexte.pip.service.StatistiquesPI;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,13 +17,10 @@ import java.util.List;
 @RestController
 @RequestMapping(UrlsPIP.STATISTIQUES)
 @Tag(name = "PIP - Statistiques & tableau de bord")
+@RequiredArgsConstructor
 public class StatistiquesPIController {
 
     private final StatistiquesPI statistiquesPI;
-
-    public StatistiquesPIController(StatistiquesPI statistiquesPI) {
-        this.statistiquesPI = statistiquesPI;
-    }
 
     @GetMapping("/tableau-bord")
     @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_READ + "')")

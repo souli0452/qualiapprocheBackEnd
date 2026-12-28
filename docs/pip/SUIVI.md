@@ -35,6 +35,30 @@ Créé le 2026-12-27. Mis à jour à chaque phase.
 | L14 | 7 | `StatistiquesPI`, `ReleveEcouteRepository` | `ReleveEcouteRepository.java` (+countByDirectionId…DateReleve), `StatistiquesPI.java` (releveRepo injecté, stub 0L → vraie requête 30 jours) | — | Terminé |
 | C12 | 7 | (décision : suppression — Q1 Option A) | `Interaction.java` (supprimé), `InteractionRepository.java` (supprimé), `EvaluationSatisfaction.java` (supprimé), `EvaluationSatisfactionRepository.java` (supprimé), `V8__pip_supprimer_tables_orphelines.sql` | — | Terminé |
 
+### Reprise du 2026-12-28
+
+Plusieurs points marqués « Terminé » ci-dessus ne l'étaient qu'en partie. Corrigés depuis :
+
+| Réf. | Ce qui manquait | Correction |
+|---|---|---|
+| — | `update_at` obligatoire dans dix tables : aucune fiche ne pouvait être créée | `V9__pip_date_de_modification_facultative.sql` |
+| — | Aucun rôle ne recevait les droits `PI_*` | `RoleInitializer`, `permissions.json` (matrice des Enjeux) |
+| L1, L3 | Les trois circuits ne s'achevaient jamais (décision finale non terminale) | `WorkflowDataInitializer`, `V20__fin_des_circuits_parties_interessees.sql` (workflow-service) |
+| L1 | Soumettre n'ouvrait pas le circuit ; un refus final valait validation | `PartieInteresseeService`, `WorkflowPIFacade`, `DecisionsDuCircuitPI` |
+| L5 | Aucun responsable saisi ; courriels de statut déposés après la transaction, donc perdus | Saisies, `Organisme.personneRetenue`, `PINotificationEventListener` |
+| L7 | Arbitrage de la direction jamais contrôlé | `ConflitPIService`, `ExigencePIService` |
+| L8 | Score et statut non reportés à la clôture d'une revue | `RevuePIService` |
+| L9 | Total des poids non contrôlé | `ConfigurationPIPService` (100 au plus), `PartieInteresseeService` (100 exactement) |
+| L10 | Tout statut d'exigence menait à tout autre | `StatutExigence.peutDevenir` |
+| L12 | Totaux de la synthèse saisis à la main | `SyntheseRDPIService` |
+| L13 | Fiches archivées encore listées, relancées, comptées par leurs exigences | Dépôts, `RelancePIPScheduler`, `StatistiquesPI` |
+| L14 | Stratégie et priorité jamais remplies ; deux statuts sans usage | `PartieInteressee.situer`, `StatutPI` |
+| C8 | Journal absent de la soumission, du circuit, des revues, des conflits | Services concernés |
+| C10 | Pas de test sur les conflits, l'archivage, les revues | `PartieInteresseeServiceTest`, `SuitesDuRegistrePITest`, `CircuitsDesPartiesInteresseesTest` |
+
+Reste ouvert : le package `pip` est rangé par fonctionnalité et non par couches ; le circuit `PI_CONFLIT`
+porte sur la fiche et ne clôture pas le conflit ; personne ne consomme encore `PI_MODIFIES`.
+
 ---
 
 ## Questions ouvertes (à trancher par moi)
@@ -73,6 +97,17 @@ Créé le 2026-12-27. Mis à jour à chaque phase.
 | `GET /api/pip/statistiques/**` | `GET /api/v1/pip/statistiques/**` |
 | `GET /api/pip/parties-interessees/**` | `GET /api/v1/pip/parties-interessees/**` |
 | *(toutes les URLs `/api/pip/...`)* | *(toutes passent en `/api/v1/pip/...`)* |
+| `POST /parties/{id}/archiver` sans corps | corps `{"motif": "…"}` obligatoire |
+| `GET /parties` : toutes les fiches | fiches actives ; `?archives=true` pour les archivées |
+| `POST /parties/{id}/soumettre` | ouvre aussi le circuit ; `circuit/demarrer` reste possible, sans effet s'il est ouvert |
+| Saisies de fiche | `responsableId`, `responsableSurveillanceId` ; en modification, `strategieRelation`, `priorite` (facultatifs) |
+| Saisies d'exigence | `responsableExigenceId` (facultatif) ; en modification, `priorite` est un code (`HAUTE`…) et non un nombre |
+| `PATCH /exigences/{id}/statut` | 409 sur une suite interdite ; 403 ou 400 si l'arbitrage de la direction manque |
+| `POST /conflits/{id}/arbitrer` | l'arbitre est la personne connectée ; `arbitreId` et `arbitreNom` sont ignorés |
+| `POST /conflits/{id}/cloturer` | 409 sans l'arbitrage requis, ou si le conflit est déjà clos |
+| `POST /syntheses` | totaux calculés ; ceux envoyés sont ignorés |
+| `POST /syntheses/{id}/valider?valideurId=` | le valideur est la personne connectée |
+| Statuts `EN_TRAITEMENT` et `A_VERIFIER` | supprimés : ils n'étaient jamais posés |
 
 ---
 

@@ -3,10 +3,11 @@ package com.qualiapproche.contexte.pip.controller;
 import com.qualiapproche.common.annotation.RequirePermissions;
 import com.qualiapproche.common.config.PermissionChecker;
 import com.qualiapproche.contexte.pip.dto.ArbitrageSaisie;
+import com.qualiapproche.contexte.pip.dto.ConflitPIDto;
 import com.qualiapproche.contexte.pip.dto.ConflitSaisie;
-import com.qualiapproche.contexte.pip.entities.ConflitPI;
 import com.qualiapproche.contexte.pip.service.ConflitPIService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -27,38 +28,35 @@ import java.util.UUID;
         create = {PermissionsPIP.PI_MANAGE},
         update = {PermissionsPIP.PI_ARBITRATE},
         read   = {PermissionsPIP.PI_READ})
+@RequiredArgsConstructor
 public class ConflitPIController {
 
     private final ConflitPIService service;
     private final PermissionChecker perm;
 
-    public ConflitPIController(ConflitPIService service, PermissionChecker perm) {
-        this.service = service;
-        this.perm = perm;
-    }
-
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")
-    public Page<ConflitPI> lister(Pageable pageable) {
+    public Page<ConflitPIDto> lister(Pageable pageable) {
         return service.lister(pageable);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@perm.canCreate(this)")
-    public ConflitPI signaler(@Valid @RequestBody ConflitSaisie saisie) {
+    public ConflitPIDto signaler(@Valid @RequestBody ConflitSaisie saisie) {
         return service.signaler(saisie);
     }
 
     @PostMapping("/{id}/arbitrer")
     @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_ARBITRATE + "')")
-    public ConflitPI arbitrer(@PathVariable UUID id, @Valid @RequestBody ArbitrageSaisie saisie) {
+    public ConflitPIDto arbitrer(@PathVariable UUID id, @Valid @RequestBody ArbitrageSaisie saisie) {
         return service.arbitrer(id, saisie);
     }
 
     @PostMapping("/{id}/cloturer")
-    @PreAuthorize("@perm.canUpdate(this)")
-    public ConflitPI cloturer(@PathVariable UUID id) {
+    // La clôture relève de la gestion : le service exige d'abord l'arbitrage quand il est requis.
+    @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_MANAGE + "', '" + PermissionsPIP.PI_ARBITRATE + "')")
+    public ConflitPIDto cloturer(@PathVariable UUID id) {
         return service.cloturer(id);
     }
 }

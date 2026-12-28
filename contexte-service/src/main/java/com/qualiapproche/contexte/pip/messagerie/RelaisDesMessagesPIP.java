@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
  * Le relais de la boîte d'envoi PIP.
  *
  * <p>Les verrous ShedLock portent le suffixe {@code -pip-} pour ne pas entrer en
- * concurrence avec le relais principal du service (C6).</p>
+ * concurrence avec le relais principal du service.</p>
  */
 @Component
 public class RelaisDesMessagesPIP extends RelaisDesMessages {

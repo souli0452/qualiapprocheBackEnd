@@ -13,7 +13,7 @@ import java.util.UUID;
 
 public interface PartieInteresseeRepository extends JpaRepository<PartieInteressee, UUID> {
 
-    Page<PartieInteressee> findByDirectionId(UUID directionId, Pageable pageable);
+    Page<PartieInteressee> findByDirectionIdAndArchive(UUID directionId, boolean archive, Pageable pageable);
 
     List<PartieInteressee> findByDirectionIdAndStatut(UUID directionId, StatutPI statut);
 
@@ -30,13 +30,13 @@ public interface PartieInteresseeRepository extends JpaRepository<PartieInteress
     List<PartieInteressee> findByDirectionIdAndStatutAndDateProchainerRevueLessThanEqual(
             UUID directionId, StatutPI statut, LocalDate date);
 
-    /** Toutes directions confondues : revues périodiques échues (C7). */
-    List<PartieInteressee> findByStatutAndDateProchainerRevueLessThanEqual(StatutPI statut, LocalDate date);
+    /** Toutes directions confondues : revues périodiques échues, une fiche archivée ne se relançant plus. */
+    List<PartieInteressee> findByStatutAndArchiveFalseAndDateProchainerRevueLessThanEqual(StatutPI statut, LocalDate date);
 
-    /** Toutes directions confondues : par statut seul (C7). */
-    List<PartieInteressee> findByStatut(StatutPI statut);
+    /** Toutes directions confondues : par statut seul. */
+    List<PartieInteressee> findByStatutAndArchiveFalse(StatutPI statut);
 
-    // L13 — tableaux de bord : exclure les fiches archivées des compteurs
+    // Tableaux de bord : exclure les fiches archivées des compteurs
     long countByDirectionIdAndArchiveFalse(UUID directionId);
 
     long countByDirectionIdAndStatutAndArchiveFalse(UUID directionId, StatutPI statut);

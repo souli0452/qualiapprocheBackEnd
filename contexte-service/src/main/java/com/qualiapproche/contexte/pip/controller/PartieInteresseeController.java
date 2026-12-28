@@ -2,6 +2,7 @@ package com.qualiapproche.contexte.pip.controller;
 
 import com.qualiapproche.common.annotation.RequirePermissions;
 import com.qualiapproche.common.config.PermissionChecker;
+import com.qualiapproche.contexte.dto.ArchivageSaisie;
 import com.qualiapproche.contexte.pip.dto.EvalPertinenceSaisie;
 import com.qualiapproche.contexte.pip.dto.EvaluationPertinenceDto;
 import com.qualiapproche.contexte.pip.dto.PICreationSaisie;
@@ -10,6 +11,7 @@ import com.qualiapproche.contexte.pip.dto.PartieInteresseeDto;
 import com.qualiapproche.contexte.pip.dto.PartieInteresseeResumeDto;
 import com.qualiapproche.contexte.pip.service.PartieInteresseeService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,20 +34,16 @@ import java.util.UUID;
         create = {PermissionsPIP.PI_SUBMIT},
         update = {PermissionsPIP.PI_MANAGE},
         read   = {PermissionsPIP.PI_READ})
+@RequiredArgsConstructor
 public class PartieInteresseeController {
 
     private final PartieInteresseeService service;
     private final PermissionChecker perm;
 
-    public PartieInteresseeController(PartieInteresseeService service, PermissionChecker perm) {
-        this.service = service;
-        this.perm = perm;
-    }
-
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")
-    public Page<PartieInteresseeResumeDto> lister(Pageable pageable) {
-        return service.lister(pageable);
+    public Page<PartieInteresseeResumeDto> lister(@RequestParam(defaultValue = "false") boolean archives, Pageable pageable) {
+        return service.lister(archives, pageable);
     }
 
     @GetMapping("/{id}")
@@ -81,7 +80,7 @@ public class PartieInteresseeController {
 
     @PostMapping("/{id}/archiver")
     @PreAuthorize("@perm.detient('" + PermissionsPIP.PI_MANAGE + "')")
-    public PartieInteresseeDto archiver(@PathVariable UUID id) {
-        return service.archiver(id);
+    public PartieInteresseeDto archiver(@PathVariable UUID id, @RequestBody ArchivageSaisie saisie) {
+        return service.archiver(id, saisie.motif());
     }
 }

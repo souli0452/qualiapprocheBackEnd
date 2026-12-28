@@ -7,6 +7,7 @@ import com.qualiapproche.contexte.pip.dto.CampagneRevueSaisie;
 import com.qualiapproche.contexte.pip.entities.CampagneRevue;
 import com.qualiapproche.contexte.pip.enumeration.StatutCampagneRevue;
 import com.qualiapproche.contexte.pip.repository.CampagneRevueRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,15 +18,11 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class CampagneRevueService {
 
     private final CampagneRevueRepository repo;
     private final NumerotationPI numerotation;
-
-    public CampagneRevueService(CampagneRevueRepository repo, NumerotationPI numerotation) {
-        this.repo = repo;
-        this.numerotation = numerotation;
-    }
 
     @Transactional(readOnly = true)
     public List<CampagneRevueDto> lister() {

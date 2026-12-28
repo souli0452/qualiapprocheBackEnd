@@ -11,6 +11,7 @@ import com.qualiapproche.contexte.pip.enumeration.TypeExigence;
 import com.qualiapproche.contexte.pip.repository.ExigencePIRepository;
 import com.qualiapproche.contexte.pip.repository.PartieInteresseeRepository;
 import com.qualiapproche.contexte.pip.repository.ReleveEcouteRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,24 +25,18 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class StatistiquesPI {
 
     private final PartieInteresseeRepository piRepo;
     private final ExigencePIRepository exiRepo;
     private final ReleveEcouteRepository releveRepo;
 
-    public StatistiquesPI(PartieInteresseeRepository piRepo, ExigencePIRepository exiRepo,
-                          ReleveEcouteRepository releveRepo) {
-        this.piRepo = piRepo;
-        this.exiRepo = exiRepo;
-        this.releveRepo = releveRepo;
-    }
-
     @Transactional(readOnly = true)
     public TableauBordPIDto calculerTableauBord() {
         UUID dir = DirectionCourante.exiger();
 
-        // L13 — compteurs hors fiches archivées
+        // Compteurs hors fiches archivées
         long totalPI              = piRepo.countByDirectionIdAndArchiveFalse(dir);
         long totalPertinentes     = piRepo.countByDirectionIdAndStatutAndArchiveFalse(dir, StatutPI.PERTINENTE);
         long totalAExaminer       = piRepo.countByDirectionIdAndStatutAndArchiveFalse(dir, StatutPI.A_REEXAMINER);
@@ -52,20 +47,19 @@ public class StatistiquesPI {
 
         long piConfidentielles    = piRepo.countByDirectionIdAndConfidentielTrueAndArchiveFalse(dir);
 
-        long totalExigences       = exiRepo.countByDirectionId(dir);
-        long exigencesAAnalyser   = exiRepo.countByDirectionIdAndStatut(dir, StatutExigence.A_ANALYSER);
-        long exigencesRetenues    = exiRepo.countByDirectionIdAndStatut(dir, StatutExigence.RETENUE);
-        long exigencesNonTraitees = exiRepo.countByDirectionIdAndStatut(dir, StatutExigence.NON_TRAITEE);
+        long totalExigences       = exiRepo.compter(dir);
+        long exigencesAAnalyser   = exiRepo.compterParStatut(dir, StatutExigence.A_ANALYSER);
+        long exigencesRetenues    = exiRepo.compterParStatut(dir, StatutExigence.RETENUE);
+        long exigencesNonTraitees = exiRepo.compterParStatut(dir, StatutExigence.NON_TRAITEE);
 
-        // L13 — délai par date_echeance (et non date_application)
+        // Délai par date_echeance (et non date_application)
         LocalDate today = LocalDate.now();
-        long exigencesEnRetard = exiRepo
-                .countByDirectionIdAndStatutAndDateEcheanceLessThanEqual(dir, StatutExigence.RETENUE, today);
+        long exigencesEnRetard = exiRepo.compterEnRetard(dir, StatutExigence.RETENUE, today);
 
         long relevesDerniersMoisCount = releveRepo
                 .countByDirectionIdAndDateReleveGreaterThanEqual(dir, today.minusDays(30));
 
-        // L13 — répartitions calculées sur une seule requête sans PageRequest(MAX_VALUE)
+        // Répartitions calculées sur une seule requête sans PageRequest(MAX_VALUE)
         List<PartieInteressee> piActives = piRepo.findByDirectionIdAndArchiveFalse(dir);
 
         Map<String, Long> piParNature = piActives.stream()
@@ -84,11 +78,11 @@ public class StatistiquesPI {
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue,
                         (a, b) -> a, LinkedHashMap::new));
 
-        // L13 — comptage par type sans chargement de toutes les exigences
+        // Comptage par type sans chargement de toutes les exigences
         Map<String, Long> exigencesParType = Arrays.stream(TypeExigence.values())
                 .collect(Collectors.toMap(
                         TypeExigence::name,
-                        t -> exiRepo.countByDirectionIdAndType(dir, t),
+                        t -> exiRepo.compterParType(dir, t),
                         (a, b) -> a, LinkedHashMap::new));
 
         return new TableauBordPIDto(
