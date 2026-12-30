@@ -64,7 +64,7 @@ public record PropositionRemonteeDto(
 
     private static OpportuniteRemonteeSaisie assistantOpportunite(PropositionRemontee p) {
         return new OpportuniteRemonteeSaisie(p.getIntitule(), p.getEvenementRedouteOuBenefice(), p.getCause(),
-                p.getConsequenceOuGain(), null, null, null, null, null, null);
+                p.getConsequenceOuGain(), null, null, null, null, null);
     }
 
     private static List<String> elements(String element) {

@@ -1,6 +1,7 @@
 package com.qualiapproche.workflow.service;
 
 import com.qualiapproche.common.enumeration.AvancementCircuit;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.workflow.core.port.input.IWorkflowEnginePort;
 import com.qualiapproche.common.dto.WorkflowInstanceDto;
@@ -30,11 +31,16 @@ import com.qualiapproche.workflow.repository.WorkflowStepFieldRepository;
 import com.qualiapproche.workflow.repository.WorkflowStepRepository;
 import com.qualiapproche.workflow.repository.WorkflowTransitionRepository;
 import com.qualiapproche.workflow.repository.WorkflowValidationInstanceRepository;
+import com.qualiapproche.workflow.repository.WorkflowSpecification;
 import com.qualiapproche.workflow.persistence.model.IWorkflowData;
 import com.qualiapproche.workflow.persistence.model.TransitionPersistante;
 import com.qualiapproche.workflow.persistence.model.WorkflowPersistant;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +49,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.workflow.core.exception.WorkflowException;
@@ -124,10 +131,17 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
         this.structureUtilisateurService = structureUtilisateurService;
     }
 
-    public List<WorkflowDto> getAllWorkflows() {
+    /** Les circuits, page par page, triés par défaut sur la date de création descendante. */
+    public Page<WorkflowDto> getAllWorkflows(Pageable pageable) {
         WorkflowMapper mapper = new WorkflowMapper();
-        return workflowRepository.findAll().stream().map(mapper::toDto).toList();
+        return workflowRepository.findAll(Filtres.ordonnee(pageable,
+                        Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES))
+                .map(mapper::toDto);
     }
+
+    /** Les champs sur lesquels le tri se laisse demander ; les autres se replient sur la date descendante. */
+    private static final Set<String> CHAMPS_TRIABLES =
+            Set.of("nom", "resourceType", "actif", "cibleId", "createdAt", "updateAt");
 
     @Transactional
     public WorkflowDto createWorkflow(WorkflowDto dto) {
@@ -987,9 +1001,11 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
      * donnant une forme différente de celle de {@code GET /workflows} pour la même ressource.
      */
     @Transactional(readOnly = true)
-    public List<WorkflowDto> getWorkflowsByType(String documentType) {
+    public Page<WorkflowDto> getWorkflowsByType(String documentType, Pageable pageable) {
         WorkflowMapper mapper = new WorkflowMapper();
-        return workflowRepository.findByResourceType(documentType).stream().map(mapper::toDto).toList();
+        return workflowRepository.findAll(WorkflowSpecification.deType(documentType),
+                        Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES))
+                .map(mapper::toDto);
     }
 
     /**
@@ -1433,6 +1449,24 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
     }
 
     /**
+     * La même liste « à traiter », découpée en pages.
+     *
+     * <p>Le moteur juge chaque dossier en mémoire (habilitation de l'étape, transitions possibles) :
+     * la sélection complète se calcule d'abord, et seule la fenêtre demandée en est rendue. La
+     * pagination porte donc sur le résultat filtré, non sur une requête bornée en base.</p>
+     */
+    @Transactional(readOnly = true)
+    public Page<UUID> ressourcesADeciderParLAppelant(String resourceType, Pageable pageable) {
+        List<UUID> ressources = ressourcesADeciderParLAppelant(resourceType);
+        if (pageable.isUnpaged()) {
+            return new PageImpl<>(ressources);
+        }
+        int debut = (int) Math.min(pageable.getOffset(), ressources.size());
+        int fin = Math.min(debut + pageable.getPageSize(), ressources.size());
+        return new PageImpl<>(ressources.subList(debut, fin), pageable, ressources.size());
+    }
+
+    /**
      * L'identifiant de ressource porté par une instance, ou {@code null} s'il est inexploitable.
      *
      * <p>Extrait pour que la liste et le regroupement par étape écartent <b>les mêmes</b> dossiers.
@@ -1776,6 +1810,26 @@ public class WorkflowService extends AbstractWorkflowService<WorkflowValidationI
                 .map(decision -> toHistoryDto(decision, fonctions))
                 .toList();
     }
+
+    /**
+     * La même traçabilité, page par page : les écrans qui la parcourent feuille par feuille
+     * n'ont pas à tout charger pour lire la suite.
+     */
+    @Transactional(readOnly = true)
+    public Page<ValidationHistoryDto> historiqueDesDecisions(UUID resourceId, Pageable pageable) {
+        WorkflowValidationInstance instance = findLastValidationInstanceEntity(resourceId);
+        if (instance == null) {
+            return Page.empty(pageable);
+        }
+        Page<ValidationHistory> decisions = historyRepository.findByValidationInstance_Id(instance.getId(),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.ASC, "decisionDate"), CHAMPS_TRIABLES_HISTORIQUE));
+        Map<String, String> fonctions = fonctionsDesEtapes(decisions.getContent());
+        return decisions.map(decision -> toHistoryDto(decision, fonctions));
+    }
+
+    /** Les champs sur lesquels le tri de l'historique se laisse demander. */
+    private static final Set<String> CHAMPS_TRIABLES_HISTORIQUE =
+            Set.of("decisionDate", "stepCode", "stepName", "validatorFullName");
 
     /**
      * Habilitation exigée par chaque étape traversée, indexée par le code que l'historique a gardé.

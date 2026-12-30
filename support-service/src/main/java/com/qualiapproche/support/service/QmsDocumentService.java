@@ -1,6 +1,7 @@
 package com.qualiapproche.support.service;
 
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.storage.ReglesDePieceJointe;
 import com.qualiapproche.storage.StorageService;
 import com.qualiapproche.common.utils.SecurityUtils;
@@ -15,6 +16,7 @@ import com.qualiapproche.support.model.QmsDocumentType;
 import com.qualiapproche.support.model.QmsDocumentVersion;
 import com.qualiapproche.support.repository.DocumentQmsRepository;
 import com.qualiapproche.support.repository.DocumentUserAccessRepository;
+import com.qualiapproche.support.repository.PartageDocumentSpecification;
 import com.qualiapproche.support.client.WorkflowClient;
 import com.qualiapproche.common.dto.WorkflowInstanceDto;
 import com.qualiapproche.common.dto.WorkflowSummaryDto;
@@ -49,6 +51,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -1893,11 +1896,16 @@ public class QmsDocumentService {
     // =========================================================================
 
     /**
-     * Retourne la liste des documents partagés avec un utilisateur donné (par son userId Keycloak),
-     * accompagnés de son rôle d'accès sur chaque document.
-     * Accessible uniquement par l'utilisateur lui-même ou un admin.
+     * Page des documents partagés avec un utilisateur donné (par son userId Keycloak), accompagnés
+     * de son rôle d'accès sur chaque document. Accessible uniquement par l'utilisateur lui-même ou
+     * un admin.
+     *
+     * <p>La sélection est poussée en base : rendue en liste nue, elle était tronquée à dix
+     * éléments par le {@code GlobalResponseHandler}, sans aucun moyen d'aller au-delà. Le total
+     * renvoyé est celui du fonds partagé — c'est lui qui dimensionne la pagination de l'écran.</p>
      */
-    public List<SharedDocumentDto> getSharedDocuments(String userId) {
+    @Transactional(readOnly = true)
+    public Page<SharedDocumentDto> partages(String userId, Pageable pageable) {
         String currentUserId = SecurityUtils.getCurrentUserId();
         // Consulter ce qui est partagé avec quelqu'un d'autre relève de l'administration des
         // comptes, non d'un nom de rôle technique que le jeton peut ou non porter.
@@ -1908,38 +1916,46 @@ public class QmsDocumentService {
                     "Vous n'êtes pas autorisé à consulter les documents partagés d'un autre utilisateur.");
         }
 
-        // Partages nominatifs.
-        Map<UUID, SharedDocumentDto> parDocument = new LinkedHashMap<>();
-        accessRepository.findByUserId(userId).forEach(access -> {
-            DocumentQms doc = access.getDocument();
-            parDocument.put(doc.getId(), versSharedDto(doc)
-                    .userId(access.getUserId())
-                    .userFullName(access.getUserFullName())
-                    .userEmail(access.getUserEmail())
-                    .accessRole(access.getRole())
-                    .partageStructure(false)
-                    .build());
-        });
-
-        // Partages consentis à la structure entière : ils valent pour chacun de ses membres, sans
-        // qu'aucun n'ait été nommé. Sans eux, l'onglet « Partagés avec moi » resterait vide pour
-        // qui n'a reçu qu'un partage collectif.
         String structureId = utilisateurCible(userId).structureId();
-        if (structureId != null) {
-            structureAccessRepository.findByStructureId(structureId).forEach(partage -> {
-                DocumentQms doc = partage.getDocument();
-                // Un partage nominatif l'emporte : il porte un rôle, que le partage collectif n'a pas.
-                parDocument.computeIfAbsent(doc.getId(), id -> versSharedDto(doc)
-                        .userId(userId)
-                        .accessRole("READ_ONLY")
-                        .partageStructure(true)
-                        .partagePar(partage.getSharedByFullName())
-                        .build());
-            });
-        }
+        Page<DocumentQms> page = documentRepository.findAll(
+                PartageDocumentSpecification.partagesAvec(userId, structureId),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRI_PARTAGES));
 
-        return new ArrayList<>(parDocument.values());
+        // Les conditions d'accès de la page, lues en un seul lot. Le partage nominatif l'emporte :
+        // seul il porte un rôle, le partage de structure ne se lit que lorsque rien ne nomme
+        // l'utilisateur sur le document.
+        List<UUID> ids = page.getContent().stream().map(DocumentQms::getId).toList();
+        Map<UUID, DocumentUserAccess> nominatifs = ids.isEmpty() ? Map.of()
+                : accessRepository.findByUserIdAndDocumentIdIn(userId, ids).stream()
+                        .collect(Collectors.toMap(a -> a.getDocument().getId(), a -> a));
+        Map<UUID, DocumentStructureAccess> collectifs = structureId == null || ids.isEmpty() ? Map.of()
+                : structureAccessRepository.findByStructureIdAndDocumentIdIn(structureId, ids).stream()
+                        .collect(Collectors.toMap(a -> a.getDocument().getId(), a -> a));
+
+        return page.map(doc -> {
+            SharedDocumentDto.SharedDocumentDtoBuilder dto = versSharedDto(doc);
+            DocumentUserAccess acces = nominatifs.get(doc.getId());
+            if (acces != null) {
+                return dto.userId(acces.getUserId())
+                        .userFullName(acces.getUserFullName())
+                        .userEmail(acces.getUserEmail())
+                        .accessRole(acces.getRole())
+                        .partageStructure(false)
+                        .build();
+            }
+            DocumentStructureAccess partage = collectifs.get(doc.getId());
+            return dto.userId(userId)
+                    .accessRole("READ_ONLY")
+                    .partageStructure(true)
+                    .partagePar(partage != null ? partage.getSharedByFullName() : null)
+                    .build();
+        });
     }
+
+    /** Les champs sur lesquels le tri des partages se laisse demander ; les autres se replient sur la date de dépôt descendante. */
+    private static final Set<String> CHAMPS_TRI_PARTAGES = Set.of(
+            "createdAt", "titre", "documentNumber", "documentType", "dateVigueur",
+            "dateProchRevision", "redacteur", "domaine");
 
     /**
      * Structure de l'utilisateur visé. Pour l'appelant lui-même — le cas courant — c'est son profil
@@ -1970,14 +1986,15 @@ public class QmsDocumentService {
     }
 
     /**
-     * Raccourci : retourne les documents partagés avec l'utilisateur actuellement connecté.
+     * Raccourci : page des documents partagés avec l'utilisateur actuellement connecté.
      */
-    public List<SharedDocumentDto> getMySharedDocuments() {
+    @Transactional(readOnly = true)
+    public Page<SharedDocumentDto> mesPartages(Pageable pageable) {
         String currentUserId = SecurityUtils.getCurrentUserId();
         if (currentUserId == null) {
             throw new AccessDeniedException("Utilisateur non authentifié.");
         }
-        return getSharedDocuments(currentUserId);
+        return partages(currentUserId, pageable);
     }
 
     /** Tiré de la série du préfixe, dans la transaction de création (voir NumerotationDesDocuments). */

@@ -16,6 +16,10 @@ import com.qualiapproche.planification.utils.PermissionsRisques;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,13 +50,16 @@ public class OpportuniteController {
 
     private final OpportuniteService service;
 
-    @Operation(summary = "Le registre des opportunités", description = "Filtrable par processus et statut.")
+    @Operation(summary = "Le registre des opportunités (paginé)",
+            description = "Filtrable par processus et statut ; paginé en base : page (défaut 0), "
+                    + "size (défaut 10), sort (défaut reference,desc).")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping
-    public ResponseEntity<List<OpportuniteResumeDto>> registre(
+    public ResponseEntity<Page<OpportuniteResumeDto>> registre(
             @RequestParam(value = "processusId", required = false) UUID processusId,
-            @RequestParam(value = "statut", required = false) StatutOpportunite statut) {
-        return ResponseEntity.ok(service.registre(processusId, statut));
+            @RequestParam(value = "statut", required = false) StatutOpportunite statut,
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(service.registre(processusId, statut, pageable));
     }
 
     @Operation(summary = "Les listes du formulaire")

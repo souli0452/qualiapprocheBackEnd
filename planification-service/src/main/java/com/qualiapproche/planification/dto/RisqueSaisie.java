@@ -29,7 +29,8 @@ public record RisqueSaisie(
         String piloteId,
         String piloteNom,
         String activite,
-        String perimetre,
+        @Schema(description = "Périmètre d'analyse du risque (liste : GET /api/v1/risques/perimetres?actives=true).")
+        UUID perimetreId,
         String objectifsImpactes,
         List<String> causes,
         List<String> consequences,

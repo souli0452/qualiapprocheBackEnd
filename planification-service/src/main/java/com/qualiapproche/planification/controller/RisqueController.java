@@ -18,6 +18,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -49,11 +53,12 @@ public class RisqueController {
 
     private final RisqueService service;
 
-    @Operation(summary = "Le registre",
-            description = "Les risques de la direction, filtrés par processus ou statut ; les archivés avec archives=true.")
+    @Operation(summary = "Le registre (paginé)",
+            description = "Les risques de la direction, filtrés par processus ou statut ; les archivés avec archives=true. "
+                    + "Paginé en base : page (défaut 0), size (défaut 10), sort (défaut reference,desc).")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping
-    public ResponseEntity<List<RisqueResumeDto>> registre(
+    public ResponseEntity<Page<RisqueResumeDto>> registre(
             @RequestParam(value = "processusId", required = false) UUID processusId,
             @RequestParam(value = "statut", required = false) StatutRisque statut,
             @RequestParam(value = "archives", defaultValue = "false") boolean archives,
@@ -69,9 +74,10 @@ public class RisqueController {
             @RequestParam(value = "gravite", required = false) Integer gravite,
             @RequestParam(value = "horsAppetence", required = false) Boolean horsAppetence,
             @Parameter(description = "Vrai : seulement les risques ni clos ni rejetés.")
-            @RequestParam(value = "enCours", defaultValue = "false") boolean enCours) {
+            @RequestParam(value = "enCours", defaultValue = "false") boolean enCours,
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
         return ResponseEntity.ok(service.registre(new FiltreRisques(processusId, statut, archives, categorieId, niveau, vue,
-                probabilite, gravite, horsAppetence, enCours)));
+                probabilite, gravite, horsAppetence, enCours), pageable));
     }
 
     @Operation(summary = "Les listes du module", description = "Statuts, sources, options de traitement, types de cotation, niveaux.")

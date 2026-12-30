@@ -2,6 +2,7 @@ package com.qualiapproche.workflow.repository;
 
 import com.qualiapproche.workflow.model.Workflow;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 import java.util.UUID;
 import java.util.List;
@@ -9,7 +10,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
 
 @Repository
-public interface WorkflowRepository extends JpaRepository<Workflow, UUID> {
+public interface WorkflowRepository extends JpaRepository<Workflow, UUID>, JpaSpecificationExecutor<Workflow> {
     List<Workflow> findByResourceType(String resourceType);
     List<Workflow> findByResourceTypeAndActifTrue(String resourceType);
 

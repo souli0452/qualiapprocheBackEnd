@@ -4,7 +4,11 @@ import com.qualiapproche.common.annotation.RequirePermissions;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.qualiapproche.common.dto.ReclamationDto;
 import com.qualiapproche.amelioration.service.ReclamationService;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,7 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-import java.util.List;
 import java.util.UUID;
 
 import static com.qualiapproche.common.utils.ApiUrls.*;
@@ -61,10 +64,14 @@ public class ReclamationController {
     /*-----------------------------------------------------------------------/
     /      Méthode de récupération de toutes les Reclamations                /
     /-----------------------------------------------------------------------*/
+    @Operation(summary = "Lister les réclamations",
+            description = "Rend le registre paginé en base : page (défaut 0), size (défaut 10), "
+                    + "sort (défaut createdAt,desc ; champs : numeroReference, nomDemendeur, dateReclamation, createdAt).")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping(GET_ALL_RECLAMATION)
-    public ResponseEntity<List<ReclamationDto>> allReclamations() {
-        List<ReclamationDto> reclamation = reclamationService.allReclamations();
+    public ResponseEntity<Page<ReclamationDto>> allReclamations(
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        Page<ReclamationDto> reclamation = reclamationService.allReclamations(pageable);
         return new ResponseEntity<>(reclamation, HttpStatus.OK);
     }
 

@@ -5,6 +5,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import com.qualiapproche.common.dto.CategorieFichierDto;
 import com.qualiapproche.referentiel.service.CategorieFichierService;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 import static com.qualiapproche.common.utils.ApiUrls.*;
@@ -62,8 +65,10 @@ public class CategorieFichierController {
 
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping(GET_ALL_CATEGORIE_FICHIER)
-    public ResponseEntity<List<CategorieFichierDto>> allCategorieFichier() {
-        List<CategorieFichierDto> categorieFichiers = categorieFichierService.allCategorieFichier();
+    public ResponseEntity<Page<CategorieFichierDto>> allCategorieFichier(
+            @RequestParam(value = "search", required = false) String search,
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        Page<CategorieFichierDto> categorieFichiers = categorieFichierService.allCategorieFichier(search, pageable);
         return new ResponseEntity<>(categorieFichiers, HttpStatus.OK);
     }
 

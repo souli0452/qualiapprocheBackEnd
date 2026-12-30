@@ -1,16 +1,21 @@
 package com.qualiapproche.amelioration.service.impl;
 
 import com.qualiapproche.common.dto.EfficaciteDto;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.amelioration.entities.Efficacite;
 import com.qualiapproche.amelioration.entities.mappers.EfficaciteMapper;
 import com.qualiapproche.amelioration.repository.EfficaciteRepository;
+import com.qualiapproche.amelioration.repository.EfficaciteSpecification;
 import com.qualiapproche.amelioration.service.EfficaciteService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,10 +44,17 @@ public class EfficaciteServiceImpl implements EfficaciteService {
         }
     }
 
+    /** Le référentiel paginé en base, sans filtre ; tri par date de création descendante par défaut. */
     @Override
-    public List<EfficaciteDto> getAll() {
-        return efficaciteMapper.toDtos(efficaciteRepository.findAll());
+    @Transactional(readOnly = true)
+    public Page<EfficaciteDto> getAll(Pageable pageable) {
+        Page<Efficacite> page = efficaciteRepository.findAll(EfficaciteSpecification.toutes(),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES));
+        return page.map(efficaciteMapper::toDto);
     }
+
+    /** Les champs sur lesquels le tri se laisse demander ; les autres se replient sur la date de création descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of("libelle", "description", "createdAt");
 
     @Override
     @Transactional

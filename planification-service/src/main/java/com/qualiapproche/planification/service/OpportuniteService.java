@@ -5,6 +5,7 @@ import com.qualiapproche.common.dto.StructureDto;
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.messagerie.RisqueLieModifie;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.planification.dto.CotationOpportuniteDto;
 import com.qualiapproche.planification.dto.CotationOpportuniteSaisie;
@@ -29,10 +30,14 @@ import com.qualiapproche.planification.repository.CotationOpportuniteRepository;
 import com.qualiapproche.planification.repository.JournalPilotageRepository;
 import com.qualiapproche.planification.repository.MesureBeneficeRepository;
 import com.qualiapproche.planification.repository.OpportuniteRepository;
+import com.qualiapproche.planification.repository.OpportuniteSpecification;
 import com.qualiapproche.planification.repository.RisqueRepository;
 import com.qualiapproche.planification.utils.PermissionsRisques;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,17 +82,19 @@ public class OpportuniteService {
     private final EngagementDesActions engagement;
     private final AnnonceAuxEnjeux annonces;
 
+    /** Le registre paginé en base, filtré par processus et statut ; tri par référence descendante par défaut. */
     @Transactional(readOnly = true)
-    public List<OpportuniteResumeDto> registre(UUID processusId, StatutOpportunite statut) {
+    public Page<OpportuniteResumeDto> registre(UUID processusId, StatutOpportunite statut, Pageable pageable) {
         UUID directionId = DirectionCourante.exiger();
-        List<Opportunite> opportunites = processusId == null
-                ? depot.findAllByDirectionIdOrderByReferenceDesc(directionId)
-                : depot.findAllByDirectionIdAndProcessusIdOrderByReferenceDesc(directionId, processusId);
-        return opportunites.stream()
-                .filter(o -> statut == null || statut == o.getStatut())
-                .map(OpportuniteService::resume)
-                .toList();
+        Page<Opportunite> page = depot.findAll(
+                OpportuniteSpecification.de(directionId, processusId, statut),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "reference"), CHAMPS_TRIABLES));
+        return page.map(OpportuniteService::resume);
     }
+
+    /** Les champs sur lesquels le tri se laisse demander ; les autres se replient sur la référence descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of("reference", "intitule", "statut", "porteurNom",
+            "score", "priorite", "dateReexamen", "processusLibelle");
 
     @Transactional(readOnly = true)
     public OpportuniteDto lire(UUID id) {

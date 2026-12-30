@@ -1,18 +1,24 @@
 package com.qualiapproche.amelioration.service.impl;
 
 import com.qualiapproche.common.dto.ActionCorrectivePreventiveDto;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.amelioration.entities.ActionCorrectivePreventive;
 import com.qualiapproche.amelioration.entities.ActionExisgence;
 import com.qualiapproche.amelioration.entities.mappers.ActionCorrectivePreventiveMapper;
 import com.qualiapproche.amelioration.repository.ActionCorrectivePreventiveRepository;
+import com.qualiapproche.amelioration.repository.ActionCorrectivePreventiveSpecification;
 import com.qualiapproche.amelioration.repository.ActionExigenceRepository;
 import com.qualiapproche.amelioration.service.ActionCorrectivePreventiveService;
 import com.qualiapproche.common.utils.StatutEnum;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,10 +75,18 @@ public class ActionCorrectivePreventiveServiceImpl implements ActionCorrectivePr
         return actionMapper.toDto(repository.getReferenceById(id));
     }
 
+    /** Le registre paginé en base, sans filtre ; tri par date de création descendante par défaut. */
     @Override
-    public List<ActionCorrectivePreventiveDto> getAlls() {
-        return actionMapper.toDtos(repository.findAll());
+    @Transactional(readOnly = true)
+    public Page<ActionCorrectivePreventiveDto> getAlls(Pageable pageable) {
+        Page<ActionCorrectivePreventive> page = repository.findAll(ActionCorrectivePreventiveSpecification.toutes(),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES));
+        return page.map(actionMapper::toDto);
     }
+
+    /** Les champs sur lesquels le tri se laisse demander ; les autres se replient sur la date de création descendante. */
+    private static final Set<String> CHAMPS_TRIABLES =
+            Set.of("libelle", "responsable", "statut", "type", "dateDebut", "dateFin", "createdAt");
 
     @Override
     @Transactional

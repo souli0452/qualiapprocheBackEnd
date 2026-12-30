@@ -25,6 +25,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -185,7 +186,7 @@ class WorkflowControllerAutorisationTest {
 
         assertThatThrownBy(() -> controller.deleteWorkflow(workflowId))
                 .isInstanceOf(AccessDeniedException.class);
-        verify(workflowRepository, never()).delete(any());
+        verify(workflowRepository, never()).delete(any(Workflow.class));
     }
 
     @Test
@@ -197,7 +198,7 @@ class WorkflowControllerAutorisationTest {
 
         assertThatThrownBy(() -> controller.deleteWorkflow(workflowId))
                 .isInstanceOf(AccessDeniedException.class);
-        verify(workflowRepository, never()).delete(any());
+        verify(workflowRepository, never()).delete(any(Workflow.class));
     }
 
     // ------------------------------------------------------------------ autorisation
@@ -209,7 +210,7 @@ class WorkflowControllerAutorisationTest {
 
         controller.deleteWorkflow(workflowId);
 
-        verify(workflowRepository).delete(any());
+        verify(workflowRepository).delete(any(Workflow.class));
     }
 
     @Test
@@ -230,7 +231,7 @@ class WorkflowControllerAutorisationTest {
 
         controller.deleteWorkflow(workflowId);
 
-        verify(workflowRepository).delete(any());
+        verify(workflowRepository).delete(any(Workflow.class));
     }
 
     // ------------------------------------------------------------------ non-régression inter-services
@@ -241,7 +242,7 @@ class WorkflowControllerAutorisationTest {
     void decisions_nonSoumisesAuxPermissions() {
         authentifierAvec("aucune-permission-utile");
 
-        assertNonBloqueParLaSecurite(() -> controller.getAllWorkflows());
+        assertNonBloqueParLaSecurite(() -> controller.getAllWorkflows(PageRequest.of(0, 10)));
         assertNonBloqueParLaSecurite(() -> controller.validateStep(UUID.randomUUID(), null));
         assertNonBloqueParLaSecurite(() -> controller.rejectStep(UUID.randomUUID(), null));
     }

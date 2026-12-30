@@ -172,6 +172,21 @@ public class CategorieService {
         return chemin(categorie, depot.findAllByDirectionIdOrderByOrdreAscLibelleAsc(directionId));
     }
 
+    /**
+     * La sous-catégorie de risques choisie comme niveau d'un périmètre d'analyse : de la
+     * direction, du bon type, active, et de second niveau.
+     */
+    @Transactional(readOnly = true)
+    public Categorie exigerSousCategoriePourPerimetre(UUID categorieId) {
+        exigerPour(categorieId, TypeElementRO.RISQUE, null);
+        Categorie categorie = depot.findById(categorieId).orElseThrow();
+        if (categorie.getParentId() == null) {
+            throw refus("Choisissez une sous-catégorie de risques : « " + categorie.getLibelle()
+                    + " » est une catégorie.");
+        }
+        return categorie;
+    }
+
     /** La catégorie et ses sous-catégories : choisir une catégorie dans un filtre retient aussi ses sous-catégories. */
     @Transactional(readOnly = true)
     public Set<UUID> etSesSousCategories(UUID categorieId) {

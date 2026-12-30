@@ -1,21 +1,31 @@
 package com.qualiapproche.referentiel.service.impl;
 
 import com.qualiapproche.common.dto.PrestataireDto;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.referentiel.entities.Prestataire;
 import com.qualiapproche.referentiel.entities.mappers.PrestataireMapper;
 import com.qualiapproche.referentiel.repository.PrestataireRepository;
+import com.qualiapproche.referentiel.repository.PrestataireSpecification;
 import com.qualiapproche.referentiel.service.PrestataireService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class PrestataireServiceImpl implements PrestataireService {
+
+    /** Le tri ne survit que sur ces champs ; les autres se replient sur la date de création descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of(
+            "nomPrestataire", "adressePrestataire", "telephonePrestataire", "contactPrincipalPrestataire",
+            "emailPrestataire", "siteWebPrestataire", "statutPrestataire", "createdAt", "updateAt");
 
     private final PrestataireRepository prestataireRepository;
     private final PrestataireMapper prestataireMapper;
@@ -35,8 +45,10 @@ public class PrestataireServiceImpl implements PrestataireService {
     }
 
     @Override
-    public List<PrestataireDto> allPrestataires() {
-        return prestataireMapper.toDtos(prestataireRepository.findAll());
+    public Page<PrestataireDto> allPrestataires(String recherche, Pageable pageable) {
+        return prestataireRepository.findAll(PrestataireSpecification.de(recherche),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES))
+                .map(prestataireMapper::toDto);
     }
 
     @Override

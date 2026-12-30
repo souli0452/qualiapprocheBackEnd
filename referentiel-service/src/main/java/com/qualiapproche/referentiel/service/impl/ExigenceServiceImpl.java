@@ -1,16 +1,21 @@
 package com.qualiapproche.referentiel.service.impl;
 
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.qualiapproche.common.dto.ExigenceDto;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.referentiel.entities.Exigence;
 import com.qualiapproche.referentiel.entities.mappers.ExigenceMapper;
 import com.qualiapproche.referentiel.repository.ExigenceRepository;
+import com.qualiapproche.referentiel.repository.ExigenceSpecification;
 import com.qualiapproche.referentiel.service.ExigenceService;
 
 import lombok.RequiredArgsConstructor;
@@ -18,6 +23,11 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class ExigenceServiceImpl implements ExigenceService {
+
+    /** Le tri ne survit que sur ces champs ; les autres se replient sur la date de création descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of(
+            "libelleExigence", "descriptionExigence", "dateEcheanceExigence", "statut",
+            "createdAt", "updateAt");
 
     private final ExigenceRepository exigenceRepository;
     private final ExigenceMapper exigenceMapper;
@@ -37,8 +47,10 @@ public class ExigenceServiceImpl implements ExigenceService {
     }
 
     @Override
-    public List<ExigenceDto> allExigences() {
-        return exigenceMapper.toDtos(exigenceRepository.findAll());
+    public Page<ExigenceDto> allExigences(String recherche, Pageable pageable) {
+        return exigenceRepository.findAll(ExigenceSpecification.de(recherche),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES))
+                .map(exigenceMapper::toDto);
     }
 
     @Override

@@ -107,4 +107,26 @@ class FiltresTest {
 
         assertThat(Filtres.ordonnee(Pageable.unpaged(), parDefaut).isUnpaged()).isTrue();
     }
+
+    @Test
+    @DisplayName("Un tri demandé sur un champ non autorisé retombe sur l'ordre par défaut")
+    void le_tri_se_verrouille_aux_champs_autorises() {
+        Sort parDefaut = Sort.by(Sort.Direction.DESC, "reference");
+        List<String> autorises = List.of("intitule", "reference");
+
+        Pageable refuse = Filtres.ordonnee(
+                PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "causes")), parDefaut, autorises);
+        assertThat(refuse.getSort()).isEqualTo(parDefaut);
+
+        Pageable partiel = Filtres.ordonnee(PageRequest.of(0, 10, Sort.by(
+                        Sort.Direction.ASC, "inconnu").and(Sort.by(Sort.Direction.ASC, "intitule"))),
+                parDefaut, autorises);
+        assertThat(partiel.getSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "intitule"));
+
+        Pageable sansTri = Filtres.ordonnee(PageRequest.of(1, 5), parDefaut, autorises);
+        assertThat(sansTri.getPageNumber()).isEqualTo(1);
+        assertThat(sansTri.getSort()).isEqualTo(parDefaut);
+
+        assertThat(Filtres.ordonnee(Pageable.unpaged(), parDefaut, autorises).isUnpaged()).isTrue();
+    }
 }

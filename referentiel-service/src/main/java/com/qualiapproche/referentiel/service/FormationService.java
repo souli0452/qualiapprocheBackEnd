@@ -2,15 +2,16 @@ package com.qualiapproche.referentiel.service;
 
 import com.qualiapproche.common.dto.FormationDto;
 
-
-import java.util.List;
 import java.util.UUID;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface FormationService {
     FormationDto create(FormationDto formationDto);
     FormationDto update(FormationDto formationDto);
     FormationDto getById(UUID id);
-    List<FormationDto> getAll();
+    Page<FormationDto> getAll(String recherche, Pageable pageable);
 
     FormationDto delete(UUID id);
 }

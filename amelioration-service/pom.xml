@@ -85,6 +85,12 @@
             <artifactId>lib-storage</artifactId>
             <version>0.0.1-SNAPSHOT</version>
         </dependency>
+        <!-- Les sélections paginées des registres se testent contre une base embarquée. -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
 <!--        <dependency>-->
 <!--            <groupId>com.qualiapproche</groupId>-->
 <!--            <artifactId>referentiel-service</artifactId>-->

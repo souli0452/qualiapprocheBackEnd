@@ -30,6 +30,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 
 import java.util.List;
@@ -69,10 +75,12 @@ class RisqueServiceTest {
     private final MoyenMaitriseRepository moyens = mock(MoyenMaitriseRepository.class);
     private final CategorieService categories = mock(CategorieService.class);
     private final PersonnesDeLaDirection personnes = mock(PersonnesDeLaDirection.class);
+    private final PerimetreService perimetres = mock(PerimetreService.class);
     private final EngagementDesActions engagement = mock(EngagementDesActions.class);
     private final AnnonceAuxEnjeux annonces = mock(AnnonceAuxEnjeux.class);
     private final RisqueService service = new RisqueService(depot, cotations, reglages, processus, habilitations,
-            numerotation, journal, historique, perm, circuit, moyens, categories, personnes, engagement, annonces);
+            numerotation, journal, historique, perm, circuit, moyens, categories, personnes, perimetres, engagement,
+            annonces);
     private static final UUID ACHATS = UUID.randomUUID();
 
     @BeforeEach
@@ -85,6 +93,7 @@ class RisqueServiceTest {
         when(processus.processusANommer(PROCESSUS)).thenReturn(structure);
         when(processus.directionDe(structure)).thenReturn(DIRECTION);
         when(processus.maDirection()).thenReturn(DIRECTION);
+        when(processus.sigles(any())).thenReturn(Map.of());
         when(reglages.deLaDirection(DIRECTION)).thenReturn(ReglagesRisques.parDefaut());
         when(numerotation.risque(eq(DIRECTION), anyInt())).thenReturn("R-2026-001");
         when(habilitations.equipeOuVide(PROCESSUS)).thenReturn(new Habilitations.Equipe(List.of(), List.of()));
@@ -280,14 +289,80 @@ class RisqueServiceTest {
     void registre() {
         Risque visible = Risque.builder().reference("R-2026-002").intitule("Visible").processusId(PROCESSUS)
                 .statut(StatutRisque.EN_ANALYSE).build();
+        visible.setEvenementRedoute("Panne générale");
+        visible.setCategorieId(ACHATS);
+        visible.setCategorie("Fournisseurs › Achats");
         Risque archive = Risque.builder().reference("R-2026-001").intitule("Archivé").processusId(PROCESSUS)
                 .statut(StatutRisque.CLOS).archive(true).build();
         when(depot.findAllByDirectionIdOrderByReferenceDesc(DIRECTION)).thenReturn(List.of(visible, archive));
+        when(processus.sigles(any())).thenReturn(Map.of(PROCESSUS, "GSI"));
 
         assertThat(service.registre(null, null, false)).extracting(RisqueResumeDto::reference).containsExactly("R-2026-002");
         assertThat(service.registre(null, null, true)).hasSize(2);
         assertThat(service.registre(null, StatutRisque.CLOS, true)).extracting(RisqueResumeDto::reference)
                 .containsExactly("R-2026-001");
+
+        RisqueResumeDto ligne = service.registre(null, null, false).get(0);
+        assertThat(ligne.evenementRedoute()).isEqualTo("Panne générale");
+        assertThat(ligne.processusCode()).isEqualTo("GSI");
+        assertThat(ligne.categorieId()).isEqualTo(ACHATS);
+        assertThat(ligne.categorieLibelle()).isEqualTo("Fournisseurs");
+        assertThat(ligne.sousCategorieLibelle()).isEqualTo("Achats");
+    }
+
+    @Test
+    @DisplayName("Le registre paginé se borne et se trie en base, puis projette la page en DTO")
+    void registre_pagine() {
+        Risque visible = Risque.builder().reference("R-2026-002").intitule("Visible").processusId(PROCESSUS)
+                .statut(StatutRisque.EN_ANALYSE).build();
+        visible.setEvenementRedoute("Panne générale");
+        when(depot.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(visible), PageRequest.of(0, 10), 27));
+        when(processus.sigles(any())).thenReturn(Map.of(PROCESSUS, "GSI"));
+
+        Page<RisqueResumeDto> page = service.registre(null, PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(27);
+        assertThat(page.getContent()).extracting(RisqueResumeDto::evenementRedoute).containsExactly("Panne générale");
+        assertThat(page.getContent()).extracting(RisqueResumeDto::processusCode).containsExactly("GSI");
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(depot).findAll(any(Specification.class), pageable.capture());
+        assertThat(pageable.getValue().getSort().getOrderFor("reference").getDirection())
+                .isEqualTo(Sort.Direction.DESC);
+    }
+
+    @Test
+    @DisplayName("Le tri se limite aux colonnes de la fiche ; toute autre demande se replie sur la référence")
+    void tri_verrouille() {
+        when(depot.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        service.registre(null, PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "causes")));
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(depot).findAll(any(Specification.class), pageable.capture());
+        assertThat(pageable.getValue().getSort().getOrderFor("reference").getDirection())
+                .isEqualTo(Sort.Direction.DESC);
+
+        service.registre(null, PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "intitule")));
+
+        verify(depot, org.mockito.Mockito.times(2)).findAll(any(Specification.class), pageable.capture());
+        assertThat(pageable.getValue().getSort().getOrderFor("intitule").getDirection())
+                .isEqualTo(Sort.Direction.ASC);
+    }
+
+    @Test
+    @DisplayName("Le nom du responsable est persisté tel quel s'il est transmis, sinon il se résout à l'annuaire")
+    void responsable_nom_ou_annuaire() {
+        when(personnes.nomOuRien("responsable-1")).thenReturn("Moussa OUÉDRAOGO");
+
+        RisqueSaisie sansNom = new RisqueSaisie("Rupture d'approvisionnement", null, PROCESSUS, null, null,
+                "responsable-1", null, null, null, null, null, null, List.of(), null, null, null);
+        assertThat(service.creer(sansNom).responsableNom()).isEqualTo("Moussa OUÉDRAOGO");
+
+        RisqueSaisie avecNom = new RisqueSaisie("Rupture d'approvisionnement", null, PROCESSUS, null, null,
+                "responsable-1", "Nom transmis", null, null, null, null, null, List.of(), null, null, null);
+        assertThat(service.creer(avecNom).responsableNom()).isEqualTo("Nom transmis");
     }
 
     @Test

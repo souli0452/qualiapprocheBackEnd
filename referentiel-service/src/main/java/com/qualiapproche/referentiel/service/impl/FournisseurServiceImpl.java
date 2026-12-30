@@ -2,19 +2,25 @@ package com.qualiapproche.referentiel.service.impl;
 
 import com.qualiapproche.common.dto.CrictereEvaluationDto;
 import com.qualiapproche.common.dto.FournisseurDto;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.referentiel.entities.CrictereEvaluation;
 import com.qualiapproche.referentiel.entities.Fournisseur;
 import com.qualiapproche.referentiel.entities.mappers.CritereEvaluationMapper;
 import com.qualiapproche.referentiel.entities.mappers.FounisseurMapper;
 import com.qualiapproche.referentiel.repository.CrictereEvaluationRepository;
 import com.qualiapproche.referentiel.repository.FournisseurRepository;
+import com.qualiapproche.referentiel.repository.FournisseurSpecification;
 import com.qualiapproche.referentiel.service.FournisseurService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -22,6 +28,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Service
 public class FournisseurServiceImpl implements FournisseurService {
+    /** Le tri ne survit que sur ces champs ; les autres se replient sur la date de création descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of(
+            "nom", "adresse", "telephone", "email", "siteWeb", "contactPrincipal", "statut",
+            "createdAt", "updateAt");
+
     private final FournisseurRepository fournisseurRepository;
     private final FounisseurMapper founisseurMapper;
     private final CritereEvaluationMapper critereEvaluationMapper;
@@ -42,8 +53,10 @@ public class FournisseurServiceImpl implements FournisseurService {
     }
 
     @Override
-    public List<FournisseurDto> allFournisseurs() {
-        return founisseurMapper.toDtos(fournisseurRepository.findAll());
+    public Page<FournisseurDto> allFournisseurs(String recherche, Pageable pageable) {
+        return fournisseurRepository.findAll(FournisseurSpecification.de(recherche),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES))
+                .map(founisseurMapper::toDto);
     }
 
     @Override

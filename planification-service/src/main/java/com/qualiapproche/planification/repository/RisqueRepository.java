@@ -4,6 +4,7 @@ import com.qualiapproche.planification.entities.Risque;
 import com.qualiapproche.planification.enumeration.StatutRisque;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -13,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface RisqueRepository extends JpaRepository<Risque, UUID> {
+public interface RisqueRepository extends JpaRepository<Risque, UUID>, JpaSpecificationExecutor<Risque> {
 
     /** La fiche, tenue jusqu'à la fin de la transaction : ses actions s'examinent l'une après l'autre. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

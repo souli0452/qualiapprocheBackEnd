@@ -12,7 +12,9 @@ import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -94,8 +96,9 @@ public class Risque extends AuditEntity {
     @Column(name = "activite")
     private String activite;
 
-    @Column(name = "perimetre")
-    private String perimetre;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "perimetre_id")
+    private Perimetre perimetre;
 
     @Column(name = "objectifs_impactes", columnDefinition = "text")
     private String objectifsImpactes;
@@ -280,7 +283,8 @@ public class Risque extends AuditEntity {
         releve.put("responsableId", responsableId);
         releve.put("piloteId", piloteId);
         releve.put("activite", activite);
-        releve.put("perimetre", perimetre);
+        releve.put("perimetreId", perimetre == null ? null : perimetre.getId());
+        releve.put("perimetreLibelle", perimetre == null ? null : perimetre.getLibelle());
         releve.put("objectifsImpactes", objectifsImpactes);
         releve.put("optionTraitement", optionTraitement);
         releve.put("justificationTraitement", justificationTraitement);

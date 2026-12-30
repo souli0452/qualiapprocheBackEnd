@@ -7,10 +7,12 @@ import com.qualiapproche.evaluation.client.PilotageClient;
 import com.qualiapproche.evaluation.dto.ProcessusPiloteDto;
 import com.qualiapproche.evaluation.entities.Audit;
 import com.qualiapproche.evaluation.entities.Auditeur;
+import com.qualiapproche.evaluation.entities.RapportGlobal;
 import com.qualiapproche.evaluation.entities.Signature;
 import com.qualiapproche.evaluation.enumeration.StatutAudit;
 import com.qualiapproche.evaluation.enumeration.StatutRapportGlobal;
 import com.qualiapproche.evaluation.enumeration.StatutSignature;
+import com.qualiapproche.evaluation.repository.RapportGlobalSpecification;
 import com.qualiapproche.evaluation.repository.SignatureRepository;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
@@ -99,6 +101,18 @@ public class VisibiliteDesAudits {
                 .map(Auditeur::getUtilisateurId).anyMatch(moi::equals)
                 || signatures.findAllByAuditIdOrderByOrdreAsc(audit.getId()).stream()
                         .filter(Signature::estActif).anyMatch(s -> moi.equals(s.getSignataireId())));
+    }
+
+    /**
+     * La même règle que {@link #voitLeRapport}, posée sur le registre des rapports : la page et
+     * son total restent justes.
+     */
+    public Specification<RapportGlobal> restreindreLesRapports(Specification<RapportGlobal> criteres) {
+        if (!estRestreinte()) {
+            return criteres;
+        }
+        return criteres.and(RapportGlobalSpecification.avecAuditLisible(
+                SecurityUtils.getCurrentUserId(), mesProcessus()));
     }
 
     /** La même règle que {@link #voit}, posée dans la requête : la page et son total restent justes. */

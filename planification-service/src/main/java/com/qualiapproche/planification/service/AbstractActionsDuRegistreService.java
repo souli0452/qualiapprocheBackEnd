@@ -5,6 +5,7 @@ import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.parametrage.DirectionCourante;
 import com.qualiapproche.common.plan.AbstractActionDeTraitement;
 import com.qualiapproche.common.plan.StatutAction;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.planification.dto.ActionDuRegistreDto;
 import com.qualiapproche.planification.dto.ActionDuRegistreSaisie;
@@ -14,9 +15,14 @@ import com.qualiapproche.planification.entities.ActionDuRegistre;
 import com.qualiapproche.planification.entities.PieceDAction;
 import com.qualiapproche.planification.enumeration.ActionJournal;
 import com.qualiapproche.planification.repository.ActionDuRegistreRepository;
+import com.qualiapproche.planification.repository.ActionDuRegistreSpecification;
 import com.qualiapproche.planification.utils.PermissionsRisques;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -27,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -69,16 +76,23 @@ public abstract class AbstractActionsDuRegistreService<A extends ActionDuRegistr
 
     /** Les actions confiées à l'appelant, soldées comprises, par échéance. */
     @Transactional(readOnly = true)
-    public List<ActionDuRegistreDto> miennes() {
+    public Page<ActionDuRegistreDto> miennes(Pageable pageable) {
         UUID moi;
         try {
             moi = UUID.fromString(String.valueOf(SecurityUtils.getCurrentUserId()));
         } catch (IllegalArgumentException e) {
-            return List.of();
+            return Page.empty(pageable);
         }
-        return presenter(depot.findAllByDirectionIdAndResponsableIdAndStatutNotOrderByDateEcheanceAsc(DirectionCourante.exiger(),
-                moi, StatutAction.BROUILLON), a -> lisible(a.getDossierId()));
+        Page<A> page = depot.findAll(
+                ActionDuRegistreSpecification.miennes(DirectionCourante.exiger(), moi),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.ASC, "dateEcheance"), CHAMPS_TRIABLES));
+        return new PageImpl<>(presenter(page.getContent(), a -> lisible(a.getDossierId())),
+                page.getPageable(), page.getTotalElements());
     }
+
+    /** Les champs sur lesquels le tri se laisse demander ; les autres se replient sur l'échéance ascendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of("numero", "intitule", "statut",
+            "dateEcheance", "dateRealisation", "engageeLe");
 
     @Transactional
     public ActionDuRegistreDto ajouter(UUID dossierId, ActionDuRegistreSaisie saisie) {

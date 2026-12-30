@@ -1,16 +1,21 @@
 package com.qualiapproche.referentiel.service.impl;
 
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.qualiapproche.common.dto.ProduitDto;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.referentiel.entities.Produit;
 import com.qualiapproche.referentiel.entities.mappers.ProduitMapper;
 import com.qualiapproche.referentiel.repository.ProduitRepository;
+import com.qualiapproche.referentiel.repository.ProduitSpecification;
 import com.qualiapproche.referentiel.service.ProduitService;
 
 import lombok.RequiredArgsConstructor;
@@ -18,6 +23,10 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class ProduitServiceImpl implements ProduitService {
+
+    /** Le tri ne survit que sur ces champs ; les autres se replient sur la date de création descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of(
+            "libelleProduit", "descriptionProduit", "createdAt", "updateAt");
 
     private final ProduitRepository produitRepository;
     private final ProduitMapper produitMapper;
@@ -37,8 +46,10 @@ public class ProduitServiceImpl implements ProduitService {
     }
 
     @Override
-    public List<ProduitDto> allProduits() {
-        return produitMapper.toDtos(produitRepository.findAll());
+    public Page<ProduitDto> allProduits(String recherche, Pageable pageable) {
+        return produitRepository.findAll(ProduitSpecification.de(recherche),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES))
+                .map(produitMapper::toDto);
     }
 
     @Override

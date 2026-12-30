@@ -141,7 +141,7 @@ public class TableauDeBordRisquesService {
                 ciblesAtteintes, avecCible, opportunitesParStatut(directionId, f.processusId()),
                 remontees.findAllByDirectionIdAndStatutOrderByRecueLeDesc(directionId, StatutRemontee.A_QUALIFIER).size(),
                 alertesOuvertes,
-                prioritaires.stream().map(r -> RisqueService.resume(r, seuils)).toList(),
+                risques.resumes(prioritaires, seuils),
                 CartographieService.composer(enCours, f, seuils, filtres));
     }
 

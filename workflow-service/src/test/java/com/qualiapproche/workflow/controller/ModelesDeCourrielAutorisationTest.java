@@ -15,6 +15,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -80,7 +83,7 @@ class ModelesDeCourrielAutorisationTest {
         when(depot.findById(id)).thenReturn(Optional.of(modele));
         when(depot.existsById(id)).thenReturn(true);
         when(depot.findByCode(any())).thenReturn(Optional.empty());
-        when(depot.findAll()).thenReturn(List.of(modele));
+        when(depot.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(modele)));
         when(depot.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -147,7 +150,7 @@ class ModelesDeCourrielAutorisationTest {
     void lecture_sansPermission_refusee() {
         authentifierAvec("nc-read");
 
-        assertThatThrownBy(() -> controller.getAllTemplates()).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.getAllTemplates(PageRequest.of(0, 10))).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> controller.getTemplateById(id)).isInstanceOf(AccessDeniedException.class);
     }
 
@@ -171,7 +174,7 @@ class ModelesDeCourrielAutorisationTest {
     void lecture_avecWorkflowRead_autorisee() {
         authentifierAvec("workflow-read");
 
-        assertThat(controller.getAllTemplates().getBody()).hasSize(1);
+        assertThat(controller.getAllTemplates(PageRequest.of(0, 10)).getBody().getContent()).hasSize(1);
         assertThat(controller.getTemplateById(id).getBody()).isNotNull();
     }
 }

@@ -7,7 +7,11 @@ import com.qualiapproche.common.dto.CritereEvaluationIdsRequestDto;
 import com.qualiapproche.common.dto.FournisseurDto;
 import com.qualiapproche.referentiel.entities.Fournisseur;
 import com.qualiapproche.referentiel.service.FournisseurService;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -54,8 +58,10 @@ public class FournisseurController {
 
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping(GET_ALL_FOURNISSEUR)
-    public ResponseEntity<List<FournisseurDto>> allFournissseurs() {
-        List<FournisseurDto> fournisseurs = fournisseurService.allFournisseurs();
+    public ResponseEntity<Page<FournisseurDto>> allFournissseurs(
+            @RequestParam(value = "search", required = false) String search,
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        Page<FournisseurDto> fournisseurs = fournisseurService.allFournisseurs(search, pageable);
         return new ResponseEntity<>(fournisseurs, HttpStatus.OK);
     }
 

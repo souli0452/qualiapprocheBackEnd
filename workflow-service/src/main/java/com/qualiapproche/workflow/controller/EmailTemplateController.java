@@ -4,6 +4,10 @@ import com.qualiapproche.common.annotation.RequirePermissions;
 import com.qualiapproche.common.dto.EmailTemplateDto;
 import com.qualiapproche.workflow.service.EmailTemplateService;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -48,8 +51,9 @@ public class EmailTemplateController {
 
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")
-    public ResponseEntity<List<EmailTemplateDto>> getAllTemplates() {
-        return ResponseEntity.ok(emailTemplateService.getAllTemplates());
+    public ResponseEntity<Page<EmailTemplateDto>> getAllTemplates(
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(emailTemplateService.getAllTemplates(pageable));
     }
 
     @GetMapping("/{id}")

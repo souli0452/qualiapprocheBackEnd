@@ -307,7 +307,7 @@ class WorkflowServiceGardeFousTest {
                 .extracting(e -> ((BusinessException) e).getStatus())
                 .isEqualTo(HttpStatus.CONFLICT);
 
-        verify(workflowRepository, never()).delete(any());
+        verify(workflowRepository, never()).delete(any(Workflow.class));
     }
 
     @Test

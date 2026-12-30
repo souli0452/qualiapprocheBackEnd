@@ -8,6 +8,10 @@ import com.qualiapproche.workflow.service.NotificationsUtilisateurService;
 import com.qualiapproche.workflow.service.WorkflowService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -108,8 +112,9 @@ public class WorkflowController {
     private final com.qualiapproche.common.config.PermissionChecker perm;
 
     @GetMapping
-    public ResponseEntity<List<WorkflowDto>> getAllWorkflows() {
-        return ResponseEntity.ok(workflowService.getAllWorkflows());
+    public ResponseEntity<Page<WorkflowDto>> getAllWorkflows(
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(workflowService.getAllWorkflows(pageable));
     }
 
     @PostMapping
@@ -146,8 +151,9 @@ public class WorkflowController {
     }
 
     @GetMapping("/type/{documentType}")
-    public ResponseEntity<List<WorkflowDto>> getWorkflowsByType(@PathVariable String documentType) {
-        return ResponseEntity.ok(workflowService.getWorkflowsByType(documentType));
+    public ResponseEntity<Page<WorkflowDto>> getWorkflowsByType(@PathVariable String documentType,
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(workflowService.getWorkflowsByType(documentType, pageable));
     }
 
     /**
@@ -262,10 +268,27 @@ public class WorkflowController {
      * <p>Destiné aux listes « à traiter » des modules métier : c'est le circuit qui sait qui peut
      * agir, un module qui le déduirait de son propre état de dossier afficherait des dossiers que
      * le moteur refuse ensuite de faire avancer.</p>
+     *
+     * <p>Rendue en liste, sans borne, pour les appelants de service (support-service et
+     * amelioration-service la consomment par Feign) ; l'écran paginé lit
+     * {@code /instances/mine/pagine}.</p>
      */
     @GetMapping("/instances/mine")
     public ResponseEntity<List<UUID>> ressourcesADecider(@RequestParam("resourceType") String resourceType) {
         return ResponseEntity.ok(workflowService.ressourcesADeciderParLAppelant(resourceType));
+    }
+
+    /**
+     * La liste « à traiter » de l'appelant, page par page.
+     *
+     * <p>Le moteur calcule la sélection complète avant d'en rendre la fenêtre demandée : le filtre
+     * « que puis-je décider » ne se pousse pas en base. La page porte donc sur le résultat.</p>
+     */
+    @GetMapping("/instances/mine/pagine")
+    public ResponseEntity<Page<UUID>> ressourcesADeciderPagines(
+            @RequestParam("resourceType") String resourceType,
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(workflowService.ressourcesADeciderParLAppelant(resourceType, pageable));
     }
 
     /**
@@ -342,12 +365,27 @@ public class WorkflowController {
         return ResponseEntity.ok(workflowService.deciderEnLot(resourceIds, decision, request));
     }
 
-    /** Traçabilité du circuit d'une ressource : décisions, auteurs, commentaires, valeurs saisies. */
+    /**
+     * Traçabilité du circuit d'une ressource : décisions, auteurs, commentaires, valeurs saisies.
+     *
+     * <p>Rendue en liste, sans borne, pour les appelants de service (amelioration-service la
+     * consomme par Feign pour ses visas de clôture) ; l'écran paginé lit
+     * {@code /instances/{resourceId}/history/pagine}.</p>
+     */
     @PreAuthorize("@perm.appelDeService() or @perm.canRead(this)")
     @GetMapping("/instances/{resourceId}/history")
     public ResponseEntity<List<ValidationHistoryDto>> getValidationHistory(
             @PathVariable UUID resourceId) {
         return ResponseEntity.ok(workflowService.getValidationHistory(resourceId));
+    }
+
+    /** La traçabilité d'une ressource, page par page : les décisions se lisent feuille par feuille. */
+    @PreAuthorize("@perm.appelDeService() or @perm.canRead(this)")
+    @GetMapping("/instances/{resourceId}/history/pagine")
+    public ResponseEntity<Page<ValidationHistoryDto>> historiqueDesDecisions(
+            @PathVariable UUID resourceId,
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(workflowService.historiqueDesDecisions(resourceId, pageable));
     }
 
     /**

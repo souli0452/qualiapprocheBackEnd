@@ -10,7 +10,11 @@ import com.qualiapproche.planification.service.AbstractActionsDuRegistreService;
 import com.qualiapproche.planification.service.PiecesDesActions;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -48,11 +52,12 @@ public abstract class AbstractActionsController {
         return ResponseEntity.ok(service.lister(id));
     }
 
-    @Operation(summary = "Les actions qui me sont confiées")
+    @Operation(summary = "Les actions qui me sont confiées (paginées)", description = "Soldées comprises, par échéance.")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/actions/miennes")
-    public ResponseEntity<List<ActionDuRegistreDto>> miennes() {
-        return ResponseEntity.ok(service.miennes());
+    public ResponseEntity<Page<ActionDuRegistreDto>> miennes(
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(service.miennes(pageable));
     }
 
     @Operation(summary = "Ajouter une action", description = "Une proposition avant la validation ; engagée aussitôt pendant le traitement.")

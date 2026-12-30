@@ -8,6 +8,10 @@ import com.qualiapproche.planification.utils.PermissionsRisques;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -32,11 +35,14 @@ public class AlerteSurveillanceController {
 
     private final AlerteSurveillanceService service;
 
-    @Operation(summary = "Les alertes ouvertes", description = "De la plus récente à la plus ancienne.")
+    @Operation(summary = "Les alertes ouvertes (paginées)",
+            description = "De la plus récente à la plus ancienne ; page (défaut 0), size (défaut 10), "
+                    + "sort (défaut createdAt,desc).")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping
-    public ResponseEntity<List<AlerteSurveillanceDto>> ouvertes() {
-        return ResponseEntity.ok(service.ouvertes());
+    public ResponseEntity<Page<AlerteSurveillanceDto>> ouvertes(
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(service.ouvertes(pageable));
     }
 
     @Operation(summary = "Classer une alerte",

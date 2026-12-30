@@ -116,6 +116,30 @@ public class ProcessusService {
         return lireLeReferentiel(() -> referentiel.structure(processusId)).getLibelleCourt();
     }
 
+    /** Les sigles d'une série de processus, lus en un seul appel au référentiel ; vides s'il est muet. */
+    public Map<UUID, String> sigles(java.util.Set<UUID> processusIds) {
+        if (processusIds == null || processusIds.isEmpty()) {
+            return Map.of();
+        }
+        List<StructureDto> structures;
+        try {
+            structures = referentiel.structures(TYPE_PROCESSUS, maDirection(), TOUS).content();
+        } catch (RuntimeException e) {
+            log.warn("Sigles des processus non relevés : {}", e.getMessage());
+            return Map.of();
+        }
+        if (structures == null) {
+            return Map.of();
+        }
+        Map<UUID, String> sigles = new java.util.HashMap<>();
+        for (StructureDto structure : structures) {
+            if (processusIds.contains(structure.getId())) {
+                sigles.put(structure.getId(), structure.getLibelleCourt());
+            }
+        }
+        return sigles;
+    }
+
     /** Un processus du référentiel, pour une nomination : il doit exister et être une structure SERVICE. */
     public StructureDto processusANommer(UUID processusId) {
         StructureDto structure = lireLeReferentiel(() -> referentiel.structure(processusId));

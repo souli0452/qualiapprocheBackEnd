@@ -1,21 +1,31 @@
 package com.qualiapproche.referentiel.service.impl;
 
 import com.qualiapproche.common.dto.ReglementationDto;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.referentiel.entities.Reglementation;
 import com.qualiapproche.referentiel.entities.mappers.ReglementationMapper;
 import com.qualiapproche.referentiel.repository.ReglementationRepository;
+import com.qualiapproche.referentiel.repository.ReglementationSpecification;
 import com.qualiapproche.referentiel.service.ReglementationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class ReglementationServiceImpl implements ReglementationService {
+
+    /** Le tri ne survit que sur ces champs ; les autres se replient sur la date de création descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of(
+            "nomReglementation", "descriptionReglementation", "organismeReglementation",
+            "createdAt", "updateAt");
 
     private final ReglementationRepository reglementationRepository;
     private final ReglementationMapper reglementationMapper;
@@ -35,8 +45,10 @@ public class ReglementationServiceImpl implements ReglementationService {
     }
 
     @Override
-    public List<ReglementationDto> allReglementations() {
-        return reglementationMapper.toDtos(reglementationRepository.findAll());
+    public Page<ReglementationDto> allReglementations(String recherche, Pageable pageable) {
+        return reglementationRepository.findAll(ReglementationSpecification.de(recherche),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES))
+                .map(reglementationMapper::toDto);
     }
 
     @Override

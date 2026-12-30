@@ -8,6 +8,10 @@ import com.qualiapproche.evaluation.service.RapportGlobalService;
 import com.qualiapproche.storage.RenduDocument;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -39,10 +43,12 @@ public class RapportGlobalController {
 
     private final RapportGlobalService service;
 
+    /** Le registre des rapports, paginé en base : page (défaut 0), size (défaut 10), sort (défaut createdAt,desc). */
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/all")
-    public ResponseEntity<List<RapportGlobalDto>> lister() {
-        return ResponseEntity.ok(service.lister());
+    public ResponseEntity<Page<RapportGlobalDto>> lister(
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(service.lister(pageable));
     }
 
     /** Qui vérifie et qui approuve un rapport, dans l'ordre : consultable avant tout audit. */

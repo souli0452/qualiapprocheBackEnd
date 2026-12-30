@@ -66,4 +66,25 @@ public final class Filtres {
         return demande.isUnpaged() || demande.getSort().isSorted() ? demande
                 : PageRequest.of(demande.getPageNumber(), demande.getPageSize(), parDefaut);
     }
+
+    /**
+     * La page demandée, dont le tri ne survit que sur les champs autorisés.
+     *
+     * <p>Un tri demandé sur autre chose retombe sur l'ordre par défaut, sans quoi le nom d'un champ
+     * inconnu ou d'une collection finirait en erreur SQL ; un tri vide ou absent prend exactement
+     * l'ordre par défaut.</p>
+     */
+    public static Pageable ordonnee(Pageable demande, Sort parDefaut, Collection<String> champsAutorises) {
+        if (demande.isUnpaged()) {
+            return demande;
+        }
+        Sort trie = Sort.by(demande.getSort().stream()
+                .filter(ordre -> champsAutorises.contains(ordre.getProperty()))
+                .map(ordre -> new Sort.Order(ordre.getDirection(), ordre.getProperty()))
+                .toList());
+        Pageable borne = trie.isUnsorted()
+                ? PageRequest.of(demande.getPageNumber(), demande.getPageSize())
+                : PageRequest.of(demande.getPageNumber(), demande.getPageSize(), trie);
+        return ordonnee(borne, parDefaut);
+    }
 }

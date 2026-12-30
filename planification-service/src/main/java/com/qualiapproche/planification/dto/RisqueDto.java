@@ -26,7 +26,8 @@ public record RisqueDto(
         String piloteId,
         String piloteNom,
         String activite,
-        String perimetre,
+        @Schema(description = "Périmètre d'analyse rattaché au risque.")
+        PerimetreDto perimetre,
         String objectifsImpactes,
         List<String> causes,
         List<String> consequences,

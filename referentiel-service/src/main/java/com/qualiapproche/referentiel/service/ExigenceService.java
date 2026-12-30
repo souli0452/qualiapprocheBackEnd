@@ -1,7 +1,9 @@
 package com.qualiapproche.referentiel.service;
 
-import java.util.List;
 import java.util.UUID;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import com.qualiapproche.common.dto.ExigenceDto;
 
@@ -10,7 +12,7 @@ public interface ExigenceService {
 
     ExigenceDto getExigenceById(UUID id);
 
-    List<ExigenceDto> allExigences();
+    Page<ExigenceDto> allExigences(String recherche, Pageable pageable);
 
     ExigenceDto update(ExigenceDto departementDto);
 

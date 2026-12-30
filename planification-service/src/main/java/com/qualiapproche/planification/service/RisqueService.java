@@ -6,6 +6,7 @@ import com.qualiapproche.common.dto.StructureDto;
 import com.qualiapproche.common.exception.BusinessException;
 import com.qualiapproche.common.messagerie.RisqueLieModifie;
 import com.qualiapproche.common.parametrage.DirectionCourante;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.planification.dto.CotationDto;
 import com.qualiapproche.planification.dto.CotationSaisie;
@@ -15,6 +16,7 @@ import com.qualiapproche.planification.dto.Evaluation;
 import com.qualiapproche.planification.dto.FiltreRisques;
 import com.qualiapproche.planification.dto.JournalDto;
 import com.qualiapproche.planification.dto.MoyenMaitriseDto;
+import com.qualiapproche.planification.dto.PerimetreDto;
 import com.qualiapproche.planification.dto.ReglagesRisquesModifies;
 import com.qualiapproche.planification.dto.ReouvertureSaisie;
 import com.qualiapproche.planification.dto.RisqueDto;
@@ -35,10 +37,14 @@ import com.qualiapproche.planification.repository.CotationRisqueRepository;
 import com.qualiapproche.planification.repository.JournalPilotageRepository;
 import com.qualiapproche.planification.repository.MoyenMaitriseRepository;
 import com.qualiapproche.planification.repository.RisqueRepository;
+import com.qualiapproche.planification.repository.RisqueSpecification;
 import com.qualiapproche.planification.utils.PermissionsRisques;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +57,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Le registre des risques : la fiche et ses cotations.
@@ -93,6 +100,7 @@ public class RisqueService {
     private final MoyenMaitriseRepository moyens;
     private final CategorieService categories;
     private final PersonnesDeLaDirection personnes;
+    private final PerimetreService perimetres;
     private final EngagementDesActions engagement;
     private final AnnonceAuxEnjeux annonces;
 
@@ -106,8 +114,25 @@ public class RisqueService {
     @Transactional(readOnly = true)
     public List<RisqueResumeDto> registre(FiltreRisques filtre) {
         ReglagesRisques seuils = reglages.deLaDirection(DirectionCourante.exiger());
-        return selection(filtre).stream().map(r -> resume(r, seuils)).toList();
+        return resumes(selection(filtre), seuils);
     }
+
+    /** Le registre paginé en base : mêmes filtres que {@link #registre(FiltreRisques)}, tri et bornes en SQL. */
+    @Transactional(readOnly = true)
+    public Page<RisqueResumeDto> registre(FiltreRisques filtre, Pageable pageable) {
+        UUID directionId = DirectionCourante.exiger();
+        ReglagesRisques seuils = reglages.deLaDirection(directionId);
+        FiltreRisques f = filtre == null ? FiltreRisques.aucun() : filtre;
+        Page<Risque> page = depot.findAll(RisqueSpecification.de(directionId, f, seuils),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "reference"), CHAMPS_TRIABLES));
+        Map<UUID, String> codes = processus.sigles(
+                page.getContent().stream().map(Risque::getProcessusId).collect(Collectors.toSet()));
+        return page.map(r -> resume(r, seuils, codes));
+    }
+
+    /** Les champs sur lesquels le tri se laisse demander ; les autres se replient sur la référence descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of("reference", "intitule", "statut", "responsableNom",
+            "dateEcheanceTraitement", "dateProchaineRevue", "categorie", "processusLibelle");
 
     /** Les fiches de la direction de l'appelant que ces filtres retiennent, de la plus récente à la plus ancienne. */
     @Transactional(readOnly = true)
@@ -687,11 +712,12 @@ public class RisqueService {
         cible.setCategorieId(saisie.categorieId());
         cible.setSource(saisie.source());
         cible.setResponsableId(texte(saisie.responsableId()));
-        cible.setResponsableNom(cible.getResponsableId() == null ? null : texte(saisie.responsableNom()));
+        cible.setResponsableNom(nomOuAnnuaire(cible.getResponsableId(), saisie.responsableNom()));
         cible.setPiloteId(texte(saisie.piloteId()));
-        cible.setPiloteNom(cible.getPiloteId() == null ? null : texte(saisie.piloteNom()));
+        cible.setPiloteNom(nomOuAnnuaire(cible.getPiloteId(), saisie.piloteNom()));
         cible.setActivite(borne(texte(saisie.activite()), TEXTE_COURT_MAX, "L'activité"));
-        cible.setPerimetre(borne(texte(saisie.perimetre()), TEXTE_COURT_MAX, "Le périmètre"));
+        cible.setPerimetre(perimetres.exiger(saisie.perimetreId(),
+                cible.getPerimetre() == null ? null : cible.getPerimetre().getId()));
         cible.setObjectifsImpactes(texte(saisie.objectifsImpactes()));
         cible.setOptionTraitement(saisie.optionTraitement());
         cible.setJustificationTraitement(texte(saisie.justificationTraitement()));
@@ -699,6 +725,15 @@ public class RisqueService {
         cible.getCauses().addAll(elements(saisie.causes(), "Une cause"));
         cible.getConsequences().clear();
         cible.getConsequences().addAll(elements(saisie.consequences(), "Une conséquence"));
+    }
+
+    /** Le nom saisi s'il y en a un, sinon celui que l'annuaire connaît ; rien sans identifiant. */
+    private String nomOuAnnuaire(String utilisateurId, String nomSaisi) {
+        if (utilisateurId == null) {
+            return null;
+        }
+        String saisi = texte(nomSaisi);
+        return saisi != null ? saisi : personnes.nomOuRien(utilisateurId);
     }
 
     /** Une structure SERVICE du référentiel, rattachée à la direction de l'appelant. */
@@ -746,16 +781,40 @@ public class RisqueService {
     }
 
     public static RisqueResumeDto resume(Risque r, ReglagesRisques seuils) {
-        return new RisqueResumeDto(r.getId(), r.getReference(), r.getIntitule(), r.getProcessusId(),
-                r.getProcessusLibelle(), ValeurDto.de(r.getStatut()), r.getResponsableNom(),
-                CriticiteDto.de(r.coteCourante(), seuils), CriticiteDto.de(r.cote(TypeCotation.CIBLE), seuils),
-                r.getDateEcheanceTraitement(), traitementEnRetard(r), r.isArchive());
+        return resume(r, seuils, Map.of());
+    }
+
+    /** Les lignes du registre : leurs codes processus se lisent en un seul appel au référentiel. */
+    public List<RisqueResumeDto> resumes(List<Risque> liste, ReglagesRisques seuils) {
+        Set<UUID> processusIds = liste.stream().map(Risque::getProcessusId).collect(Collectors.toSet());
+        Map<UUID, String> codes = processus.sigles(processusIds);
+        return liste.stream().map(r -> resume(r, seuils, codes)).toList();
+    }
+
+    static RisqueResumeDto resume(Risque r, ReglagesRisques seuils, Map<UUID, String> codesProcessus) {
+        String chemin = r.getCategorie();
+        String categorieLibelle = chemin;
+        String sousCategorieLibelle = null;
+        if (chemin != null) {
+            int separateur = chemin.lastIndexOf(CategorieService.SEPARATEUR);
+            if (separateur >= 0) {
+                categorieLibelle = chemin.substring(0, separateur);
+                sousCategorieLibelle = chemin.substring(separateur + CategorieService.SEPARATEUR.length());
+            }
+        }
+        return new RisqueResumeDto(r.getId(), r.getReference(), r.getIntitule(), r.getEvenementRedoute(),
+                r.getProcessusId(), codesProcessus.getOrDefault(r.getProcessusId(), null), r.getProcessusLibelle(),
+                r.getCategorieId(), categorieLibelle, sousCategorieLibelle, ValeurDto.de(r.getStatut()), r.getResponsableNom(),
+                CriticiteDto.de(r.cote(TypeCotation.BRUTE), seuils), CriticiteDto.de(r.coteCourante(), seuils),
+                CriticiteDto.de(r.cote(TypeCotation.CIBLE), seuils), r.getDateEcheanceTraitement(),
+                r.getDateProchaineRevue(), traitementEnRetard(r), r.isArchive());
     }
 
     private RisqueDto versDto(Risque r, ReglagesRisques seuils) {
         return new RisqueDto(r.getId(), r.getReference(), r.getIntitule(), r.getEvenementRedoute(), r.getProcessusId(),
                 r.getProcessusLibelle(), r.getCategorieId(), r.getCategorie(), ValeurDto.de(r.getSource()), r.getResponsableId(),
-                r.getResponsableNom(), r.getPiloteId(), r.getPiloteNom(), r.getActivite(), r.getPerimetre(),
+                r.getResponsableNom(), r.getPiloteId(), r.getPiloteNom(), r.getActivite(),
+                r.getPerimetre() == null ? null : PerimetreDto.de(r.getPerimetre()),
                 r.getObjectifsImpactes(), List.copyOf(r.getCauses()), List.copyOf(r.getConsequences()),
                 ValeurDto.de(r.getStatut()), ValeurDto.de(r.getOptionTraitement()), r.getJustificationTraitement(),
                 r.isArchive(), r.getDateProchaineRevue(), r.getDateEcheanceTraitement(), traitementEnRetard(r),

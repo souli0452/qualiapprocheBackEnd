@@ -1,6 +1,7 @@
 package com.qualiapproche.support.service;
 
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.storage.StorageService;
 import com.qualiapproche.common.dto.WorkflowInstanceDto;
 import com.qualiapproche.common.dto.WorkflowSummaryDto;
@@ -15,6 +16,10 @@ import com.qualiapproche.support.repository.DemandeDocumentRepository;
 import com.qualiapproche.support.repository.DocumentQmsRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
@@ -31,6 +36,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import com.qualiapproche.common.dto.WorkflowStateDto;
@@ -345,6 +351,10 @@ public class DemandeDocumentService {
      * <p>Sans structure de rattachement — profil incomplet, ou user-service momentanément
      * injoignable — l'appelant ne voit que ses propres dépôts. Une résolution en défaut restreint
      * la vue, elle ne l'élargit jamais.</p>
+     *
+     * <p>La liste nue, sans bornage : elle sert les comptages ({@link #statistiques(int)},
+     * {@link #effectifs()}) qui portent sur le fonds entier. L'écran prend
+     * {@link #mesDemandes(Pageable)}.</p>
      */
     public List<DemandeDocumentDto> mesDemandes() {
         ProfilUtilisateurService.Profil profil = profilUtilisateurService.profilCourant();
@@ -354,6 +364,30 @@ public class DemandeDocumentService {
                         ? demandeRepository.findByStructureIdOrderByCreatedAtDesc(profil.structureId())
                         : demandeRepository.findByDemandeurIdOrderByCreatedAtDesc(SecurityUtils.getCurrentUserId()));
         return demandes.stream().map(this::versDto).toList();
+    }
+
+    /** Les champs sur lesquels le tri des demandes se laisse demander ; les autres se replient sur la date de dépôt descendante. */
+    private static final Set<String> CHAMPS_TRI_DEMANDES = Set.of(
+            "createdAt", "etat", "type", "structureLibelle", "demandeurNom", "documentNumber", "documentTitre");
+
+    /**
+     * Page des demandes visibles, dans la même portée que la liste.
+     *
+     * <p>Celle-ci rendait le fonds entier : {@code GlobalResponseHandler} le découpait alors en
+     * mémoire, à dix éléments faute de consigne, et le tableau n'en recevait jamais davantage.
+     * La découpe se fait désormais en base, et le total renvoyé est celui du fonds visible.</p>
+     */
+    @Transactional(readOnly = true)
+    public Page<DemandeDocumentDto> mesDemandes(Pageable pageable) {
+        ProfilUtilisateurService.Profil profil = profilUtilisateurService.profilCourant();
+        Specification<DemandeDocument> portee = profil.voitToutesLesStructures()
+                ? null
+                : (profil.structureId() != null
+                        ? Filtres.egal("structureId", profil.structureId())
+                        : Filtres.egal("demandeurId", SecurityUtils.getCurrentUserId()));
+        return demandeRepository.findAll(portee,
+                        Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRI_DEMANDES))
+                .map(this::versDto);
     }
 
     /**

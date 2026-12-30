@@ -9,6 +9,10 @@ import com.qualiapproche.evaluation.service.DemandeDeModificationService;
 import com.qualiapproche.evaluation.service.ProgrammeAuditService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,10 +43,12 @@ public class ProgrammeAuditController {
     private final DemandeDeModificationService demandes;
     private final CircuitsDeLAudit circuits;
 
+    /** Le registre des programmes, paginé en base : page (défaut 0), size (défaut 10), sort (défaut annee,desc). */
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping("/all")
-    public ResponseEntity<List<ProgrammeAuditDto>> lister() {
-        return ResponseEntity.ok(service.lister());
+    public ResponseEntity<Page<ProgrammeAuditDto>> lister(
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(service.lister(pageable));
     }
 
     @PreAuthorize("@perm.canRead(this)")

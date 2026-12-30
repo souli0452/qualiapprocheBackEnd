@@ -4,18 +4,22 @@ import com.qualiapproche.common.dto.ApercuDeCourrielDto;
 import com.qualiapproche.common.dto.EmailTemplateDto;
 import com.qualiapproche.common.messagerie.courriel.ContenuDeCourriel;
 import com.qualiapproche.common.messagerie.courriel.EmailHighlight;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.workflow.config.EmailTemplateDataInitializer;
 import com.qualiapproche.workflow.messagerie.MiseEnPageDesCourriels;
 import com.qualiapproche.workflow.model.EmailTemplate;
 import com.qualiapproche.workflow.repository.EmailTemplateRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StreamUtils;
 
 import java.util.Base64;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -90,9 +94,13 @@ public class EmailTemplateService {
     private final RenduDesCourriels rendu;
 
     @Transactional(readOnly = true)
-    public List<EmailTemplateDto> getAllTemplates() {
-        return emailTemplateMapper.toDtoList(emailTemplateRepository.findAll());
+    public Page<EmailTemplateDto> getAllTemplates(Pageable pageable) {
+        return emailTemplateRepository.findAll(Filtres.ordonnee(pageable, Sort.by("code"), CHAMPS_TRIABLES))
+                .map(emailTemplateMapper::toDto);
     }
+
+    /** Les champs sur lesquels le tri se laisse demander ; les autres se replient sur le code. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of("code", "subject", "createdAt", "updateAt");
 
     @Transactional(readOnly = true)
     public EmailTemplateDto getTemplateById(UUID id) {

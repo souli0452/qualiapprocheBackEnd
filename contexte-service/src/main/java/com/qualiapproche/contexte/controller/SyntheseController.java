@@ -11,6 +11,10 @@ import com.qualiapproche.contexte.utils.PermissionsEnjeux;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,7 +27,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 /** Les synthèses des enjeux pour la revue de direction (ISO 9001 §9.3.2 b). */
@@ -36,11 +39,13 @@ public class SyntheseController {
 
     private final SyntheseService service;
 
-    @Operation(summary = "Les synthèses figées")
+    @Operation(summary = "Les synthèses figées (paginées)",
+            description = "Paginées en base : page (défaut 0), size (défaut 10), sort (défaut createdAt,desc).")
     @PreAuthorize("@perm.canRead(this)")
     @GetMapping
-    public ResponseEntity<List<SyntheseResumeDto>> liste() {
-        return ResponseEntity.ok(service.liste());
+    public ResponseEntity<Page<SyntheseResumeDto>> liste(
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(service.liste(pageable));
     }
 
     @Operation(summary = "Lire une synthèse figée", description = "Telle qu'au jour où elle a été figée.")

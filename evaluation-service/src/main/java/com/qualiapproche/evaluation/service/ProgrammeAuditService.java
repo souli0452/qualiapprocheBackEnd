@@ -1,6 +1,7 @@
 package com.qualiapproche.evaluation.service;
 
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.evaluation.dto.AuditResumeDto;
 import com.qualiapproche.evaluation.dto.ProgrammeAuditDto;
@@ -11,15 +12,20 @@ import com.qualiapproche.evaluation.enumeration.StatutAudit;
 import com.qualiapproche.evaluation.enumeration.StatutProgramme;
 import com.qualiapproche.evaluation.repository.AuditRepository;
 import com.qualiapproche.evaluation.repository.ProgrammeAuditRepository;
+import com.qualiapproche.evaluation.repository.ProgrammeAuditSpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -44,10 +50,18 @@ public class ProgrammeAuditService {
     private final VisibiliteDesAudits visibilite;
     private final ApplicationEventPublisher evenements;
 
+    /** Le registre paginé en base ; tri par année descendante par défaut. */
     @Transactional(readOnly = true)
-    public List<ProgrammeAuditDto> lister() {
-        return depot.findAllByDirectionIdOrderByAnneeDesc(Perimetre.exigerUneDirection()).stream().map(this::versDto).toList();
+    public Page<ProgrammeAuditDto> lister(Pageable pageable) {
+        Page<ProgrammeAudit> page = depot.findAll(
+                ProgrammeAuditSpecification.de(Perimetre.exigerUneDirection()),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "annee"), CHAMPS_TRIABLES));
+        return page.map(this::versDto);
     }
+
+    /** Les champs sur lesquels le tri se laisse demander ; les autres se replient sur l'année descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of("reference", "annee", "intitule", "statut",
+            "soumisLe", "approuveLe", "approuvePar", "version");
 
     @Transactional(readOnly = true)
     public ProgrammeAuditDto lire(UUID id) {

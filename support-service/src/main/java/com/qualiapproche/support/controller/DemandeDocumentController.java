@@ -5,8 +5,12 @@ import com.qualiapproche.support.dto.DemandeDocumentDto;
 import com.qualiapproche.support.model.DemandeDocument;
 import com.qualiapproche.support.service.DemandeDocumentService;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -59,12 +63,18 @@ public class DemandeDocumentController {
         return ResponseEntity.ok(demandeService.getById(demande.getId()));
     }
 
-    /** Demandes visibles de l'appelant : celles de sa structure, toutes pour le responsable qualité. */
+    /**
+     * Demandes visibles de l'appelant : celles de sa structure, toutes pour le responsable qualité.
+     *
+     * <p>Paginée en base : la liste nue était tronquée à dix éléments par le
+     * {@code GlobalResponseHandler}, et le total annoncé n'aurait jamais dépassé cette première
+     * page. Le tri se demande par {@code sort} (défaut {@code createdAt,desc}).</p>
+     */
     @GetMapping
     @PreAuthorize("@perm.canRead(this)")
-    public ResponseEntity<ApiResponse<List<DemandeDocumentDto>>> mesDemandes() {
-        return ResponseEntity.ok(
-                ApiResponse.success(demandeService.mesDemandes()));
+    public ResponseEntity<Page<DemandeDocumentDto>> mesDemandes(
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(demandeService.mesDemandes(pageable));
     }
 
     /**

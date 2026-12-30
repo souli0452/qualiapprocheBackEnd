@@ -46,7 +46,7 @@ public class RisquePourRemontee {
         }
         return new RisqueSaisie(saisie.intitule(), saisie.evenementRedoute(), saisie.processusId(), saisie.categorieId(),
                 SourceIdentification.NON_CONFORMITE, saisie.responsableId(), saisie.responsableNom(), saisie.piloteId(),
-                saisie.piloteNom(), saisie.activite(), saisie.perimetre(), saisie.objectifsImpactes(),
+                saisie.piloteNom(), saisie.activite(), saisie.perimetreId(), saisie.objectifsImpactes(),
                 avec(saisie.causes(), proposition.getCause()),
                 avec(saisie.consequences(), proposition.getConsequenceOuGain()), saisie.optionTraitement(),
                 saisie.justificationTraitement());

@@ -1,6 +1,6 @@
 package com.qualiapproche.amelioration.service.impl;
 
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -8,12 +8,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.qualiapproche.common.dto.ActionDto;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.amelioration.entities.Action;
 import com.qualiapproche.amelioration.entities.mappers.ActionMapper;
 import com.qualiapproche.amelioration.repository.ActionRepository;
+import com.qualiapproche.amelioration.repository.ActionSpecification;
 import com.qualiapproche.amelioration.service.ActionService;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -41,10 +46,17 @@ public class ActionServiceImpl implements ActionService {
         }
     }
 
+    /** Le référentiel paginé en base, sans filtre ; tri par date de création descendante par défaut. */
     @Override
-    public List<ActionDto> getAll() {
-        return actionMapper.toDtos(actionRepository.findAll());
+    @Transactional(readOnly = true)
+    public Page<ActionDto> getAll(Pageable pageable) {
+        Page<Action> page = actionRepository.findAll(ActionSpecification.toutes(),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES));
+        return page.map(actionMapper::toDto);
     }
+
+    /** Les champs sur lesquels le tri se laisse demander ; les autres se replient sur la date de création descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of("libelle", "description", "createdAt");
 
     @Override
     @Transactional

@@ -1,6 +1,7 @@
 package com.qualiapproche.evaluation.service;
 
 import com.qualiapproche.common.exception.BusinessException;
+import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.common.utils.SecurityUtils;
 import com.qualiapproche.evaluation.dto.EtapeDuCircuitDto;
 import com.qualiapproche.evaluation.dto.RapportGlobalDto;
@@ -16,17 +17,22 @@ import com.qualiapproche.evaluation.enumeration.StatutSignature;
 import com.qualiapproche.evaluation.repository.AuditRepository;
 import com.qualiapproche.evaluation.repository.ConstatRepository;
 import com.qualiapproche.evaluation.repository.RapportGlobalRepository;
+import com.qualiapproche.evaluation.repository.RapportGlobalSpecification;
 import com.qualiapproche.evaluation.repository.SignatureRepository;
 import com.qualiapproche.storage.RenduDocument;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -57,13 +63,21 @@ public class RapportGlobalService {
         return circuits.etapes(CircuitsDeLAudit.RAPPORT);
     }
 
-    /** Les rapports de la direction ; pour un pilote, ceux qui sont diffusés et couvrent un de ses processus. */
+    /**
+     * Les rapports de la direction, paginés en base ; pour un pilote, seuls ceux qui couvrent un
+     * audit lisible. Tri par date de création descendante par défaut.
+     */
     @Transactional(readOnly = true)
-    public List<RapportGlobalDto> lister() {
-        return depot.findAllByDirectionIdOrderByCreatedAtDesc(Perimetre.exigerUneDirection()).stream()
-                .map(r -> versDto(r, lisibles(r)))
-                .filter(r -> !r.getAudits().isEmpty() || !visibilite.estRestreinte()).toList();
+    public Page<RapportGlobalDto> lister(Pageable pageable) {
+        Page<RapportGlobal> page = depot.findAll(
+                visibilite.restreindreLesRapports(RapportGlobalSpecification.de(Perimetre.exigerUneDirection())),
+                Filtres.ordonnee(pageable, Sort.by(Sort.Direction.DESC, "createdAt"), CHAMPS_TRIABLES));
+        return page.map(r -> versDto(r, lisibles(r)));
     }
+
+    /** Les champs sur lesquels le tri se laisse demander ; les autres se replient sur la date de création descendante. */
+    private static final Set<String> CHAMPS_TRIABLES = Set.of("reference", "intitule", "statut", "etape",
+            "soumisLe", "diffuseLe", "createdAt");
 
     @Transactional(readOnly = true)
     public RapportGlobalDto lire(UUID id) {

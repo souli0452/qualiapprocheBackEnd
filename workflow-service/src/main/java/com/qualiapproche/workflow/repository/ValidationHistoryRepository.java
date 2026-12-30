@@ -15,6 +15,10 @@ public interface ValidationHistoryRepository extends JpaRepository<ValidationHis
     @EntityGraph(attributePaths = "fieldValues")
     java.util.List<ValidationHistory> findByValidationInstance_IdOrderByDecisionDateAsc(java.util.UUID instanceId);
 
+    /** La traçabilité d'une instance, page par page ; les valeurs de champ se chargent à la demande. */
+    org.springframework.data.domain.Page<ValidationHistory> findByValidationInstance_Id(
+            java.util.UUID instanceId, org.springframework.data.domain.Pageable pageable);
+
     /**
      * Parmi les instances citées, celles sur lesquelles au moins une décision a été prise.
      *

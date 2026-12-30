@@ -11,6 +11,5 @@ public record OpportuniteRemonteeSaisie(
         String porteurId,
         String porteurNom,
         String activite,
-        String perimetre,
         String objectifsImpactes) {
 }

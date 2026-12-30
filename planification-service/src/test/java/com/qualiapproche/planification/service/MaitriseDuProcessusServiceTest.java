@@ -36,8 +36,8 @@ class MaitriseDuProcessusServiceTest {
             new MaitriseDuProcessusService(processus, amelioration, evaluation, support, risques, perm);
 
     private static RisqueResumeDto risque(String statut) {
-        return new RisqueResumeDto(UUID.randomUUID(), "R-2026-001", "Risque", PROCESSUS, "Processus",
-                new ValeurDto(statut, statut), null, null, null, null, false, false);
+        return new RisqueResumeDto(UUID.randomUUID(), "R-2026-001", "Risque", null, PROCESSUS, null, "Processus",
+                null, null, null, new ValeurDto(statut, statut), null, null, null, null, null, null, false, false);
     }
 
     private static NcDuProcessusDto nc(boolean close) {

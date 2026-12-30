@@ -53,6 +53,7 @@ import com.qualiapproche.support.service.ProfilUtilisateurService;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 
 @Slf4j
 @RestController
@@ -573,11 +574,16 @@ public class QmsDocumentController {
      * Retourne les documents partagés avec l'utilisateur actuellement connecté,
      * avec son rôle sur chaque document (READ_ONLY ou WRITE).
      * Chaque utilisateur peut appeler cet endpoint pour voir ses propres partages.
+     *
+     * <p>Paginé en base, comme la recherche : une liste nue était tronquée à dix éléments
+     * par le {@code GlobalResponseHandler}, et le total annoncé n'aurait jamais dépassé cette
+     * première page. Le tri se demande par {@code sort} (défaut {@code createdAt,desc}).</p>
      */
     @GetMapping("/shared/me")
     @PreAuthorize("@perm.canRead(this)")
-    public ResponseEntity<List<SharedDocumentDto>> getMySharedDocuments() {
-        return ResponseEntity.ok(documentService.getMySharedDocuments());
+    public ResponseEntity<Page<SharedDocumentDto>> getMySharedDocuments(
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(documentService.mesPartages(pageable));
     }
 
     /**
@@ -587,8 +593,9 @@ public class QmsDocumentController {
      */
     @GetMapping("/shared/{userId}")
     @PreAuthorize("@perm.canRead(this)")
-    public ResponseEntity<List<SharedDocumentDto>> getSharedDocumentsForUser(
-            @PathVariable("userId") String userId) {
-        return ResponseEntity.ok(documentService.getSharedDocuments(userId));
+    public ResponseEntity<Page<SharedDocumentDto>> getSharedDocumentsForUser(
+            @PathVariable("userId") String userId,
+            @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(documentService.partages(userId, pageable));
     }
 }
