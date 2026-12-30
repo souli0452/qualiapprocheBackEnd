@@ -48,6 +48,7 @@ public class QualificationRemonteeService {
     private final RetourRemontee retours;
     private final NotificationRemontee notifications;
     private final ReglagesRemontees reglages;
+    private final ParametresRemonteeService parametresRemontee;
 
     /** Les remontées paginées en base, filtrées par statut et délai ; réception descendante par défaut. */
     @Transactional(readOnly = true)
@@ -189,7 +190,9 @@ public class QualificationRemonteeService {
         proposition.setQualifieurNom(SecurityUtils.getCurrentUserFullName());
         proposition.setQualifieeLe(reglages.maintenant());
         PropositionRemontee enregistree = depot.save(proposition);
-        retours.publier(enregistree);
+        if (parametresRemontee.lire(proposition.getDirectionId()).isRenvoyerDecisionNc()) {
+            retours.publier(enregistree);
+        }
         return detail(enregistree);
     }
 

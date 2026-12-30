@@ -6,7 +6,8 @@ import com.qualiapproche.planification.dto.Libelle;
 public enum StrategieOpportunite implements Libelle {
     EXPLOITER("Exploiter"),
     PARTAGER("Partager"),
-    AMELIORER("Améliorer");
+    AMELIORER("Améliorer"),
+    IGNORER("Ignorer");
 
     private final String libelle;
 

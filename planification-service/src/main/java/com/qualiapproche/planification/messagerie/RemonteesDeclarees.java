@@ -71,7 +71,7 @@ public class RemonteesDeclarees {
                 .declareParNom(texte(message.getDeclareParNom()))
                 .declareeLe(message.getDeclareeLe())
                 .recueLe(reception)
-                .echeanceQualificationLe(reglages.echeance(reception))
+                .echeanceQualificationLe(reglages.echeance(message.getDirectionId(), reception))
                 .build();
         proposition.setDirectionId(message.getDirectionId());
         proposition.setReference(numerotation.remontee(message.getDirectionId(),
