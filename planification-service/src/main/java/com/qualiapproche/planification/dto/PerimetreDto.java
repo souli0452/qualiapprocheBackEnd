@@ -9,6 +9,8 @@ import java.util.UUID;
 @Schema(description = "Périmètre d'analyse : cadrage du risque — niveau, période, responsable, inclusions et exclusions.")
 public record PerimetreDto(
         UUID id,
+        @Schema(example = "PER-2026-001")
+        String reference,
         String libelle,
         @Schema(description = "Le niveau du périmètre : la sous-catégorie de risques choisie.")
         UUID niveauId,
@@ -22,14 +24,15 @@ public record PerimetreDto(
         String exclusions,
         @Schema(description = "La période couverte, libelle (ex. « Exercice 2026 », « 2026-2030 »).")
         String periode,
-        boolean actif,
+        @Schema(description = "En préparation à la création, puis Actif ; un périmètre clôturé ne se propose plus.")
+        ValeurDto statut,
         long version) {
 
     public static PerimetreDto de(Perimetre p) {
-        return new PerimetreDto(p.getId(), p.getLibelle(),
+        return new PerimetreDto(p.getId(), p.getReference(), p.getLibelle(),
                 p.getNiveau() == null ? null : p.getNiveau().getId(),
                 p.getNiveau() == null ? null : p.getNiveau().getLibelle(),
                 p.getResponsableId(), p.getResponsableNom(), p.getInclusions(), p.getExclusions(),
-                p.getPeriode(), p.isActif(), p.getVersion());
+                p.getPeriode(), ValeurDto.de(p.getStatut()), p.getVersion());
     }
 }

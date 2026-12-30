@@ -55,27 +55,27 @@ class RestitutionTest {
     @Test
     @DisplayName("Les filtres retiennent par case, niveau, appétence et vue ; la vue courante est l'actuelle, sinon la brute")
     void filtres() {
-        FiltreRisques caseCritique = new FiltreRisques(null, null, false, null, null, null, 4, 4, null, false);
+        FiltreRisques caseCritique = new FiltreRisques(null, null, false, null, null, null, 4, 4, null, false, null);
         assertThat(caseCritique.retient(critique, reglages)).isTrue();
         assertThat(caseCritique.retient(modere, reglages)).isFalse();
 
         FiltreRisques critiquesBruts = new FiltreRisques(null, null, false, null, NiveauCriticite.CRITIQUE, TypeCotation.BRUTE,
-                null, null, null, true);
+                null, null, null, true, null);
         // R-2 est modéré aujourd'hui, mais critique avant ses moyens de maîtrise : la vue brute le retient.
         assertThat(critiquesBruts.retient(modere, reglages)).isTrue();
-        assertThat(new FiltreRisques(null, null, false, null, NiveauCriticite.CRITIQUE, null, null, null, null, true)
+        assertThat(new FiltreRisques(null, null, false, null, NiveauCriticite.CRITIQUE, null, null, null, null, true, null)
                 .retient(modere, reglages)).isFalse();
         assertThat(critiquesBruts.retient(critique, reglages)).isTrue();
         assertThat(critiquesBruts.retient(clos, reglages)).isFalse();
 
-        FiltreRisques hors = new FiltreRisques(null, null, false, FOURNISSEURS, null, null, null, null, true, false);
+        FiltreRisques hors = new FiltreRisques(null, null, false, FOURNISSEURS, null, null, null, null, true, false, null);
         assertThat(hors.retient(brut, reglages)).isTrue();
         assertThat(hors.retient(modere, reglages)).isFalse();
         assertThat(hors.enClair("Fournisseurs")).contains("Catégorie : Fournisseurs").contains("hors appétence");
 
         // Une catégorie filtrée retient ses sous-catégories, et seulement elles.
         brut.setCategorieId(SOUS_TRAITANCE);
-        FiltreRisques parCategorie = new FiltreRisques(null, null, false, FOURNISSEURS, null, null, null, null, null, false);
+        FiltreRisques parCategorie = new FiltreRisques(null, null, false, FOURNISSEURS, null, null, null, null, null, false, null);
         assertThat(parCategorie.retient(brut, reglages, java.util.Set.of(FOURNISSEURS, SOUS_TRAITANCE))).isTrue();
         assertThat(parCategorie.retient(brut, reglages)).isFalse();
         brut.setCategorieId(null);

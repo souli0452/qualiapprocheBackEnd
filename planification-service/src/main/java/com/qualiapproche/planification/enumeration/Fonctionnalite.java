@@ -19,6 +19,7 @@ public enum Fonctionnalite implements Libelle {
     REMONTEES_NC("Remontées des non-conformités", 2, false),
     SURVEILLANCE("Surveillance et revues", 3, false),
     MOYENS_MAITRISE("Moyens de maîtrise", 3, false),
+    PERIMETRE("Périmètres d'analyse", 3, false),
     APPETENCE("Appétence et arbitrage de la direction", 3, false),
     KRI("Indicateurs clés de risque", 4, false),
     COTATION_MAITRISE("Coefficients de maîtrise", 4, false),

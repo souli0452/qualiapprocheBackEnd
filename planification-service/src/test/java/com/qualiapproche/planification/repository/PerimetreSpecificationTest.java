@@ -2,6 +2,7 @@ package com.qualiapproche.planification.repository;
 
 import com.qualiapproche.planification.entities.Categorie;
 import com.qualiapproche.planification.entities.Perimetre;
+import com.qualiapproche.planification.enumeration.StatutPerimetre;
 import com.qualiapproche.planification.enumeration.TypeCategorie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -17,7 +18,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** La sélection paginée des périmètres d'analyse : direction, actifs, niveau, recherche libre. */
+/** La sélection paginée des périmètres d'analyse : direction, statut, niveau, recherche libre. */
 @DataJpaTest
 class PerimetreSpecificationTest {
 
@@ -39,23 +40,28 @@ class PerimetreSpecificationTest {
         sousCategorie = em.persist(sous).getId();
         em.persist(categorie("Applications", parent.getId()));
 
-        em.persist(perimetre("Cartographie opérationnelle 2026", sous.getId(), true, DIRECTION,
-                "Tous les processus de réalisation", "Projets d'investissement"));
-        em.persist(perimetre("Projet de migration SI", sous.getId(), false, DIRECTION, "Le périmètre du projet", null));
-        em.persist(perimetre("Cartographie autre direction", sous.getId(), true, AUTRE_DIRECTION, null, null));
+        em.persist(perimetre("PER-2026-001", "Cartographie opérationnelle 2026", sous.getId(),
+                StatutPerimetre.ACTIF, DIRECTION, "Tous les processus de réalisation", "Projets d'investissement"));
+        em.persist(perimetre("PER-2026-002", "Projet de migration SI", sous.getId(),
+                StatutPerimetre.CLOS, DIRECTION, "Le périmètre du projet", null));
+        em.persist(perimetre("PER-2026-003", "Cartographie en préparation", sous.getId(),
+                StatutPerimetre.EN_PREPARATION, DIRECTION, null, null));
+        em.persist(perimetre("PER-2026-004", "Cartographie autre direction", sous.getId(),
+                StatutPerimetre.ACTIF, AUTRE_DIRECTION, null, null));
         em.flush();
     }
 
     @Test
-    @DisplayName("La direction borne la sélection, le filtre actifs la restreint")
-    void direction_et_actifs() {
+    @DisplayName("La direction borne la sélection, le statut la restreint")
+    void direction_et_statut() {
         Page<Perimetre> page = depot.findAll(
                 PerimetreSpecification.de(DIRECTION, null, null, null), PageRequest.of(0, 20));
         assertThat(page.getContent()).extracting(Perimetre::getLibelle)
-                .containsExactlyInAnyOrder("Cartographie opérationnelle 2026", "Projet de migration SI");
+                .containsExactlyInAnyOrder("Cartographie opérationnelle 2026", "Projet de migration SI",
+                        "Cartographie en préparation");
 
         Page<Perimetre> actifs = depot.findAll(
-                PerimetreSpecification.de(DIRECTION, true, null, null), PageRequest.of(0, 20));
+                PerimetreSpecification.de(DIRECTION, StatutPerimetre.ACTIF, null, null), PageRequest.of(0, 20));
         assertThat(actifs.getContent()).extracting(Perimetre::getLibelle)
                 .containsExactly("Cartographie opérationnelle 2026");
     }
@@ -65,7 +71,7 @@ class PerimetreSpecificationTest {
     void niveau_et_recherche() {
         Page<Perimetre> parNiveau = depot.findAll(
                 PerimetreSpecification.de(DIRECTION, null, sousCategorie, null), PageRequest.of(0, 20));
-        assertThat(parNiveau.getTotalElements()).isEqualTo(2);
+        assertThat(parNiveau.getTotalElements()).isEqualTo(3);
 
         Page<Perimetre> cherches = depot.findAll(
                 PerimetreSpecification.de(DIRECTION, null, null, "investissement"), PageRequest.of(0, 20));
@@ -83,10 +89,10 @@ class PerimetreSpecificationTest {
     void pagination_et_tri() {
         Page<Perimetre> premiere = depot.findAll(
                 PerimetreSpecification.de(DIRECTION, null, null, null),
-                PageRequest.of(0, 1, Sort.by(Sort.Direction.ASC, "libelle")));
-        assertThat(premiere.getContent()).extracting(Perimetre::getLibelle)
-                .containsExactly("Cartographie opérationnelle 2026");
-        assertThat(premiere.getTotalElements()).isEqualTo(2);
+                PageRequest.of(0, 2, Sort.by(Sort.Direction.ASC, "reference")));
+        assertThat(premiere.getContent()).extracting(Perimetre::getReference)
+                .containsExactly("PER-2026-001", "PER-2026-002");
+        assertThat(premiere.getTotalElements()).isEqualTo(3);
         assertThat(premiere.isLast()).isFalse();
     }
 
@@ -99,12 +105,13 @@ class PerimetreSpecificationTest {
         return categorie;
     }
 
-    private Perimetre perimetre(String libelle, UUID niveauId, boolean actif, UUID directionId,
-                                String inclusions, String exclusions) {
+    private Perimetre perimetre(String reference, String libelle, UUID niveauId, StatutPerimetre statut,
+                                UUID directionId, String inclusions, String exclusions) {
         Perimetre perimetre = new Perimetre();
+        perimetre.setReference(reference);
         perimetre.setLibelle(libelle);
         perimetre.setNiveau(em.find(Categorie.class, niveauId));
-        perimetre.setActif(actif);
+        perimetre.setStatut(statut);
         perimetre.setDirectionId(directionId);
         perimetre.setInclusions(inclusions);
         perimetre.setExclusions(exclusions);

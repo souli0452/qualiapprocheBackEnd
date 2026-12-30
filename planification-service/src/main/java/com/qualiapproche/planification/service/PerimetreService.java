@@ -6,6 +6,8 @@ import com.qualiapproche.common.spec.Filtres;
 import com.qualiapproche.planification.dto.PerimetreDto;
 import com.qualiapproche.planification.dto.PerimetreSaisie;
 import com.qualiapproche.planification.entities.Perimetre;
+import com.qualiapproche.planification.enumeration.StatutPerimetre;
+import com.qualiapproche.planification.numerotation.NumerotationDesPerimetres;
 import com.qualiapproche.planification.repository.PerimetreRepository;
 import com.qualiapproche.planification.repository.PerimetreSpecification;
 import lombok.RequiredArgsConstructor;
@@ -17,13 +19,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
 
 /**
  * Les périmètres d'analyse (ISO 31000 §6.3.2) : ce qu'une analyse couvre, à quel niveau, pour
- * quelle période et sous la responsabilité de qui. Un périmètre utilisé ne se supprime pas :
- * il se retire, et les fiches qui le portent le gardent.
+ * quelle période et sous la responsabilité de qui. Cycle de vie : un périmètre naît « En
+ * préparation », passe « Actif », puis se clôt — il ne se supprime pas, et les fiches qui le
+ * portent gardent le lien (règles PA-04 et PA-06 du complément au diagramme de classes).
  */
 @Slf4j
 @Service
@@ -32,27 +36,36 @@ public class PerimetreService {
 
     private static final int LIBELLE_MAX = 255;
     private static final int PERIODE_MAX = 100;
-    private static final Set<String> CHAMPS_TRIABLES = Set.of("libelle", "periode", "createdAt");
+    private static final Set<String> CHAMPS_TRIABLES = Set.of("reference", "libelle", "periode", "createdAt");
 
     private final PerimetreRepository depot;
     private final CategorieService categories;
     private final PersonnesDeLaDirection personnes;
+    private final NumerotationDesPerimetres numerotation;
 
-    /** Les périmètres de la direction, actifs ou non, d'un niveau donné ou cherchés en libellé. */
+    /** Les périmètres de la direction, d'un statut donné ou tous, d'un niveau donné ou cherchés en libellé. */
     @Transactional(readOnly = true)
-    public Page<PerimetreDto> lister(Boolean actifs, UUID niveauId, String recherche, Pageable pageable) {
+    public Page<PerimetreDto> lister(StatutPerimetre statut, UUID niveauId, String recherche, Pageable pageable) {
         UUID directionId = DirectionCourante.exiger();
-        return depot.findAll(PerimetreSpecification.de(directionId, actifs, niveauId, recherche),
-                        Filtres.ordonnee(pageable, Sort.by(Sort.Direction.ASC, "libelle"), CHAMPS_TRIABLES))
+        return depot.findAll(PerimetreSpecification.de(directionId, statut, niveauId, recherche),
+                        Filtres.ordonnee(pageable, Sort.by(Sort.Direction.ASC, "reference"), CHAMPS_TRIABLES))
                 .map(PerimetreDto::de);
     }
 
+    /** Le périmètre, pour une fiche. */
+    @Transactional(readOnly = true)
+    public PerimetreDto lire(UUID id) {
+        return PerimetreDto.de(lePerimetre(id));
+    }
+
+    /** La création : référence attribuée par le système, statut « En préparation ». */
     @Transactional
     public PerimetreDto creer(PerimetreSaisie saisie) {
+        UUID directionId = DirectionCourante.exiger();
         Perimetre perimetre = new Perimetre();
         recopier(saisie, perimetre);
-        perimetre.setActif(true);
-        perimetre.setDirectionId(DirectionCourante.exiger());
+        perimetre.setDirectionId(directionId);
+        perimetre.setReference(numerotation.perimetre(directionId, LocalDate.now().getYear()));
         return PerimetreDto.de(depot.save(perimetre));
     }
 
@@ -63,17 +76,31 @@ public class PerimetreService {
         return PerimetreDto.de(perimetre);
     }
 
-    /** Retirer un périmètre du select (ou le remettre) ; les fiches qui le portent le gardent. */
+    /** Activer : le périmètre devient proposable sur les fiches risque. */
     @Transactional
-    public PerimetreDto changerActif(UUID id, boolean actif) {
+    public PerimetreDto activer(UUID id) {
         Perimetre perimetre = lePerimetre(id);
-        perimetre.setActif(actif);
+        if (perimetre.getStatut() == StatutPerimetre.ACTIF) {
+            throw refus("Le périmètre « " + perimetre.getLibelle() + " » est déjà actif.");
+        }
+        perimetre.setStatut(StatutPerimetre.ACTIF);
+        return PerimetreDto.de(perimetre);
+    }
+
+    /** Clore : le périmètre ne se propose plus ; les fiches qui le portent gardent le lien. */
+    @Transactional
+    public PerimetreDto clore(UUID id) {
+        Perimetre perimetre = lePerimetre(id);
+        if (perimetre.getStatut() == StatutPerimetre.CLOS) {
+            throw refus("Le périmètre « " + perimetre.getLibelle() + " » est déjà clos.");
+        }
+        perimetre.setStatut(StatutPerimetre.CLOS);
         return PerimetreDto.de(perimetre);
     }
 
     /**
      * Le périmètre choisi pour une fiche risque : de la direction et actif — sauf si la fiche le
-     * porte déjà, car un périmètre retiré reste sur les fiches qui l'avaient.
+     * porte déjà, car un périmètre clôturé reste sur les fiches qui l'avaient (PA-05, PA-06).
      *
      * @return le périmètre, nul si aucun n'est choisi
      */
@@ -85,8 +112,8 @@ public class PerimetreService {
         UUID directionId = DirectionCourante.exiger();
         Perimetre perimetre = depot.findById(perimetreId).filter(p -> directionId.equals(p.getDirectionId()))
                 .orElseThrow(() -> refus("Ce périmètre n'existe pas dans votre organisation."));
-        if (!perimetre.isActif() && !perimetreId.equals(dejaPorteId)) {
-            throw refus("Le périmètre « " + perimetre.getLibelle() + " » est retiré : choisissez-en un autre.");
+        if (perimetre.getStatut() != StatutPerimetre.ACTIF && !perimetreId.equals(dejaPorteId)) {
+            throw refus("Le périmètre « " + perimetre.getLibelle() + " » n'est pas actif : choisissez-en un autre.");
         }
         return perimetre;
     }
@@ -112,6 +139,9 @@ public class PerimetreService {
         }
         cible.setNiveau(categories.exigerSousCategoriePourPerimetre(saisie.niveauId()));
         cible.setResponsableId(texte(saisie.responsableId()));
+        if (cible.getResponsableId() == null) {
+            throw refus("Le responsable du périmètre est obligatoire.");
+        }
         cible.setResponsableNom(nomOuAnnuaire(cible.getResponsableId(), saisie.responsableNom()));
         cible.setInclusions(texte(saisie.inclusions()));
         cible.setExclusions(texte(saisie.exclusions()));

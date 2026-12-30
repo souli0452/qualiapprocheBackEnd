@@ -46,7 +46,7 @@ public class RestitutionRisquesController {
             @RequestParam(value = "vue", required = false) TypeCotation vue,
             @RequestParam(value = "niveau", required = false) NiveauCriticite niveau) {
         return ResponseEntity.ok(cartographies.cartographie(
-                new FiltreRisques(processusId, statut, false, categorieId, niveau, vue, null, null, null, true)));
+                new FiltreRisques(processusId, statut, false, categorieId, niveau, vue, null, null, null, true, null)));
     }
 
     @Operation(summary = "Le tableau de bord", description = "Tuiles, répartitions et cartographie, recalculées avec les filtres.")
@@ -56,6 +56,6 @@ public class RestitutionRisquesController {
             @RequestParam(value = "processusId", required = false) UUID processusId,
             @RequestParam(value = "categorieId", required = false) UUID categorieId) {
         return ResponseEntity.ok(tableaux.tableauDeBord(
-                new FiltreRisques(processusId, null, false, categorieId, null, null, null, null, null, true)));
+                new FiltreRisques(processusId, null, false, categorieId, null, null, null, null, null, true, null)));
     }
 }

@@ -6,7 +6,9 @@ import com.qualiapproche.planification.dto.PerimetreDto;
 import com.qualiapproche.planification.dto.PerimetreSaisie;
 import com.qualiapproche.planification.entities.Categorie;
 import com.qualiapproche.planification.entities.Perimetre;
+import com.qualiapproche.planification.enumeration.StatutPerimetre;
 import com.qualiapproche.planification.enumeration.TypeCategorie;
+import com.qualiapproche.planification.numerotation.NumerotationDesPerimetres;
 import com.qualiapproche.planification.repository.PerimetreRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,12 +27,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Les périmètres d'analyse : validation de la saisie, rattachement du risque, retrait. */
+/** Les périmètres d'analyse : cycle de vie, référence attribuée, rattachement du risque. */
 class PerimetreServiceTest {
 
     private static final UUID DIRECTION = UUID.randomUUID();
@@ -39,12 +43,14 @@ class PerimetreServiceTest {
     private final PerimetreRepository depot = mock(PerimetreRepository.class);
     private final CategorieService categories = mock(CategorieService.class);
     private final PersonnesDeLaDirection personnes = mock(PersonnesDeLaDirection.class);
-    private final PerimetreService service = new PerimetreService(depot, categories, personnes);
+    private final NumerotationDesPerimetres numerotation = mock(NumerotationDesPerimetres.class);
+    private final PerimetreService service = new PerimetreService(depot, categories, personnes, numerotation);
 
     @BeforeEach
     void preparer() {
         Connexion.en(DIRECTION, null);
         when(categories.exigerSousCategoriePourPerimetre(NIVEAU)).thenReturn(sousCategorie());
+        when(numerotation.perimetre(eq(DIRECTION), anyInt())).thenReturn("PER-2026-001");
         when(depot.save(any(Perimetre.class))).thenAnswer(i -> {
             Perimetre p = i.getArgument(0);
             if (p.getId() == null) {
@@ -60,29 +66,31 @@ class PerimetreServiceTest {
     }
 
     @Test
-    @DisplayName("Le périmètre se crée actif, rattaché à la direction, son niveau validé")
+    @DisplayName("Le périmètre se crée « En préparation », référence attribuée par le système")
     void creer() {
-        PerimetreDto dto = service.creer(new PerimetreSaisie("Cartographie opérationnelle 2026", NIVEAU,
-                "user-1", "Moussa OUÉDRAOGO", "Tous les processus de réalisation", "Projets d'investissement",
-                "Exercice 2026"));
+        PerimetreDto dto = service.creer(saisieComplete());
 
         assertThat(dto.id()).isNotNull();
+        assertThat(dto.reference()).isEqualTo("PER-2026-001");
         assertThat(dto.libelle()).isEqualTo("Cartographie opérationnelle 2026");
         assertThat(dto.niveauId()).isEqualTo(NIVEAU);
         assertThat(dto.niveauLibelle()).isEqualTo("Infrastructure");
         assertThat(dto.periode()).isEqualTo("Exercice 2026");
-        assertThat(dto.actif()).isTrue();
+        assertThat(dto.statut().code()).isEqualTo("EN_PREPARATION");
         assertThat(capture().getDirectionId()).isEqualTo(DIRECTION);
+        verify(numerotation).perimetre(eq(DIRECTION), anyInt());
     }
 
     @Test
-    @DisplayName("Le libellé et le niveau sont obligatoires ; la période est bornée")
+    @DisplayName("Libellé, niveau et responsable sont obligatoires ; la période est bornée")
     void validations() {
-        assertThatThrownBy(() -> service.creer(new PerimetreSaisie("  ", NIVEAU, null, null, null, null, null)))
+        assertThatThrownBy(() -> service.creer(new PerimetreSaisie("  ", NIVEAU, "user-1", null, null, null, null)))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("libellé");
-        assertThatThrownBy(() -> service.creer(new PerimetreSaisie("Périmètre", null, null, null, null, null, null)))
+        assertThatThrownBy(() -> service.creer(new PerimetreSaisie("Périmètre", null, "user-1", null, null, null, null)))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("niveau");
-        assertThatThrownBy(() -> service.creer(new PerimetreSaisie("Périmètre", NIVEAU, null, null, null, null,
+        assertThatThrownBy(() -> service.creer(new PerimetreSaisie("Périmètre", NIVEAU, null, null, null, null, null)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("responsable");
+        assertThatThrownBy(() -> service.creer(new PerimetreSaisie("Périmètre", NIVEAU, "user-1", null, null, null,
                 "x".repeat(101))))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("période");
         verify(depot, never()).save(any());
@@ -103,32 +111,48 @@ class PerimetreServiceTest {
     }
 
     @Test
-    @DisplayName("La liste est paginée et bornée à la direction")
+    @DisplayName("La liste est paginée, bornée à la direction, filtrable par statut")
     void lister() {
-        Perimetre p = perimetre("Cartographie opérationnelle 2026", true);
+        Perimetre p = perimetre(StatutPerimetre.ACTIF);
         when(depot.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(p), PageRequest.of(0, 10), 1));
 
-        Page<PerimetreDto> page = service.lister(true, null, "cartographie", PageRequest.of(0, 10));
+        Page<PerimetreDto> page = service.lister(StatutPerimetre.ACTIF, null, "cartographie", PageRequest.of(0, 10));
 
         assertThat(page.getTotalElements()).isEqualTo(1);
-        assertThat(page.getContent()).extracting(PerimetreDto::libelle)
-                .containsExactly("Cartographie opérationnelle 2026");
+        assertThat(page.getContent()).extracting(PerimetreDto::reference).containsExactly("PER-2026-001");
     }
 
     @Test
-    @DisplayName("Le périmètre d'une fiche : de la direction et actif, sauf s'il est déjà porté")
+    @DisplayName("Le cycle de vie : activer puis clore ; un doublon est refusé")
+    void cycle_de_vie() {
+        Perimetre enPreparation = perimetre(StatutPerimetre.EN_PREPARATION);
+        when(depot.findById(enPreparation.getId())).thenReturn(Optional.of(enPreparation));
+
+        PerimetreDto actif = service.activer(enPreparation.getId());
+        assertThat(actif.statut().code()).isEqualTo("ACTIF");
+        assertThatThrownBy(() -> service.activer(enPreparation.getId()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("déjà actif");
+
+        PerimetreDto clos = service.clore(enPreparation.getId());
+        assertThat(clos.statut().code()).isEqualTo("CLOS");
+        assertThatThrownBy(() -> service.clore(enPreparation.getId()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("déjà clos");
+    }
+
+    @Test
+    @DisplayName("Le périmètre d'une fiche : actif et de la direction, sauf s'il est déjà porté")
     void exiger() {
-        Perimetre retire = perimetre("Périmètre retiré", false);
-        when(depot.findById(retire.getId())).thenReturn(Optional.of(retire));
-        Perimetre actif = perimetre("Périmètre actif", true);
+        Perimetre clos = perimetre(StatutPerimetre.CLOS);
+        when(depot.findById(clos.getId())).thenReturn(Optional.of(clos));
+        Perimetre actif = perimetre(StatutPerimetre.ACTIF);
         when(depot.findById(actif.getId())).thenReturn(Optional.of(actif));
 
         assertThat(service.exiger(null, null)).isNull();
         assertThat(service.exiger(actif.getId(), null).getId()).isEqualTo(actif.getId());
-        assertThat(service.exiger(retire.getId(), retire.getId()).getId()).isEqualTo(retire.getId());
-        assertThatThrownBy(() -> service.exiger(retire.getId(), null))
-                .isInstanceOf(BusinessException.class).hasMessageContaining("retiré");
+        assertThat(service.exiger(clos.getId(), clos.getId()).getId()).isEqualTo(clos.getId());
+        assertThatThrownBy(() -> service.exiger(clos.getId(), null))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("pas actif");
 
         UUID inconnu = UUID.randomUUID();
         when(depot.findById(inconnu)).thenReturn(Optional.empty());
@@ -137,13 +161,18 @@ class PerimetreServiceTest {
     }
 
     @Test
-    @DisplayName("Retirer puis remettre un périmètre ne le supprime pas")
-    void changer_actif() {
-        Perimetre p = perimetre("Périmètre", true);
-        when(depot.findById(p.getId())).thenReturn(Optional.of(p));
+    @DisplayName("La fiche se lit par identifiant")
+    void lire() {
+        Perimetre actif = perimetre(StatutPerimetre.ACTIF);
+        when(depot.findById(actif.getId())).thenReturn(Optional.of(actif));
 
-        assertThat(service.changerActif(p.getId(), false).actif()).isFalse();
-        assertThat(service.changerActif(p.getId(), true).actif()).isTrue();
+        assertThat(service.lire(actif.getId()).id()).isEqualTo(actif.getId());
+    }
+
+    private PerimetreSaisie saisieComplete() {
+        return new PerimetreSaisie("Cartographie opérationnelle 2026", NIVEAU,
+                "user-1", "Moussa OUÉDRAOGO", "Tous les processus de réalisation", "Projets d'investissement",
+                "Exercice 2026");
     }
 
     private Perimetre capture() {
@@ -152,12 +181,15 @@ class PerimetreServiceTest {
         return captor.getValue();
     }
 
-    private Perimetre perimetre(String libelle, boolean actif) {
+    private Perimetre perimetre(StatutPerimetre statut) {
         Perimetre p = new Perimetre();
         p.setId(UUID.randomUUID());
-        p.setLibelle(libelle);
+        p.setReference("PER-2026-001");
+        p.setLibelle("Cartographie opérationnelle 2026");
         p.setNiveau(sousCategorie());
-        p.setActif(actif);
+        p.setResponsableId("user-1");
+        p.setResponsableNom("Moussa OUÉDRAOGO");
+        p.setStatut(statut);
         p.setDirectionId(DIRECTION);
         return p;
     }
@@ -167,6 +199,7 @@ class PerimetreServiceTest {
         categorie.setId(NIVEAU);
         categorie.setLibelle("Infrastructure");
         categorie.setType(TypeCategorie.RISQUE);
+        categorie.setParentId(UUID.randomUUID());
         categorie.setOrdre(1);
         return categorie;
     }

@@ -75,9 +75,11 @@ public class RisqueController {
             @RequestParam(value = "horsAppetence", required = false) Boolean horsAppetence,
             @Parameter(description = "Vrai : seulement les risques ni clos ni rejetés.")
             @RequestParam(value = "enCours", defaultValue = "false") boolean enCours,
+            @Parameter(description = "Seulement les risques rattachés à ce périmètre d'analyse.")
+            @RequestParam(value = "perimetreId", required = false) UUID perimetreId,
             @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
         return ResponseEntity.ok(service.registre(new FiltreRisques(processusId, statut, archives, categorieId, niveau, vue,
-                probabilite, gravite, horsAppetence, enCours), pageable));
+                probabilite, gravite, horsAppetence, enCours, perimetreId), pageable));
     }
 
     @Operation(summary = "Les listes du module", description = "Statuts, sources, options de traitement, types de cotation, niveaux.")

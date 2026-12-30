@@ -1,6 +1,7 @@
 package com.qualiapproche.planification.repository;
 
 import com.qualiapproche.planification.entities.Perimetre;
+import com.qualiapproche.planification.enumeration.StatutPerimetre;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -15,12 +16,12 @@ public final class PerimetreSpecification {
     }
 
     /** Les périmètres de la direction, à lire page par page. */
-    public static Specification<Perimetre> de(UUID directionId, Boolean actifs, UUID niveauId, String recherche) {
+    public static Specification<Perimetre> de(UUID directionId, StatutPerimetre statut, UUID niveauId, String recherche) {
         return (racine, requete, cb) -> {
             List<Predicate> predicats = new ArrayList<>();
             predicats.add(cb.equal(racine.get("directionId"), directionId));
-            if (actifs != null) {
-                predicats.add(cb.equal(racine.get("actif"), actifs));
+            if (statut != null) {
+                predicats.add(cb.equal(racine.get("statut"), statut));
             }
             if (niveauId != null) {
                 predicats.add(cb.equal(racine.get("niveau").get("id"), niveauId));

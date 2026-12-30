@@ -30,21 +30,23 @@ public record FiltreRisques(
         Integer gravite,
         Boolean horsAppetence,
         @Schema(description = "Vrai : seulement les risques ni clos ni rejetés.")
-        boolean enCours) {
+        boolean enCours,
+        @Schema(description = "Seulement les risques rattachés à ce périmètre d'analyse.")
+        UUID perimetreId) {
 
     /** Sans filtre : tout le registre hors archives. */
     public static FiltreRisques aucun() {
-        return new FiltreRisques(null, null, false, null, null, null, null, null, null, false);
+        return new FiltreRisques(null, null, false, null, null, null, null, null, null, false, null);
     }
 
     public static FiltreRisques duProcessus(UUID processusId, StatutRisque statut, boolean archives) {
-        return new FiltreRisques(processusId, statut, archives, null, null, null, null, null, null, false);
+        return new FiltreRisques(processusId, statut, archives, null, null, null, null, null, null, false, null);
     }
 
     /** Les mêmes filtres, limités aux risques en cours. */
     public FiltreRisques enCoursSeulement() {
         return new FiltreRisques(processusId, statut, archives, categorieId, niveau, vue, probabilite, gravite,
-                horsAppetence, true);
+                horsAppetence, true, perimetreId);
     }
 
     /** La cotation que ces filtres regardent : la courante (actuelle, sinon brute), la brute ou la cible. */
@@ -70,6 +72,7 @@ public record FiltreRisques(
                 || statut != null && statut != r.getStatut()
                 || !archives && r.isArchive()
                 || enCours && r.getStatut().termine()
+                || perimetreId != null && (r.getPerimetre() == null || !perimetreId.equals(r.getPerimetre().getId()))
                 || categories != null && (r.getCategorieId() == null || !categories.contains(r.getCategorieId()))) {
             return false;
         }
@@ -101,7 +104,8 @@ public record FiltreRisques(
         ajouter(texte, "Probabilité", probabilite == null ? null : probabilite.toString());
         ajouter(texte, "Gravité", gravite == null ? null : gravite.toString());
         ajouter(texte, "Appétence", horsAppetence == null ? null : horsAppetence ? "hors appétence" : "dans l'appétence");
-        ajouter(texte, "Périmètre", enCours ? "risques en cours" : archives ? "archives comprises" : null);
+        ajouter(texte, "Périmètre", perimetreId == null ? null : perimetreId.toString());
+        ajouter(texte, "État", enCours ? "risques en cours" : archives ? "archives comprises" : null);
         return texte.toString();
     }
 

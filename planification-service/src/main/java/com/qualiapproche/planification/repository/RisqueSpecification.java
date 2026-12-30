@@ -55,6 +55,9 @@ public final class RisqueSpecification {
             if (filtre.enCours()) {
                 predicats.add(cb.not(racine.get("statut").in(StatutRisque.CLOS, StatutRisque.REJETE)));
             }
+            if (filtre.perimetreId() != null) {
+                predicats.add(cb.equal(racine.get("perimetre").get("id"), filtre.perimetreId()));
+            }
             if (filtre.categorieId() != null) {
                 predicats.add(racine.get("categorieId").in(sousCategories(filtre.categorieId(), requete, cb)));
             }

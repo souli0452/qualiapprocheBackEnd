@@ -1,8 +1,11 @@
 package com.qualiapproche.planification.entities;
 
 import com.qualiapproche.common.base.AuditEntity;
+import com.qualiapproche.planification.enumeration.StatutPerimetre;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -30,6 +33,15 @@ public class Perimetre extends AuditEntity {
     @Column(name = "libelle", nullable = false)
     private String libelle;
 
+    /** Attribuée par le système à la création, elle ne change jamais (PA-03). */
+    @Column(name = "reference", nullable = false, length = 20)
+    private String reference;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "statut", nullable = false, length = 20)
+    private StatutPerimetre statut = StatutPerimetre.EN_PREPARATION;
+
     /** Le niveau du périmètre : une sous-catégorie de risques (catégorie de second niveau). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "niveau_id")
@@ -50,11 +62,6 @@ public class Perimetre extends AuditEntity {
 
     @Column(name = "periode", length = 100)
     private String periode;
-
-    /** Un périmètre retiré ne se propose plus, mais reste sur les fiches qui le portent. */
-    @Builder.Default
-    @Column(name = "actif", nullable = false)
-    private boolean actif = true;
 
     @Version
     private long version;

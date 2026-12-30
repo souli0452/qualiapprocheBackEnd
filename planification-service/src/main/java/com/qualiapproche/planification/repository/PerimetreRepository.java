@@ -8,4 +8,6 @@ import java.util.UUID;
 
 /** Les périmètres d'analyse du module Risques. */
 public interface PerimetreRepository extends JpaRepository<Perimetre, UUID>, JpaSpecificationExecutor<Perimetre> {
+
+    boolean existsByDirectionIdAndReference(UUID directionId, String reference);
 }
